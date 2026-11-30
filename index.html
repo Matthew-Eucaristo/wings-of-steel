@@ -64,6 +64,10 @@
         <b id="engpct">0%</b>
       </div>
     </div>
+    <div id="bossbar" class="hidden">
+      <div class="boss-head"><span id="bossname"></span><em id="bossstate"></em></div>
+      <div class="boss-track"><i id="bosshp"></i><b id="bossarmor"></b></div>
+    </div>
   </div>
 
   <div id="left-stack">
@@ -97,6 +101,7 @@
         <div class="sq-chip" style="--c:#58ff9a"><b>D</b><span>Dax</span><em id="sq2">FORMATION</em></div>
       </div>
     </div>
+    <div id="killfeed"></div>
   </div>
 
   <div id="odm-bar">
@@ -135,7 +140,6 @@
   </div>
 
   <span id="fps" class="hidden"></span>
-  <div id="killfeed"></div>
   <div id="radio" class="hidden"></div>
 
   <div id="upgrades" class="hidden">
@@ -429,8 +433,8 @@
       </div>
       <div class="guide-col">
         <h3>COMBAT &amp; SQUAD</h3>
-        <p>Aim near a Titan's nape to engage soft-lock. Faster approaches deal exponentially higher blade damage. Hold <b>Left-Click</b> mid-air for a Spiral Slash.</p>
-        <p>Use <b>Thunder Spears [X]</b> to shatter Armored plating, and issue <b>Squad Orders [T]</b> to call focus attacks, Garrison cannons, or field resupplies.</p>
+        <p>Aim near a Titan's nape to engage soft-lock. Your own momentum drives blade damage: <b>EXECUTE!</b> means the strike is lethal, <b>NEED xx m/s</b> means swing in faster or strike from behind. Hold <b>Left-Click</b> mid-air for a Spiral Slash.</p>
+        <p>Your squad cripples Titans for you; mark one with <b>Squad Orders [T]</b> and they finish it with Garrison cannon support. Bosses take several nape strikes — break armor with <b>Thunder Spears [X]</b> and hit while they kneel.</p>
       </div>
     </div>
     <div class="btns">
@@ -447,12 +451,14 @@
 
 <div id="win" class="hidden">
   <small>OPERATION REPORT</small>
-  <h1>SOUTH GATE SEALED</h1>
-  <p>The Survey Corps and Engineer Convoy successfully locked the southern wall breach and repelled the Titan assault.</p>
+  <h1 id="wintitle">SOUTH GATE SEALED</h1>
+  <p id="windesc">The Survey Corps and Engineer Convoy successfully locked the southern wall breach and repelled the Titan assault.</p>
   <div id="winrank" class="rank-badge">S</div>
+  <div id="winreward" class="win-reward"></div>
   <div id="winstats" class="stats"></div>
   <div class="btns">
-    <button id="cont" class="primary-btn">CONTINUE: ENDLESS</button>
+    <button id="nextch" class="primary-btn">NEXT CHAPTER</button>
+    <button id="cont" class="ghost">CONTINUE: ENDLESS</button>
     <button id="again" class="ghost">REPLAY</button>
     <button id="winmenu" class="ghost">MAIN MENU</button>
   </div>
@@ -461,6 +467,7 @@
 <div id="dead" class="hidden">
   <h1 id="deadtitle">KILLED IN ACTION</h1>
   <p id="deadwhy"></p>
+  <p id="deadtip" class="death-tip"></p>
   <div id="deadstats" class="stats"></div>
   <div class="btns">
     <button id="retry" class="primary-btn">RETRY</button>

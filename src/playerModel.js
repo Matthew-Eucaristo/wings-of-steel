@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { capeTexture } from './textures.js';
-import { clamp, damp, lerp } from './util.js';
+import { clamp, damp, lerp, mergeStaticMeshes } from './util.js';
 
 const _v = new THREE.Vector3();
 const _w = new THREE.Vector3();
@@ -488,6 +488,8 @@ export class PlayerModel {
     this.spearAnim = 0;
     this.flareAnim = 0;
     this.applyAppearance({ ...DEFAULT_APPEARANCE, ...appearance });
+    const keep = new Set([...this.lids, ...this.brows, this.mouthMesh, ...this.bladeSteel, ...this.spearMeshes]);
+    for (const m of mergeStaticMeshes(root, keep, !this.lightweight)) this.ownedGeos.push(m.geometry);
   }
 
   applyAppearance(app) {

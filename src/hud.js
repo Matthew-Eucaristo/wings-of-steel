@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { WALL_R, GAP_HALF } from './world.js';
 import { formatKey } from './util.js';
+import { BOSS_HIT_CAP } from './titan.js';
 
 const $ = (id) => document.getElementById(id);
 const _v = new THREE.Vector3();
@@ -90,6 +91,11 @@ export class HUD {
       killfeed: $('killfeed'),
       lockhp: $('lockhp'),
       lockarmor: $('lockarmor'),
+      bossbar: $('bossbar'),
+      bossname: $('bossname'),
+      bossstate: $('bossstate'),
+      bosshp: $('bosshp'),
+      bossarmor: $('bossarmor'),
     };
     this.rctx = this.el.radar.getContext('2d');
     this.marks = [];
@@ -149,7 +155,37 @@ export class HUD {
     }
   }
 
+  setWidth(el, key, pct) {
+    const v = Math.round(pct * 10) / 10;
+    if (this._prev[key] !== v) {
+      this._prev[key] = v;
+      el.style.width = v + '%';
+    }
+  }
+
   show(v) { this.el.hud.classList.toggle('hidden', !v); }
+
+  updateBoss() {
+    const g = this.game, e = this.el;
+    let boss = null;
+    for (let i = 0; i < g.titans.length; i++) if (g.titans[i].alive && g.titans[i].isBoss) { boss = g.titans[i]; break; }
+    e.bossbar.classList.toggle('hidden', !boss);
+    if (!boss) return;
+    this.setText(e.bossname, 'bossname', boss.label.toUpperCase());
+    this.setWidth(e.bosshp, 'bosshp', (boss.hp / boss.napeHP) * 100);
+    this.setWidth(e.bossarmor, 'bossarmor', boss.maxArmor ? (boss.armor / boss.maxArmor) * 100 : 0);
+    const exposed = boss.state === 'kneel';
+    const hits = Math.ceil(boss.hp / Math.round(boss.napeHP * BOSS_HIT_CAP));
+    const state = boss.armor > 0
+      ? `NAPE ARMORED · THUNDER SPEAR [${formatKey(g.prefs?.binds?.spear)}]`
+      : boss.guardT > 0
+        ? 'GUARDING — WAIT OR HIT AT 28+ m/s'
+        : exposed
+          ? `EXPOSED! ${hits} STRIKE${hits > 1 ? 'S' : ''} LEFT`
+          : `${hits} NAPE STRIKE${hits > 1 ? 'S' : ''} LEFT`;
+    this.setText(e.bossstate, 'bossstate', state);
+    e.bossstate.classList.toggle('open', exposed && boss.armor <= 0);
+  }
 
   project(p, out = _proj) {
     _v.copy(p).project(this.game.cam.camera);
@@ -339,6 +375,7 @@ export class HUD {
     e.dmgdir.innerHTML = '';
     for (const t of this.threatEls) t.style.display = 'none';
     e.objm.classList.add('hidden');
+    e.bossbar.classList.add('hidden');
     for (const m of this.marks) m.style.display = 'none';
   }
 
@@ -425,7 +462,7 @@ export class HUD {
       const t = g.titans[i];
       if (!t.alive) continue;
       const [sx, sy] = toR(t.root.position.x, t.root.position.z);
-      if (t.type === 'armored') {
+      if (t.isBoss) {
         ctx.fillStyle = '#ffe07d';
         ctx.beginPath(); ctx.arc(sx, sy, 4.4, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = '#ff3b20';
@@ -471,19 +508,19 @@ export class HUD {
     }
 
     const hpInt = Math.max(0, Math.round(p.hp));
-    e.hpb.style.width = hpInt + '%';
+    this.setWidth(e.hpb, 'hpb', hpInt);
     this.setText(e.hpnum, 'hpnum', String(hpInt));
     this.setText(e.viewbadge, 'vbadge', g.cam.fp ? '1ST' : '3RD');
 
-    e.gasb.style.width = Math.max(0, Math.round(p.gas)) + '%';
+    this.setWidth(e.gasb, 'gasb', Math.max(0, Math.round(p.gas)));
     const isGun = p.combatStyle === 'pistols';
     if (isGun && p.pistols) {
-      e.bladeb.style.width = Math.round((p.pistols.ammo / p.pistols.maxAmmo) * 100) + '%';
+      this.setWidth(e.bladeb, 'bladeb', Math.round((p.pistols.ammo / p.pistols.maxAmmo) * 100));
       this.setText(e.bladenum, 'bladenum', p.pistols.reloadT > 0 ? p.pistols.reloadT.toFixed(1) + 's' : `${p.pistols.ammo}/${p.pistols.maxAmmo}`);
       for (let i = 0; i < 8; i++) e.bladepips.children[i].classList.toggle('on', i < p.pistols.reserveMags);
       e.bladePod.classList.toggle('low', p.pistols.ammo <= 3);
     } else {
-      e.bladeb.style.width = Math.max(0, Math.round(p.blade)) + '%';
+      this.setWidth(e.bladeb, 'bladeb', Math.max(0, Math.round(p.blade)));
       this.setText(e.bladenum, 'bladenum', String(Math.round(p.blade)));
       for (let i = 0; i < 8; i++) e.bladepips.children[i].classList.toggle('on', i < p.bladeSets);
       e.bladePod.classList.toggle('low', p.blade < 22);
@@ -544,7 +581,7 @@ export class HUD {
       e.tacbars.classList.toggle('hidden', !showTac);
       if (showTac) {
         const dp = Math.round(eng.districtHP);
-        e.distb.style.width = dp + '%';
+        this.setWidth(e.distb, 'distb', dp);
         e.distBar.classList.toggle('warn', dp < 45);
         this.setText(e.distpct, 'dpct', dp + '%');
         e.engWrap.classList.toggle('hidden', g.mode !== 'campaign');
@@ -552,7 +589,7 @@ export class HUD {
           const atGate = eng.convoyPos.z >= eng.convoyTargetZ - 1;
           this.setText(e.englbl, 'elbl', eng.pinned ? 'PINNED' : atGate ? 'SEALING' : 'CONVOY');
           const pct = atGate ? Math.round(eng.sealProgress * 100) : Math.round(((eng.convoyPos.z - 52) / (eng.convoyTargetZ - 52)) * 100);
-          e.engb.style.width = pct + '%';
+          this.setWidth(e.engb, 'engb', pct);
           e.engBar.classList.toggle('pinned', eng.pinned);
           this.setText(e.engpct, 'epct', pct + '%');
         }
@@ -609,13 +646,24 @@ export class HUD {
         e.lock.style.top = o.y + 'px';
         const armored = p.lock.armor > 0;
         e.lock.classList.toggle('armored', armored);
-        e.lockhp.style.width = Math.max(0, (p.lock.hp / p.lock.napeHP) * 100) + '%';
-        e.lockarmor.style.width = p.lock.maxArmor ? (p.lock.armor / p.lock.maxArmor) * 100 + '%' : '0';
-        e.lock.classList.toggle('exec', !armored && p.canExecute);
+        this.setWidth(e.lockhp, 'lockhp', Math.max(0, (p.lock.hp / p.lock.napeHP) * 100));
+        this.setWidth(e.lockarmor, 'lockarmor', p.lock.maxArmor ? (p.lock.armor / p.lock.maxArmor) * 100 : 0);
+        const guarded = p.lock.guardT > 0;
+        const weak = p.canExecute && !p.execLethal && !p.lock.isBoss;
+        e.lock.classList.toggle('exec', !armored && p.canExecute && !weak);
+        e.lock.classList.toggle('weak', !armored && weak);
         this.setText(
           e.locktxt,
           'locktxt',
-          armored ? `ARMOR [${formatKey(b.spear)}]` : p.canExecute ? '[LMB] EXECUTE!' : 'NAPE',
+          armored
+            ? `ARMOR [${formatKey(b.spear)}]`
+            : guarded
+              ? 'GUARDED!'
+              : !p.canExecute
+                ? 'NAPE'
+                : weak
+                  ? `NEED ${p.execNeedSpeed} m/s`
+                  : p.lock.isBoss && !p.execLethal ? '[LMB] STRIKE!' : '[LMB] EXECUTE!',
         );
       } else e.lock.style.display = 'none';
     } else e.lock.style.display = 'none';
@@ -643,7 +691,7 @@ export class HUD {
       const a = Math.atan2(y, x), k = 0.88 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)) * 1.1);
       const sx = (Math.cos(a) * k * 0.5 + 0.5) * innerWidth;
       const sy = Math.max(165, Math.min(innerHeight - 105, (-Math.sin(a) * k * 0.5 + 0.5) * innerHeight));
-      m.className = 'm' + (t.type === 'armored' ? ' boss' : t.type === 'abnormal' || t.type === 'crawler' ? ' abn' : '');
+      m.className = 'm' + (t.isBoss ? ' boss' : t.type === 'abnormal' || t.type === 'crawler' ? ' abn' : '');
       m.style.display = 'block';
       m.style.left = sx + 'px';
       m.style.top = sy + 'px';
@@ -666,7 +714,19 @@ export class HUD {
       this.setText(e.depot.lastChild, 'depot', 'DEPOT ' + Math.round(nd.dist) + 'm');
     }
 
-    this.setText(e.left, 'left', g.mode === 'training' ? `RINGS ${eng?.ringsCleared || 0}/8` : aliveCount ? `${aliveCount} TITANS ACTIVE` : '');
+    const queued = g.spawnQueue.length;
+    const intermission = g.mode !== 'training' && g.wave > 0 && !aliveCount && !queued && !(g.mode === 'campaign' && g.wave >= g.maxWave) && g.story.allowWaves();
+    this.setText(
+      e.left,
+      'left',
+      g.mode === 'training'
+        ? `RINGS ${eng?.ringsCleared || 0}/8`
+        : intermission
+          ? `NEXT WAVE IN ${Math.max(0, Math.ceil(g.waveT))}s${g.pendingUpgrades ? ' · PICK A REQUISITION' : ''}`
+          : aliveCount || queued
+            ? `${aliveCount} TITANS ACTIVE${queued ? ` · ${queued} INBOUND` : ''}`
+            : '',
+    );
     this.setText(e.kills, 'kills', String(g.kills));
     e.struggle.classList.toggle('hidden', !p.grabbedBy);
     if (p.grabbedBy) e.strb.style.width = Math.min(100, p.struggle * 100) + '%';
@@ -680,6 +740,7 @@ export class HUD {
 
     this.updateThreats();
     this.updateObjective();
+    this.updateBoss();
     this.drawRadar();
   }
 }

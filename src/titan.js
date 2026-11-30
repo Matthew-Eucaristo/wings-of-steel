@@ -1,39 +1,9 @@
 import * as THREE from 'three';
 import { Capsule } from './collision.js';
-import { clamp, damp, lerp, rand, randSign, mulberry32, angleDiff } from './util.js';
+import { clamp, damp, lerp, rand, randSign, mulberry32, angleDiff, mergeStaticMeshes } from './util.js';
 import { skinTextures } from './textures.js';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { BOSS_TYPES } from './progression.js';
 import { createLimbStatus, createRagdollState, initTitanRagdoll, stepTitanRagdoll, applyLocationalInjury, regenLimbStatus } from './combat/anatomy.ts';
-
-function mergeJoints(root, keepSet) {
-  const groups = [];
-  root.traverse((o) => { if (o.isGroup) groups.push(o); });
-  for (const g of groups) {
-    const byMat = new Map();
-    for (const c of g.children) {
-      if (c.isMesh && (!keepSet || !keepSet.has(c))) {
-        if (!byMat.has(c.material)) byMat.set(c.material, []);
-        byMat.get(c.material).push(c);
-      }
-    }
-    for (const [mat, list] of byMat) {
-      if (list.length < 2) continue;
-      const geos = list.map((m) => {
-        m.updateMatrix();
-        const gg = m.geometry.clone();
-        gg.applyMatrix4(m.matrix);
-        return gg;
-      });
-      const merged = mergeGeometries(geos, false);
-      if (!merged) { geos.forEach((x) => x.dispose()); continue; }
-      for (const m of list) { g.remove(m); m.geometry.dispose(); }
-      geos.forEach((x) => x.dispose());
-      const mm = new THREE.Mesh(merged, mat);
-      mm.castShadow = mm.receiveShadow = true;
-      g.add(mm);
-    }
-  }
-}
 
 let SHARED = null;
 function getSharedMats() {
@@ -61,6 +31,9 @@ const _v2 = new THREE.Vector3();
 const _v3 = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 const DOWN = new THREE.Vector3(0, -1, 0);
+
+export const TITAN_NAMES = { sprinter: 'Sprinter', normal: 'Standard', abnormal: 'Abnormal', tank: 'Brute', armored: 'Armored', crawler: 'Stalker', beast: 'Siege Hurler', warhammer: 'Forge Sentinel', founder: 'Sovereign' };
+export const BOSS_HIT_CAP = 0.4;
 
 const SKIN_TONES = ['#b09a8e', '#a89184', '#9c877d', '#b8a59a', '#8e7a70', '#ab968b', '#a2938b'];
 
@@ -120,7 +93,7 @@ export class Titan {
   constructor(game, pos, opts = {}) {
     this.game = game;
     this.type = opts.type ?? 'normal';
-    const isBoss = this.type === 'armored' || this.type === 'beast' || this.type === 'warhammer' || this.type === 'founder';
+    const isBoss = (this.isBoss = BOSS_TYPES.includes(this.type));
     const isArmored = this.type === 'armored';
     const isTank = this.type === 'tank';
     const isSprinter = this.type === 'sprinter';
@@ -364,7 +337,9 @@ export class Titan {
       foot.rotation.x = Math.PI / 2; foot.position.set(0, -0.12, 0.3); foot.scale.set(1.2, 1, 0.75);
       this.thighs.push(hp); this.knees.push(kn); this.ankles.push(an);
     }
-    mergeJoints(root, keepSet);
+    mergeStaticMeshes(root, keepSet);
+    const shadowMats = new Set([mat, S.armor, S.rock, hairM]);
+    root.traverse((o) => { if (o.isMesh) o.castShadow = shadowMats.has(o.material); });
   }
 
   makeHitboxes() {
@@ -481,22 +456,24 @@ export class Titan {
         }
         return { result: 'armor', armorDmg };
       }
+      if (this.isBoss) dmg = Math.min(dmg, Math.round(this.napeHP * BOSS_HIT_CAP));
       if (dmg >= this.hp) {
         if (this.napeScar) this.napeScar.visible = true;
         this.die(dir);
-        return { result: 'kill' };
+        return { result: 'kill', dealt: dmg };
       }
       this.hp -= dmg;
-      this.regen = 3.5;
+      this.regen = this.isBoss ? 7 : 3.5;
       if (this.napeScar) this.napeScar.visible = true;
-      if ((this.type === 'armored' || this.type === 'tank' || this.type === 'warhammer') && this.armCut[1] <= 1.2 && this.state === 'chase') {
-        this.guardT = 1.35;
-      } else if (this.hp < this.napeHP * 0.36 && this.type !== 'armored' && this.type !== 'founder' && this.state === 'chase') {
+      if ((this.isBoss || this.type === 'tank') && this.armCut[1] <= 1.2 && this.state === 'chase') {
+        this.guardT = this.isBoss ? 1.6 : 1.35;
+        if (this.isBoss) g.audio.roar(this.root.position, this.height, 0.7);
+      } else if (this.hp < this.napeHP * 0.36 && !this.isBoss && this.state === 'chase') {
         this.setState('flee');
         this.fleeT = 4.2;
         g.audio.roar(this.root.position, this.height, 0.55);
       }
-      return { result: 'nape' };
+      return { result: 'nape', dealt: dmg };
     }
     if (part === 'ankle' || part === 'leg') {
       this.legCut = (this.type === 'armored' ? 4.8 : 6.5) + dmg / 280;
@@ -531,7 +508,7 @@ export class Titan {
   }
 
   get label() {
-    return ({ sprinter: 'Sprinter', normal: 'Standard', abnormal: 'Abnormal', tank: 'Brute', armored: 'Armored', crawler: 'Stalker', beast: 'Siege Hurler', warhammer: 'Forge Sentinel', founder: 'Sovereign' }[this.type] || 'Titan') + ' ' + Math.round(this.height) + 'm';
+    return (TITAN_NAMES[this.type] || 'Titan') + ' ' + Math.round(this.height) + 'm';
   }
 
   threatInfo() {
@@ -601,7 +578,7 @@ export class Titan {
 
     if (this.regen > 0) this.regen -= dt;
     else {
-      this.hp = Math.min(this.napeHP, this.hp + dt * (this.state === 'flee' ? 42 : 16));
+      this.hp = Math.min(this.napeHP, this.hp + dt * (this.state === 'flee' ? 42 : this.isBoss ? 5 : 16));
       regenLimbStatus(this, dt);
       if (this.napeScar && this.hp >= this.napeHP) this.napeScar.visible = false;
     }
@@ -617,7 +594,7 @@ export class Titan {
     let lean = 0;
     let wantHeading = this.heading;
     const abn = this.type === 'abnormal';
-    const isBoss = this.type === 'armored' || this.type === 'beast' || this.type === 'warhammer' || this.type === 'founder';
+    const isBoss = this.isBoss;
     const isTank = this.type === 'tank';
     const isSprinter = this.type === 'sprinter';
     const isCrawler = this.type === 'crawler';

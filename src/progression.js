@@ -24,6 +24,7 @@ export const STORY_CHAPTERS = [
     waves: 4,
     convoy: true,
     boss: false,
+    mix: { crawler: 0.18, abnormal: 0.12 },
     subtitle: 'Repel Stalker & Abnormal packs through a squall.',
     unlockReward: { type: 'accessory', id: 'goggles', label: 'Aviator Storm Goggles' },
     loreTitle: 'Rain on Cobblestones',
@@ -40,6 +41,7 @@ export const STORY_CHAPTERS = [
     waves: 4,
     convoy: false,
     boss: 'beast',
+    mix: { tank: 0.14, sprinter: 0.2 },
     subtitle: 'Intercept the Siege Hurler inside the Giant Forest.',
     unlockReward: { type: 'rigFinish', id: 'obsidian', label: 'Night-Forged ODM Rig' },
     loreTitle: 'The Ninety-Meter Redwoods',
@@ -80,6 +82,54 @@ export const STORY_CHAPTERS = [
     loreBody: 'With the Engineer Convoy millimeters from locking the final timber-and-stone tier across the South Gate, the remaining Titans converged in a desperate surge. Capt. Reno, Sgt. Mira, and Cpl. Dax locked formation at your flank for one last run down the burning avenue of Halvard District.',
   },
 ];
+
+export const BOSS_TYPES = ['armored', 'beast', 'warhammer', 'founder'];
+
+export function waveDifficulty(mode, chapterIdx, wave, maxWave) {
+  if (mode === 'endless') return (wave - 1) * 0.55;
+  return chapterIdx + (wave - 1) / Math.max(1, maxWave - 1);
+}
+
+export function buildWavePlan(mode, chapterIdx, wave, maxWave, rnd = Math.random) {
+  const d = waveDifficulty(mode, chapterIdx, wave, maxWave);
+  const ch = mode === 'campaign' ? STORY_CHAPTERS[chapterIdx] : null;
+  const count = Math.round(Math.min(18, 5 + d * 1.6 + (wave - 1)));
+  const weights = {
+    normal: 1,
+    sprinter: 0.15 + d * 0.05,
+    crawler: d >= 0.5 ? 0.1 + d * 0.04 : 0,
+    abnormal: d >= 0.8 ? 0.08 + d * 0.06 : 0,
+    tank: d >= 1.5 ? 0.05 + d * 0.05 : 0,
+  };
+  for (const [k, v] of Object.entries(ch?.mix || {})) weights[k] += v;
+  const total = Object.values(weights).reduce((a, b) => a + b, 0);
+  const types = [];
+  for (let i = 0; i < count; i++) {
+    let r = rnd() * total;
+    for (const [k, v] of Object.entries(weights)) {
+      r -= v;
+      if (r <= 0) { types.push(k); break; }
+    }
+    if (types.length === i) types.push('normal');
+  }
+  let boss = null;
+  if (mode === 'campaign' && wave === maxWave && typeof ch?.boss === 'string') boss = ch.boss;
+  else if (mode === 'endless' && wave % 3 === 0) boss = BOSS_TYPES[(wave / 3 - 1) % BOSS_TYPES.length];
+  return {
+    types,
+    boss,
+    aliveCap: Math.round(Math.min(10, 4 + d * 1.1)),
+    groupGap: Math.max(2.2, 4.2 - d * 0.35),
+  };
+}
+
+export function suggestedChapter(progress) {
+  for (let i = 0; i < STORY_CHAPTERS.length; i++) {
+    if (!isChapterUnlocked(progress, i)) return Math.max(0, i - 1);
+    if (!progress.chaptersCleared.includes(STORY_CHAPTERS[i].id)) return i;
+  }
+  return STORY_CHAPTERS.length - 1;
+}
 
 export const ARENAS = [
   { id: 'town', name: 'Halvard Inner District', desc: 'Dense half-timbered avenues, clocktower & destructible rooftops.' },

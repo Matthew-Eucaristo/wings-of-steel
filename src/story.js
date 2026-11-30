@@ -1,7 +1,7 @@
 import { WALL_R } from './world.js';
 import * as THREE from 'three';
 import { Titan } from './titan.js';
-import { clamp, lerp, formatKey } from './util.js';
+import { clamp, lerp, formatKey, savePrefs } from './util.js';
 
 const $ = (id) => document.getElementById(id);
 const V = (a) => new THREE.Vector3(...a);
@@ -239,8 +239,15 @@ export class Story {
     g.audio.roar(pos, 9.5, 0.9);
   }
 
+  retireTutorial() {
+    const g = this.game;
+    g.prefs.fieldTutorial = false;
+    savePrefs(g.prefs);
+  }
+
   finishTutorial() {
     const g = this.game;
+    this.retireTutorial();
     this.el.tut.classList.add('hidden');
     g.hud.toast('OPERATION LIVE<br><span style="font-size:17px">Escort the Engineer Convoy to seal the South Gate!</span>', 2.4);
     this.toPlay(false);
@@ -303,6 +310,7 @@ export class Story {
     if (this.phase === 'tut' && g.started && !g.player.dead) {
       const p = g.player, s = this.s;
       if (inp.pressed('Enter')) {
+        this.retireTutorial();
         this.toPlay(false);
         g.hud.toast('<span style="font-size:18px">Training skipped — Operation live!</span>', 1.3);
         return;

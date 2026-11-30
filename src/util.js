@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const lerp = (a, b, t) => a + (b - a) * t;
@@ -166,4 +167,53 @@ export function savePrefs(prefs) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
   } catch {}
+}
+
+export function mergeStaticMeshes(root, keepSet, castShadow = true) {
+  root.updateMatrixWorld(true);
+  const groups = [];
+  const created = [];
+  root.traverse((o) => { if (o.isGroup) groups.push(o); });
+  const inv = new THREE.Matrix4();
+  const rel = new THREE.Matrix4();
+  for (const g of groups) {
+    inv.copy(g.matrixWorld).invert();
+    const byMat = new Map();
+    const visit = (o) => {
+      for (const c of o.children) {
+        if (!c.isMesh || keepSet?.has(c)) continue;
+        if (!byMat.has(c.material)) byMat.set(c.material, []);
+        byMat.get(c.material).push(c);
+        visit(c);
+      }
+    };
+    visit(g);
+    const removed = new Set();
+    for (const [mat, list] of byMat) {
+      if (list.length < 2) continue;
+      const geos = list.map((m) => {
+        rel.multiplyMatrices(inv, m.matrixWorld);
+        return m.geometry.clone().applyMatrix4(rel);
+      });
+      const merged = mergeGeometries(geos, false);
+      geos.forEach((x) => x.dispose());
+      if (!merged) continue;
+      for (const m of list) removed.add(m);
+      const mm = new THREE.Mesh(merged, mat);
+      mm.castShadow = castShadow;
+      mm.receiveShadow = true;
+      created.push(mm);
+    }
+    for (const m of removed) {
+      for (const c of [...m.children]) {
+        if (removed.has(c)) continue;
+        rel.multiplyMatrices(inv, c.matrixWorld);
+        rel.decompose(c.position, c.quaternion, c.scale);
+        g.add(c);
+      }
+    }
+    for (const m of removed) { m.parent.remove(m); m.geometry.dispose(); }
+    for (const mm of created) if (!mm.parent) g.add(mm);
+  }
+  return created;
 }

@@ -3,11 +3,13 @@ import { PlayerModel } from './playerModel.js';
 import { VFX_COLORS } from './vfx.js';
 import { createRayHit } from './collision.js';
 import { clamp, damp, closestPointOnSegment } from './util.js';
+import { BOSS_HIT_CAP } from './titan.js';
 import { createPistolState, updatePistols, reloadPistols, firePistolShot } from './combat/weapons.ts';
 import { createParkourState, updateParkour, tryLandingRoll } from './physics/parkour.ts';
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3(), _n = new THREE.Vector3();
 const _wish = new THREE.Vector3();
+const _dmgDir = new THREE.Vector3(), _dmgBack = new THREE.Vector3();
 const _probeDir = new THREE.Vector3();
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion();
 const UP = new THREE.Vector3(0, 1, 0);
@@ -53,6 +55,9 @@ export const TUNE = {
   radius: 0.42,
   slashTime: 0.34,
   reach: 3.2,
+  execRange: 28,
+  lungeAssist: 10,
+  lungeFloor: 34,
 };
 
 class Hook {
@@ -169,7 +174,12 @@ export class Player {
       damageBonus: 1,
       maxSpearBonus: 0,
       spinRateBonus: 1,
+      regenBonus: 1,
+      execRangeBonus: 0,
     };
+    this.lungeFrom = -1;
+    this.execLethal = false;
+    this.execNeedSpeed = 0;
     this.model.capeInit = false;
     this.model.setVisible(true);
     this.applyClass(g.playerClass || 'balanced', true);
@@ -193,6 +203,32 @@ export class Player {
 
   get maxSpears() { return this.classDef.spears + (this.mods?.maxSpearBonus || 0); }
   get maxRange() { return TUNE.hookRange + this.mods.hookRangeBonus; }
+  get execRange() { return TUNE.execRange + this.mods.execRangeBonus; }
+
+  napeDamage(t, speed, spin) {
+    _dmgDir.subVectors(t.nape.c, this.pos).setY(0.3).normalize();
+    _dmgBack.set(-Math.sin(t.heading), 0, -Math.cos(t.heading));
+    const angle = clamp(-_dmgDir.dot(_dmgBack) * 0.5 + 0.5, 0, 1);
+    const mult = (spin ? 1.7 : 1) * (0.85 + angle * 0.45) * this.classDef.damage * this.mods.damageBonus;
+    return { dmg: Math.round((160 + speed * speed * 0.62 + speed * 8) * mult), mult };
+  }
+
+  strikeSpeedFor(relV) {
+    return this.lungeFrom >= 0 ? Math.min(relV, this.lungeFrom + TUNE.lungeAssist) : relV;
+  }
+
+  predictExecution(t) {
+    const speed = this.lungeFrom >= 0
+      ? this.strikeSpeedFor(this.speed)
+      : Math.min(Math.max(this.speed + 8, TUNE.lungeFloor), this.speed + TUNE.lungeAssist);
+    const { dmg, mult } = this.napeDamage(t, speed, this.spin > 0);
+    const dealt = t.isBoss ? Math.min(dmg, Math.round(t.napeHP * BOSS_HIT_CAP)) : dmg;
+    this.execLethal = dealt >= t.hp;
+    if (this.execLethal || t.isBoss) { this.execNeedSpeed = 0; return; }
+    const c = 160 - t.hp / mult;
+    const v = (-8 + Math.sqrt(Math.max(0, 64 - 4 * 0.62 * c))) / (2 * 0.62);
+    this.execNeedSpeed = Math.ceil(Math.max(0, v - TUNE.lungeAssist));
+  }
   get hooked() { return this.hooks[0].state === 'attached' || this.hooks[1].state === 'attached'; }
   get attachedCount() { return (this.hooks[0].state === 'attached' ? 1 : 0) + (this.hooks[1].state === 'attached' ? 1 : 0); }
 
@@ -421,7 +457,9 @@ export class Player {
     }
     this.lock = best;
     const lockDist = best ? best.nape.c.distanceTo(this.pos) : Infinity;
-    this.canExecute = !!(best && lockDist < 28 && this.blade > 0 && best.armor <= 0);
+    this.canExecute = !!(best && lockDist < this.execRange && this.blade > 0 && best.armor <= 0);
+    if (this.canExecute) this.predictExecution(best);
+    else { this.execLethal = false; this.execNeedSpeed = 0; }
     this.computeCandidate(0);
     this.computeCandidate(1);
   }
@@ -472,8 +510,8 @@ export class Player {
     this.invuln -= dt;
     this.comboT -= dt;
     this.hurtAgo += dt;
-    if (this.hurtAgo > 3.8 && !this.dead && this.hp < 100) {
-      this.hp = Math.min(100, this.hp + dt * 4.5);
+    if (this.hurtAgo > 3.8 / this.mods.regenBonus && !this.dead && this.hp < 100) {
+      this.hp = Math.min(100, this.hp + dt * 4.5 * this.mods.regenBonus);
     }
     if (this.spears <= 0 && !this.dead) {
       this.spearRegenT += dt;
@@ -1122,14 +1160,16 @@ export class Player {
     this.game.audio.slash(this.speed);
     _v.copy(this.pos).addScaledVector(this.game.cam.forward, 1.4);
     this.game.vfx.slashArc(_v, this.game.cam.camera.quaternion, 2.2);
+    this.lungeFrom = -1;
     if (this.lock?.alive) {
       _v.subVectors(this.lock.nape.c, this.pos);
       const d = _v.length();
-      if (d < 28 && d > 0.6) {
+      if (d < this.execRange && d > 0.6) {
+        this.lungeFrom = this.vel.length();
         this.execTarget = this.lock;
         this.execLungeT = clamp(d / 44, 0.14, 0.34);
         _v.divideScalar(d);
-        const boostSpd = Math.max(this.vel.length() + 8, 34);
+        const boostSpd = Math.max(this.vel.length() + 8, TUNE.lungeFloor);
         _v2.copy(_v).multiplyScalar(boostSpd);
         this.vel.lerp(_v2, 0.6);
         this.strikeSpeed = Math.max(this.strikeSpeed, boostSpd);
@@ -1143,11 +1183,12 @@ export class Player {
       this.slashT += dt / TUNE.slashTime;
       if (this.slashT > 1) this.slashT = -1;
     }
+    if (this.slashT < 0 && this.execLungeT <= 0) this.lungeFrom = -1;
     if (this.spin > 0) this.spin -= dt;
     const active = (this.slashT > 0.1 && this.slashT < 0.92) || this.spin > 0 || this.execLungeT > 0;
     if (!active || this.blade <= 0) return;
     const reach = TUNE.reach * (this.spin > 0 ? 1.45 : this.execLungeT > 0 ? 1.32 : 1);
-    const relV = Math.max(this.vel.length(), this.strikeSpeed || 0);
+    const relV = this.strikeSpeedFor(Math.max(this.vel.length(), this.strikeSpeed || 0));
     for (let i = 0; i < g.titans.length; i++) {
       const t = g.titans[i];
       if (!t.alive || this.slashHits.has(t)) continue;
@@ -1155,12 +1196,7 @@ export class Player {
       if (dN < t.nape.r + reach) {
         this.slashHits.add(t);
         this.execLungeT = 0;
-        _v.subVectors(t.nape.c, this.pos).setY(0.3).normalize();
-        const back = _v2.set(-Math.sin(t.heading), 0, -Math.cos(t.heading));
-        const angle = clamp(-_v.dot(back) * 0.5 + 0.5, 0, 1);
-        let dmg = 145 + relV * relV * 0.62 + relV * 8;
-        dmg *= (this.spin > 0 ? 1.7 : 1) * (0.85 + angle * 0.45);
-        dmg = Math.round(dmg * this.classDef.damage * this.mods.damageBonus);
+        const { dmg } = this.napeDamage(t, relV, this.spin > 0);
         const heavy = relV > 28 || this.spin > 0;
         const r = t.hit('nape', dmg, t.nape.c, this.vel, 0, { heavy });
         this.useBlade(r.result === 'kill' ? 11 : r.result === 'armor' ? 14 : 8);
@@ -1176,7 +1212,7 @@ export class Player {
           }
           if (!this.grounded) this.vel.y = Math.max(this.vel.y, 9);
         }
-        g.onSlashHit(t, r.result, r.armorDmg || dmg, t.nape.c.clone());
+        g.onSlashHit(t, r.result, r.armorDmg || r.dealt || dmg, t.nape.c.clone());
         continue;
       }
       let best = null, bestD = reach;

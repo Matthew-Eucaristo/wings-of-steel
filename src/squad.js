@@ -148,7 +148,7 @@ export class Squad {
       this.focusT = 16;
       tgt.squadMarked = true;
       this.rallyT = 0;
-      this.cmdCD = 4.5;
+      this.cmdCD = 6;
       g.vfx.signalFlare(p.pos, 'red');
       for (const m of this.members) {
         m.target = tgt;
@@ -165,7 +165,7 @@ export class Squad {
       this.focusTarget = null;
       this.focusT = 0;
       this.rallyT = 9.0;
-      this.cmdCD = 8.0;
+      this.cmdCD = 15;
       g.vfx.signalFlare(p.pos, 'green');
       p.gas = Math.min(100, p.gas + 38);
       p.blade = Math.min(100, p.blade + 35);
@@ -252,7 +252,12 @@ export class Squad {
       g.audio.rocketLaunch();
       g.vfx.flash(t.nape.c, 3.4, 0xffaa44);
       g.vfx.impactRing(t.nape.c, _up, 7.5, 0xffd29a, 0.25);
-      const r = t.hit('nape', 210, t.nape.c, m.vel, 0, { explosive: true });
+      const r = t.hit('nape', this.focusTarget === t ? 210 : Math.max(0, Math.min(210, t.hp - 1)), t.nape.c, m.vel, 0, { explosive: true });
+      if (r.result === 'kill') {
+        g.squadKills++;
+        g.hud.killFeed(`<b>${m.name}</b> eliminated <em>${t.label}</em>`);
+        return;
+      }
       if (r.result === 'armor-break') {
         g.vfx.armorShatter(t.nape.c, m.vel);
         g.audio.armorShatter(t.nape.c);
@@ -280,11 +285,11 @@ export class Squad {
       return;
     }
 
-    const executeSmall = t.type === 'sprinter' || t.type === 'crawler' || t.hp <= 220 || (this.focusTarget === t && t.hp <= 340);
-    if (executeSmall) {
+    const executeMarked = this.focusTarget === t && (t.hp <= 340 || t.legCut > 0);
+    if (executeMarked) {
       const r = t.hit('nape', 420, t.nape.c, m.vel, 0, { heavy: true });
       if (r.result === 'kill') {
-        g.kills++;
+        g.squadKills++;
         g.vfx.napeKill(t.nape.c, m.vel);
         g.audio.flesh(t.nape.c, false);
         g.hud.pop(t.nape.c, m.name.split(' ')[1].toUpperCase(), 'small');
@@ -300,7 +305,7 @@ export class Squad {
     } else if (t.armCut[1] <= 1.2 && Math.random() < 0.5) {
       t.hit('arm', 170, m.pos, m.vel, 1);
     } else {
-      t.hit('nape', 155, t.nape.c, m.vel, 0, { heavy: true });
+      t.hit('nape', Math.max(0, Math.min(155, t.hp - 1)), t.nape.c, m.vel, 0, { heavy: true });
       g.vfx.bloodSpray(t.nape.c, m.vel, 18, 0.85);
     }
   }

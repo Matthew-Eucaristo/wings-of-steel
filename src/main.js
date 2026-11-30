@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { World } from './world.js';
 import { Player } from './player.js';
 import { APPEARANCE_PRESETS, DEFAULT_APPEARANCE } from './playerModel.js';
-import { Titan } from './titan.js';
+import { Titan, TITAN_NAMES } from './titan.js';
 import { Engineers } from './engineers.js';
 import { Squad } from './squad.js';
 import { CameraRig } from './camera.js';
@@ -12,7 +12,7 @@ import { HUD } from './hud.js';
 import { Post } from './post.js';
 import { Story } from './story.js';
 import { createRayHit } from './collision.js';
-import { STORY_CHAPTERS, ARENAS, WEATHERS, defaultProgress, isChapterUnlocked, isCosmeticUnlocked, unlockHint } from './progression.js';
+import { STORY_CHAPTERS, ARENAS, WEATHERS, BOSS_TYPES, defaultProgress, isChapterUnlocked, isCosmeticUnlocked, unlockHint, buildWavePlan, suggestedChapter } from './progression.js';
 import { MultiplayerClient } from './net/multiplayer.js';
 import { ShifterAbilities } from './entities/shifters.ts';
 import { CannonController } from './combat/cannonControl.ts';
@@ -29,7 +29,17 @@ const UPGRADE_POOL = [
   { id: 'spear', title: 'Ordnance Rack', desc: '+2 Thunder Spear capacity & full restock', apply: (p) => { p.mods.maxSpearBonus += 2; p.spears = p.maxSpears; } },
   { id: 'valve', title: 'Pressure Regulator', desc: 'Gas consumption -25% & +1 spare canister', apply: (p) => { p.mods.gasSaver *= 0.75; p.gasCylinders = Math.min(6, p.gasCylinders + 1); p.gas = 100; } },
   { id: 'spin', title: 'Spiral Mastery', desc: 'Spiral Slash charge rate +45%', apply: (p) => { p.mods.spinRateBonus *= 1.45; } },
+  { id: 'medic', title: 'Field Medic Kit', desc: 'Full heal now & vitals recover 2× faster', apply: (p) => { p.mods.regenBonus *= 2; p.hp = 100; } },
+  { id: 'reach', title: 'Lunge Harness', desc: 'Nape execution lock-on range +8m', apply: (p) => { p.mods.execRangeBonus += 8; } },
 ];
+
+const DEATH_TIPS = {
+  eaten: (k) => `When grabbed, mash LMB / ${k('reel')} fast — or mark the titan with ${k('command')} so your squad cuts you free.`,
+  swat: () => 'Titan limbs glow orange right before they strike. Boost sideways or climb above their reach, then dive on the nape.',
+  crash: (k) => `Air-brake with ${k('back')} + ${k('boost')} before walls. Tap ${k('reel')} right as you hit a wall to wall-kick away unharmed.`,
+  convoy: (k) => `Titans within 20m pin the convoy. Mark the closest one with ${k('command')} — squad and cannons focus it while you go for the nape.`,
+  district: (k) => `Bring titans down before they wade through the houses. Mark big ones with ${k('command')} for artillery support.`,
+};
 
 class Input {
   constructor(canvas, game) {
@@ -129,7 +139,7 @@ class Game {
       fpDefault: true,
       autoCycle: true,
       introCutscene: true,
-      fieldTutorial: false,
+      fieldTutorial: true,
       bestKills: 0,
       bestWave: 0,
       bestRank: '',
@@ -153,7 +163,8 @@ class Game {
     this.mode = 'campaign';
     this.arena = 'town';
     this.weather = 'dusk';
-    this.chapterIdx = 0;
+    this.chapterIdx = suggestedChapter(this.prefs.progress);
+    this.maxWave = STORY_CHAPTERS[this.chapterIdx].waves;
     this.playerClass = 'balanced';
     this.world = new World(this.scene, renderer);
     this.world.gameRef = this;
@@ -178,10 +189,14 @@ class Game {
     this.TitanClass = Titan;
 
     this.stats = { maxSpeed: 0, bestCombo: 0, time: 0 };
-    this.maxWave = 5;
     this.kills = 0;
+    this.squadKills = 0;
     this.wave = 0;
     this.waveT = 2.4;
+    this.spawnQueue = [];
+    this.spawnBurst = 0;
+    this.spawnGroupT = 0;
+    this.wavePlan = null;
     this.timeScale = 1;
     this.hitstopT = 0;
     this.hitstopScale = 1;
@@ -349,6 +364,18 @@ class Game {
       this.story.toPlay(false);
       this.offerUpgrades();
       this.syncPause();
+      lock();
+    };
+    document.getElementById('nextch').onclick = () => {
+      const next = STORY_CHAPTERS[this.chapterIdx + 1];
+      if (!next) return;
+      this.mode = 'campaign';
+      this.chapterIdx++;
+      this.arena = next.arena;
+      this.weather = next.weather;
+      this.maxWave = next.waves;
+      document.getElementById('win').classList.add('hidden');
+      this.startSession(false, false);
       lock();
     };
     document.getElementById('again').onclick = () => { this.restart(); lock(); };
@@ -780,8 +807,6 @@ class Game {
     this.endless = this.mode === 'endless';
     this.won = false;
     this.stats = { maxSpeed: 0, bestCombo: 0, time: 0 };
-    this.kills = 0;
-    this.wave = 0;
     this.world.applyAtmosphere(this.weather || 'dusk');
     this.clearTransientState();
     const ch = STORY_CHAPTERS[this.chapterIdx] || STORY_CHAPTERS[0];
@@ -910,6 +935,14 @@ class Game {
     this.flash = 0;
     this.intensity = 0;
     this.pendingUpgrades = null;
+    this.kills = 0;
+    this.squadKills = 0;
+    this.wave = 0;
+    this.spawnQueue = [];
+    this.spawnBurst = 0;
+    this.spawnGroupT = 0;
+    this.wavePlan = null;
+    this._waveDone = false;
     const u = this.post.u;
     u.uImpact.value = 0; u.uFlash.value = 0; u.uHurt.value = 0; u.uSpeed.value = 0; u.uBlood.value = 0;
     for (const t of this.titans) t.dispose();
@@ -961,8 +994,6 @@ class Game {
     this.clearTransientState();
     this.engineers.reset(this.mode);
     this.squad.reset(this.mode !== 'training');
-    this.kills = 0;
-    this.wave = 0;
     this.waveT = 1.6;
     this.story.toPlay(true);
     this.hud.show(true);
@@ -979,8 +1010,6 @@ class Game {
     this.started = false;
     this.won = false;
     this.stats = { maxSpeed: 0, bestCombo: 0, time: 0 };
-    this.kills = 0;
-    this.wave = 0;
     this.waveT = 3;
     this.story.reset('title');
     this.clearTransientState();
@@ -1051,40 +1080,44 @@ class Game {
       return;
     }
     this.wave++;
-    if (this.wave > 1) {
-      this.engineers.districtHP = Math.min(100, this.engineers.districtHP + 8);
-      this.engineers.convoyHP = Math.min(100, this.engineers.convoyHP + 15);
-      this.offerUpgrades();
-    }
-    const ch = STORY_CHAPTERS[this.chapterIdx] || STORY_CHAPTERS[0];
-    const isBossWave = (this.mode === 'campaign' && this.wave === this.maxWave && !!ch.boss) || (this.mode === 'endless' && this.wave % 3 === 0);
-    const n = Math.min(8 + this.wave * 2, 18);
-    for (let i = 0; i < n; i++) {
-      const pos = this.pickFarSpawnPoint();
-      const roll = Math.random();
-      let type = 'normal';
-      if (roll < 0.2) type = 'sprinter';
-      else if (roll < 0.34) type = 'crawler';
-      else if (this.wave >= 2 && roll < 0.56) type = 'abnormal';
-      else if (this.wave >= 2 && roll > 0.8) type = 'tank';
-      this.titans.push(new Titan(this, pos, { type }));
-    }
-    if (isBossWave) {
-      const bossPos = this.pickFarSpawnPoint();
-      const endlessCycle = ['armored', 'beast', 'warhammer', 'founder'];
-      const bossType = this.mode === 'campaign' && typeof ch.boss === 'string'
-        ? ch.boss
-        : endlessCycle[Math.floor((this.wave / 3 - 1) % endlessCycle.length)] || 'armored';
-      const ti = new Titan(this, bossPos, { type: bossType });
-      this.titans.push(ti);
-      this.hud.radio(`PRIORITY ALERT: ${ti.label.toUpperCase()} detected! Engage with Thunder Spears, Cannons, or Focus Fire!`);
-    }
+    const plan = (this.wavePlan = buildWavePlan(this.mode, this.chapterIdx, this.wave, this.maxWave));
+    this.spawnQueue = plan.boss ? [plan.boss, ...plan.types] : plan.types.slice();
+    this.spawnBurst = 0;
+    this.spawnGroupT = 0;
     const label = this.mode === 'endless' ? `WAVE ${this.wave}` : `PHASE ${this.wave} / ${this.maxWave}`;
     document.getElementById('wave').textContent = label;
-    const totalAdded = n + (isBossWave ? 1 : 0);
-    this.hud.toast(`${label}<br><span style="font-size:17px">${totalAdded} Titans inbound${isBossWave ? ' · ARMORED TITAN DETECTED!' : ''}</span>`, 2.2);
+    const bossTxt = plan.boss ? ` · ${TITAN_NAMES[plan.boss].toUpperCase()} DETECTED!` : '';
+    this.hud.toast(`${label}<br><span style="font-size:17px">${this.spawnQueue.length} Titans inbound${bossTxt}</span>`, 2.2);
     this.audio.horn();
     this.cam.shake(0.4);
+  }
+
+  updateSpawns(dt, alive) {
+    if (!this.spawnQueue.length) return;
+    if (this.spawnBurst > 0) {
+      const type = this.spawnQueue.shift();
+      this.spawnBurst--;
+      const ti = new Titan(this, this.pickFarSpawnPoint(), { type });
+      this.titans.push(ti);
+      if (ti.isBoss) this.hud.radio(`PRIORITY ALERT: ${ti.label.toUpperCase()} detected! Its nape takes several strikes — hit hard and fast, or break its guard with Thunder Spears & Focus Fire!`, 5.5);
+      return;
+    }
+    this.spawnGroupT -= dt;
+    const room = this.wavePlan.aliveCap - alive;
+    if (this.spawnGroupT > 0 || room <= 0) return;
+    this.spawnBurst = Math.min(room, this.spawnQueue.length, Math.random() < 0.4 ? 3 : 2);
+    this.spawnGroupT = this.wavePlan.groupGap;
+  }
+
+  onWaveCleared() {
+    const label = this.mode === 'endless' ? `WAVE ${this.wave} CLEARED` : `PHASE ${this.wave} CLEARED`;
+    this.hud.toast(`<span style="font-size:21px;color:#9effc4">${label}</span>`, 1.7);
+    this.audio.comboSting(3);
+    this.triggerImpact(0.24, 0.35, 0.45, 1, 0);
+    if (this.mode === 'campaign' && this.wave >= this.maxWave) return;
+    this.engineers.districtHP = Math.min(100, this.engineers.districtHP + 8);
+    this.engineers.convoyHP = Math.min(100, this.engineers.convoyHP + 15);
+    this.offerUpgrades();
   }
 
   offerUpgrades() {
@@ -1097,6 +1130,7 @@ class Game {
     }
     this.pendingUpgrades = picks;
     this.hud.showUpgrades(picks);
+    this.waveT = Math.max(this.waveT, 12);
   }
 
   pickUpgrade(index) {
@@ -1107,6 +1141,7 @@ class Game {
     this.hud.showUpgrades(null);
     this.audio.bladeSwap();
     this.hud.toast(`EQUIPPED: ${chosen.title}`, 1.2);
+    this.waveT = Math.min(this.waveT, 2.5);
   }
 
   triggerImpact(freezeDur, freezeScale, rampDur, rampFrom, pulse) {
@@ -1274,11 +1309,11 @@ class Game {
       const dmg = Math.round(720 * (1 - bodyD / R) + 260);
       const r = t.hit('nape', dmg, t.nape.c.clone(), _v2.set(0, 1, 0), 0, { explosive: true });
       if (r.result === 'kill' || r.result === 'armor-break') {
-        this.onSlashHit(t, r.result, r.armorDmg || dmg, t.nape.c.clone());
+        this.onSlashHit(t, r.result, r.armorDmg || r.dealt || dmg, t.nape.c.clone());
       } else {
         t.stagger(3.5);
         this.vfx.bloodSpray(t.nape.c, _v2.set(0, 1, 0), 28, 1.0);
-        this.hud.pop(t.nape.c, r.armorDmg || dmg);
+        this.hud.pop(t.nape.c, r.armorDmg || r.dealt || dmg);
         this.audio.flesh(t.nape.c, true);
       }
     }
@@ -1373,6 +1408,8 @@ class Game {
       if (!this.started || !this.player.dead) return;
       document.getElementById('deadtitle').textContent = customTitle;
       document.getElementById('deadwhy').textContent = msg;
+      const tip = DEATH_TIPS[why]?.((act) => formatKey(this.prefs.binds[act]));
+      document.getElementById('deadtip').textContent = tip ? 'TIP · ' + tip : '';
       document.getElementById('deadstats').innerHTML = this.statsHTML();
       document.getElementById('dead').classList.remove('hidden');
       document.getElementById('paused').classList.add('hidden');
@@ -1395,7 +1432,7 @@ class Game {
   statsHTML() {
     const s = this.stats, m = Math.floor(s.time / 60), sec = Math.floor(s.time % 60);
     const dist = Math.round(this.engineers.districtHP);
-    return `<span>Titans <b>${this.kills}</b></span><span>Phase <b>${this.wave}</b></span><span>District Integrity <b>${dist}%</b></span><span>Peak Speed <b>${Math.round(s.maxSpeed)} m/s</b></span><span>Best Streak <b>${s.bestCombo}×</b></span><span>Time <b>${m}:${String(sec).padStart(2, '0')}</b></span>`;
+    return `<span>Titans <b>${this.kills}</b></span><span>Squad Kills <b>${this.squadKills}</b></span><span>Phase <b>${this.wave}</b></span><span>District Integrity <b>${dist}%</b></span><span>Peak Speed <b>${Math.round(s.maxSpeed)} m/s</b></span><span>Best Streak <b>${s.bestCombo}×</b></span><span>Time <b>${m}:${String(sec).padStart(2, '0')}</b></span>`;
   }
 
   victory() {
@@ -1403,14 +1440,20 @@ class Game {
     this.engineers.sealProgress = 1;
     this.world.setSealProgress(1);
     const rank = this.computeRank();
-    if (this.mode === 'campaign') {
-      const ch = STORY_CHAPTERS[this.chapterIdx];
-      if (ch) {
-        if (!this.prefs.progress.chaptersCleared.includes(ch.id)) this.prefs.progress.chaptersCleared.push(ch.id);
-        this.prefs.progress.chapterRanks[ch.id] = rank;
-      }
-    }
+    const ch = STORY_CHAPTERS[this.chapterIdx];
+    const firstClear = !this.prefs.progress.chaptersCleared.includes(ch.id);
+    if (firstClear) this.prefs.progress.chaptersCleared.push(ch.id);
+    const rankOrder = { '': 0, C: 1, B: 2, A: 3, S: 4 };
+    if ((rankOrder[rank] || 0) > (rankOrder[this.prefs.progress.chapterRanks[ch.id]] || 0)) this.prefs.progress.chapterRanks[ch.id] = rank;
     this.recordScore(rank);
+    const next = STORY_CHAPTERS[this.chapterIdx + 1];
+    document.getElementById('wintitle').textContent = `CHAPTER ${ch.num} CLEARED`;
+    document.getElementById('windesc').textContent = `${ch.title} — ${ch.subtitle}`;
+    document.getElementById('winreward').textContent = firstClear ? `REWARD UNLOCKED · ${ch.unlockReward.label}` : '';
+    document.getElementById('nextch').classList.toggle('hidden', !next);
+    document.getElementById('nextch').textContent = next ? `NEXT: CH. ${next.num} ${next.title.toUpperCase()}` : '';
+    document.getElementById('cont').classList.toggle('primary-btn', !next);
+    document.getElementById('cont').classList.toggle('ghost', !!next);
     document.getElementById('winrank').textContent = rank;
     document.getElementById('winstats').innerHTML = this.statsHTML();
     document.getElementById('win').classList.remove('hidden');
@@ -1522,26 +1565,24 @@ class Game {
       if (this.started) {
         let alive = 0;
         for (let i = 0; i < this.titans.length; i++) if (this.titans[i].alive) alive++;
-        if (alive === 0 && this._prevAlive > 0 && this.wave > 0 && !this.player.dead && this.story.allowWaves()) {
-          const label = this.mode === 'endless' ? `WAVE ${this.wave} CLEARED` : `PHASE ${this.wave} CLEARED`;
-          this.hud.toast(`<span style="font-size:21px;color:#9effc4">${label}</span>`, 1.7);
-          this.audio.comboSting(3);
-          this.triggerImpact(0.24, 0.35, 0.45, 1, 0);
-        }
-        this._prevAlive = alive;
+        const waves = this.story.allowWaves();
+        if (waves && !this.player.dead) this.updateSpawns(dt, alive);
+        const waveDone = alive === 0 && this.spawnQueue.length === 0;
+        if (waveDone && !this._waveDone && this.wave > 0 && !this.player.dead && waves) this.onWaveCleared();
+        this._waveDone = waveDone;
         this.stats.time += dt;
         this.stats.maxSpeed = Math.max(this.stats.maxSpeed, this.player.speed);
-        if (alive === 0 && this.story.allowWaves()) {
+        if (waveDone && waves) {
           if (this.mode === 'campaign' && this.wave >= this.maxWave && !this.won) {
+            this.engineers.sealProgress = Math.min(1, this.engineers.sealProgress + dt * 0.25);
+            this.world.setSealProgress(this.engineers.sealProgress);
             if (this.engineers.sealProgress >= 0.99) this.victory();
-            else {
-              this.engineers.sealProgress = Math.min(1, this.engineers.sealProgress + dt * 0.25);
-              this.world.setSealProgress(this.engineers.sealProgress);
-              if (this.engineers.sealProgress >= 0.99) this.victory();
-            }
           } else if (!this.won || this.endless || this.mode === 'training') {
             this.waveT -= dt;
-            if (this.waveT <= 0) { this.spawnWave(); this.waveT = this.mode === 'training' ? 2.5 : 4.8; }
+            if (this.waveT <= 0) {
+              this.spawnWave();
+              this.waveT = this.mode === 'training' ? 2.5 : 4.8;
+            }
           }
         }
       }

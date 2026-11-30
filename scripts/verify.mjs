@@ -133,8 +133,18 @@ for (const [name, body] of Object.entries(cases)) {
 const sys = await run(`(() => {
   const g = window.game;
   __fresh();
-  let minConvoy = 1e9;
-  for (let w = 0; w < 3; w++) { g.spawnWave(); for (const t of g.titans) minConvoy = Math.min(minConvoy, t.root.position.distanceTo(g.engineers.convoyPos)); }
+  let minConvoy = 1e9, spawned = 0, maxPerFrame = 0;
+  for (let w = 0; w < 3; w++) {
+    g.spawnWave();
+    for (let i = 0; i < 400 && g.spawnQueue.length; i++) {
+      const before = g.titans.length;
+      g.spawnGroupT = 0;
+      g.updateSpawns(1 / 60, 0);
+      maxPerFrame = Math.max(maxPerFrame, g.titans.length - before);
+    }
+    for (const t of g.titans) minConvoy = Math.min(minConvoy, t.root.position.distanceTo(g.engineers.convoyPos));
+    spawned = g.titans.length;
+  }
 
   __fresh();
   g.player.pos.set(0, 35, 0); g.player.vel.set(0, 0, 0); g.cam.yaw = 0; g.cam.pitch = 0;
@@ -193,6 +203,8 @@ const sys = await run(`(() => {
   const m1 = { ...g.renderer.info.memory };
   return {
     minConvoy: Math.round(minConvoy),
+    spawned,
+    maxPerFrame,
     idleBoostSpd: +idleBoostSpd.toFixed(1),
     turn: Math.round(turn),
     ampSpd: Math.round(ampSpd),
@@ -208,7 +220,8 @@ const sys = await run(`(() => {
     boulderErr: +boulderErr.toFixed(1),
   };
 })()`);
-const sysOk = sys.minConvoy >= 130
+const sysOk = sys.minConvoy >= 130 && sys.minConvoy < 1e6
+  && sys.spawned >= 15 && sys.maxPerFrame === 1
   && sys.idleBoostSpd < 10
   && sys.turn >= 55
   && sys.ampSpd >= 34
@@ -222,6 +235,80 @@ const sysOk = sys.minConvoy >= 130
   && sys.boulderMark === true && sys.boulderErr >= 0 && sys.boulderErr < 8;
 failed ||= !sysOk;
 console.log(`${sysOk ? 'PASS' : 'FAIL'} systems              ${JSON.stringify(sys)}`);
+
+
+const bal = await run(`(() => {
+  const g = window.game;
+  const strike = (t, speed) => {
+    g.player.slashHits.clear(); g.player.slashT = -1; g.player.spin = 0; g.player.lungeFrom = -1; g.player.execLungeT = 0;
+    t.guardT = 0; t.regen = 99; t.root.position.set(0, 0, 60); t.heading = 0; t.root.rotation.y = 0; t.update(0.001);
+    g.player.pos.copy(t.nape.c).add(new THREE.Vector3(0, 0.4, -6)); g.player.vel.set(0, 0, speed); g.player.strikeSpeed = speed;
+    g.cam.yaw = 0; g.cam.pitch = -0.05; g.step(1 / 60);
+    g.input.mouse.l = true; g.input.mouse.lPressed = true;
+    __frames(30, () => { t.wanderH = 0; t.heading = 0; });
+    g.input.mouse.l = false;
+    return t.alive;
+  };
+  const mk = (type, h) => { const t = new g.TitanClass(g, new THREE.Vector3(0, 0, 60), { type, height: h, instant: true, passive: true }); g.titans.push(t); return t; };
+  __fresh('campaign', true);
+  const standNormalAlive = strike(mk('normal', 13), 0);
+  __fresh('campaign', true);
+  const standTankAlive = strike(mk('tank', 18), 0);
+  __fresh('campaign', true);
+  const fastTankAlive = strike(mk('tank', 18), 32);
+  __fresh('campaign', true);
+  const boss = mk('beast', 20);
+  const bossHits = [];
+  for (let i = 0; i < 4 && boss.alive; i++) { strike(boss, 40); bossHits.push(Math.round(boss.hp)); }
+  const firstBossHitPct = Math.round((1 - bossHits[0] / boss.napeHP) * 100);
+
+  __fresh('campaign', true);
+  const small = mk('crawler', 8); small.hp = 100;
+  const m = g.squad.members[0];
+  m.pos.copy(small.nape.c);
+  for (let i = 0; i < 6; i++) g.squad.performStrike(m, small);
+  const unmarkedAlive = small.alive;
+  g.squad.focusTarget = small;
+  g.squad.performStrike(m, small);
+  const markedKilled = !small.alive;
+  const kills = g.kills, squadKills = g.squadKills;
+
+  g.mode = 'campaign'; g.chapterIdx = 0; g.maxWave = 3; g.restart();
+  g.spawnWave(); const ch1w1 = g.spawnQueue.length;
+  g.mode = 'endless'; g.restart();
+  g.wave = 8; g.spawnWave(); const end9 = g.spawnQueue.length; const end9Boss = g.spawnQueue[0];
+  return { standNormalAlive, standTankAlive, fastTankAlive, bossHits, firstBossHitPct, bossDead: !boss.alive, unmarkedAlive, markedKilled, kills, squadKills, ch1w1, end9, end9Boss };
+})()`);
+const balOk = !bal.standNormalAlive && bal.standTankAlive && !bal.fastTankAlive
+  && bal.bossDead && bal.bossHits.length === 3 && bal.firstBossHitPct <= 40
+  && bal.unmarkedAlive && bal.markedKilled && bal.squadKills === 1 && bal.kills === 0
+  && bal.ch1w1 <= 6 && bal.end9 >= 16 && bal.end9Boss === 'warhammer';
+failed ||= !balOk;
+console.log(`${balOk ? 'PASS' : 'FAIL'} combat balance       ${JSON.stringify(bal)}`);
+
+const endFlow = await run(`(() => {
+  const g = window.game;
+  g.mode = 'campaign'; g.chapterIdx = 0; g.maxWave = 3; g.restart(); g.locked = true;
+  g.victory();
+  const r = {
+    title: document.getElementById('wintitle').textContent,
+    next: !document.getElementById('nextch').classList.contains('hidden'),
+    reward: document.getElementById('winreward').textContent,
+  };
+  document.getElementById('nextch').click();
+  r.chapterAfterNext = g.chapterIdx;
+  r.winHidden = document.getElementById('win').classList.contains('hidden');
+  g.locked = true;
+  g.player.die('swat');
+  for (let i = 0; i < 5; i++) { g.step(1 / 60); g.input.endFrame(); }
+  return r;
+})()`);
+await sleep(1400);
+endFlow.tip = await run(`document.getElementById('deadtip').textContent`);
+endFlow.deadShown = await run(`!document.getElementById('dead').classList.contains('hidden')`);
+const endOk = endFlow.title === 'CHAPTER I CLEARED' && endFlow.next && endFlow.chapterAfterNext === 1 && endFlow.winHidden && endFlow.deadShown && endFlow.tip.startsWith('TIP');
+failed ||= !endOk;
+console.log(`${endOk ? 'PASS' : 'FAIL'} victory + death flow ${JSON.stringify(endFlow)}`);
 
 const uiCheck = await run(`(() => {
   const g = window.game;
