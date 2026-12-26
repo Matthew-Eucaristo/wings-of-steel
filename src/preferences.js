@@ -1,4 +1,4 @@
-import { rankRun, validResult } from './combat/runScore.js';
+import { rankRun, validResult, duelRecord, challengers } from './combat/runScore.js';
 // Treat browser storage as input. Preserve each valid field independently so
 // that one bad option or a partially migrated save cannot erase a campaign.
 const choices = {
@@ -88,6 +88,13 @@ export function readSave(defaults, raw, appearancePresets) {
       )
         result.trialBests[id] = { time: t.time, splits };
     }
+  result.duelBests = {};
+  if (isRecord(parsed.duelBests)) {
+    for (const id of Object.keys(challengers)) {
+      const best = duelRecord(id, parsed.duelBests[id]);
+      if (best) result.duelBests[id] = best;
+    }
+  }
   result.napeBests = {};
   if (isRecord(parsed.napeBests))
     for (const id of ['town', 'ramparts', 'forest', 'airyard', 'aqueduct']) {

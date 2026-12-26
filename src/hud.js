@@ -199,7 +199,7 @@ export class HUD {
     const exposed = boss.state === 'kneel';
     const hits = Math.ceil(boss.hp / Math.round(boss.napeHP * BOSS_HIT_CAP));
     const state = boss.armor > 0
-      ? `NAPE ARMORED · THUNDER SPEAR [${formatKey(g.prefs?.binds?.spear)}]`
+      ? g.engineers.trial?.bladesOnly ? 'NAPE ARMORED · SLASH AT SPEED' : `NAPE ARMORED · THUNDER SPEAR [${formatKey(g.prefs?.binds?.spear)}]`
       : boss.guardT > 0
         ? 'GUARDING — WAIT OR HIT AT 28+ m/s'
         : exposed
@@ -358,7 +358,7 @@ export class HUD {
     const g = this.game, eng = g.engineers, e = this.el, p = g.player;
     const beacon = eng.signals?.goal;
     const op=eng.rescue || eng.batteries || eng.winches;
-    const gate = (eng.trial?.kind!=='nape' && eng.trial?.goal) || beacon || op?.goal;
+    const gate = (!eng.trial?.bladesOnly && eng.trial?.goal) || beacon || op?.goal;
     const show = (eng.activeConvoy || !!gate) && !p.dead;
     e.objm.classList.toggle('hidden', !show);
     if (!show) return;
@@ -659,7 +659,7 @@ export class HUD {
     const mountedCannon = !activeShot && !!g.cannon?.mounted;
     const downedMate = !activeShot && !mountedCannon && sq?.members?.find((m) => m.downed);
     e.spearMini.classList.toggle('active', activeShot);
-    e.spearMini.classList.toggle('hidden',eng?.trial?.kind==='nape');
+    e.spearMini.classList.toggle('hidden',!!eng?.trial?.bladesOnly);
     e.spearAlert.classList.toggle('hidden', !activeShot && !nearCannon && !mountedCannon && !downedMate);
     if (activeShot) {
       this.setText(e.spearKeyAlert, 'spkey', formatKey(b.spear));
@@ -678,7 +678,13 @@ export class HUD {
     const trial = eng?.trial;
     e.trial.classList.toggle('hidden', !trial);
     e.squadBox.classList.toggle('hidden', !!trial || !sq || g.net.active);
-    if (trial?.kind==='nape') {
+    if (trial?.kind==='duel'){
+      const phase=trial.finished ? trial.medal:trial.started?'DUEL':'READY';
+      this.setText(e.trialLabel,'trialLabel',phase+'  ·  CUTS ×'+trial.crosses);
+      this.setText(e.trialTime,'trialTime',clockTime(trial.result?.score ?? trial.time));
+      this.setText(e.trialBest,'trialBest',clockTime(trial.record?.score));
+      this.setText(e.trialRetry,'trialRetry',`[${formatKey(b.retryTrial)}] Retry  ·  Gold ${trial.route.gold}s`);
+    } else if (trial?.kind==='nape') {
       const phase=trial.finished ? trial.medal : trial.started ? 'NAPE RUN' : 'READY';
       this.setText(e.trialLabel,'trialLabel',phase+'  ·  '+trial.index+'/5');
       this.setText(e.trialTime,'trialTime',clockTime(trial.result?.score ?? trial.time));
@@ -795,20 +801,25 @@ export class HUD {
     }
 
     const run = p.run;
-    const next = run.next?.alive && !run.target && !p.dead && !p.grabbedBy && !mountedCannon ? run.next : null;
+    const follow=run.opening?.alive && !!p.blade;
+    const link=follow ? run.opening:run.next;
+    const next = link?.alive && !run.target && !p.dead && !p.grabbedBy && !mountedCannon ? link : null;
     e.link.classList.toggle('hidden', !next);
     if (next) {
       const marker = this.project(next.nape.c);
+      e.link.classList.toggle('counter-cut',!!follow);
       let dx=marker.x-innerWidth*.5, dy=marker.y-innerHeight*.5;
       if (marker.z>1) { dx=-dx; dy=-dy; }
       let scale=Math.min(1,(innerWidth*.5-108)/Math.max(1,Math.abs(dx)),(innerHeight*.28)/Math.max(1,Math.abs(dy)));
       if (marker.z>1) scale=Math.min((innerWidth*.5-108)/Math.max(1,Math.abs(dx)),(innerHeight*.28)/Math.max(1,Math.abs(dy)));
       const edge=marker.z>1 || scale<1;
       e.link.style.transform=`translate(${innerWidth*.5+dx*scale}px,${innerHeight*.5+dy*scale}px)`;
-      e.link.style.setProperty('--left', String(run.time/ORBIT.linkWindow));
+      e.link.style.setProperty('--left', String(follow ? run.returnT/ORBIT.returnWindow : run.time/ORBIT.linkWindow));
       e.link.classList.toggle('edge-link',edge);
       e.link.style.setProperty('--angle', Math.atan2(dy,dx)+'rad');
-      this.setText(e.linkText,'linkText',`[${formatKey(b.orbit)}] CHAIN ×${run.chain+1}  ·  ${Math.round(p.pos.distanceTo(next.nape.c))} m`);
+      const move=follow ? 'CROSS CUT' : 'CHAIN ×'+(run.chain+1);
+      const key=g.input.padActions.size ? 'L3' : formatKey(b.orbit);
+      this.setText(e.linkText,'linkText',`[${key}] ${move}  ·  ${Math.round(p.pos.distanceTo(next.nape.c))} m`);
     }
     if (p.lock && p.lock !== next && !p.dead && !mountedCannon) {
       const o = this.project(p.lock.nape.c);
@@ -823,7 +834,7 @@ export class HUD {
         const guarded = p.lock.guardT > 0;
         const active=!!run.target;
         const exposed=bladeAccess(p.lock,p.pos);
-        const orbitKey=formatKey(b.orbit);
+        const orbitKey=g.input.padActions.size ? 'L3' : formatKey(b.orbit);
         const inReach=p.pos.distanceToSquared(p.lock.nape.c) <= ORBIT.reach**2;
         e.lock.classList.toggle('bank',active);
         e.lock.classList.toggle('sweet',run.sweet);
@@ -832,19 +843,23 @@ export class HUD {
           e.arc.style.transform=run.side<0?'scaleX(-1)':'';
         }
         const weak = p.canExecute && !p.execLethal && !p.lock.isBoss;
+        const attack=g.input.padActions.size ? '[X]':'[LMB]';
         e.lock.classList.toggle('exec', !armored && p.canExecute && !weak && (!active || run.ready));
         e.lock.classList.toggle('weak', !armored && weak);
         this.setText(
           e.locktxt,
           'locktxt',
+          p.execLungeT>0 && p.execTarget===p.lock ? (run.sweep ? 'CROSS CUT' : 'STRIKE') :
+          run.returning && !run.ready ? 'REVERSE' :
+          run.returning && run.ready ? attack+' CROSS CUT' :
           active && !run.ready ? (run.side>0?'ORBIT   ››':'‹‹   ORBIT') :
-          armored ? (active && !isGun && p.speed>20 ? '[LMB] BREAK ARMOR' : `ARMOR [${formatKey(b.spear)}]`) :
+          armored ? (active && !isGun && p.speed>19 ? attack+' BREAK ARMOR' : trial?.bladesOnly ? `[${orbitKey}] FLANK` : `ARMOR [${formatKey(b.spear)}]`) :
           guarded && p.speed<19 ? 'GUARDED' :
-          isGun ? exposed ? '[LMB] NAPE' : inReach ? `[${orbitKey}] FLANK` : 'NAPE' :
+          isGun ? exposed ? attack+' NAPE' : inReach ? `[${orbitKey}] FLANK` : 'NAPE' :
           !p.canExecute ? inReach && p.blade<=0 ? `[${formatKey(b.reloadBlade)}] BLADES` :
             inReach ? `[${orbitKey}] ORBIT` : 'NAPE' :
           weak ? `NEED ${p.execNeedSpeed} m/s` :
-          p.lock.isBoss && !p.execLethal ? '[LMB] STRIKE!' : run.sweet ? '[LMB] PERFECT CUT' : '[LMB] EXECUTE!',
+          p.lock.isBoss && !p.execLethal ? attack+' STRIKE!' : run.sweet ? attack+' PERFECT CUT' : attack+' EXECUTE!',
         );
       } else e.lock.style.display = 'none';
     } else e.lock.style.display = 'none';

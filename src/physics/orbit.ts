@@ -23,6 +23,7 @@ export const ORBIT = Object.freeze({
   launch: 3,
   cost: 7.5,
   linkWindow: 3.45,
+  returnWindow: 1.62,
   linkRange: 100,
   rear: 0.43,
   sweet: 0.84,
@@ -195,6 +196,23 @@ export function clearance(col: CollisionWorld, t: Prey, p: Vector3, v: Vector3, 
   return Math.max(limit(3.65 + t.s * 1.36, 5, 8.25), safe);
 }
 
+// The first cut kicks the pilot clear of a surviving neck. The next
+// pilot input can reverse the line. Reject either kick through masonry.
+export function kickAway(col: CollisionWorld, t: Prey, p: Vector3, v: Vector3, side: number) {
+  const backX = -Math.sin(t.heading),
+    backZ = -Math.cos(t.heading);
+  const fallback = side || Math.sign(v.x * backZ - v.z * backX || 1);
+  for (const sign of [fallback, -fallback]) {
+    ahead.set(backX * 12 + backZ * sign * 15, 9, backZ * 12 - backX * sign * 15);
+    waypoint.copy(p).addScaledVector(ahead, 0.36);
+    if (!clearLine(col, p, waypoint, 0.14)) continue;
+    v.copy(ahead);
+    return sign;
+  }
+  v.set(0, 8.4, 0);
+  return fallback;
+}
+
 export class AttackRun {
   target: Prey | null = null;
   side = 0;
@@ -203,6 +221,9 @@ export class AttackRun {
   rear = 0;
   ready = false;
   sweet = false;
+  // Input grace retains a cue visible immediately before a moving neck
+  // turns or drops. The physical reach and line tests still run at contact.
+  grace = 0;
   clearance = Infinity;
   cut = 0;
   timed = false;
@@ -215,20 +236,42 @@ export class AttackRun {
   exit = 0;
   exitSide = 0;
   scan = 0;
+  opening: Prey | null = null;
+  returnT = 0;
+  returning = false;
+  returnSide = 0;
+  crossed = false;
+  sweep = false;
   perfect = false;
   perfects = 0;
+  offer(t: Prey, side: number) {
+    this.end();
+    this.opening = t;
+    this.returnT = ORBIT.returnWindow;
+    this.returnSide = -side;
+    this.exit = 0.49;
+    this.exitSide = side;
+    this.lockedOut = true;
+  }
+  forget() {
+    this.opening = null;
+    this.returnT = 0;
+  }
   begin(t: Prey, hook: number, side: number) {
     this.end();
+    this.returning = t === this.opening && this.returnT > 0;
+    this.forget();
     this.next = null;
     this.target = t;
     this.side = side;
     this.hook = hook;
   }
   end() {
+    this.returning = false;
     this.target = null;
     this.side = 0;
     this.hook = -1;
-    this.rear = 0;
+    this.rear = this.grace = 0;
     this.clearance = Infinity;
     this.ready = this.sweet = false;
   }
@@ -237,6 +280,11 @@ export class AttackRun {
     this.next = null;
   }
   tick(dt: number, grounded: boolean) {
+    if (this.opening) {
+      this.returnT = Math.max(0, this.returnT - dt);
+      if (!this.returnT || !this.opening.alive || grounded) this.forget();
+    }
+    this.grace = Math.max(0, this.grace - dt);
     this.exit = Math.max(0, this.exit - dt);
     this.time = Math.max(0, this.time - dt);
     this.scan -= dt;
@@ -252,16 +300,20 @@ export class AttackRun {
     const open =
       connected && this.rear > ORBIT.rear && d < ORBIT.strike && Math.abs(t.nape.c.y - p.y) < 4 + t.s;
     this.sweet = open && this.rear > ORBIT.sweet;
+    if (this.sweet) this.grace = 0.094;
     this.ready = open;
   }
   attack(t: Prey) {
+    this.crossed = this.returning && t === this.target && (this.ready || this.grace > 0);
+    this.sweep = this.crossed;
     this.chosen = t;
-    this.timed = t === this.target && this.sweet;
+    this.timed = t === this.target && (this.sweet || this.grace > 0);
     this.cutSide = t === this.target ? this.side : 0;
     this.cut = 0.39;
   }
   reward(side: number, perfect: boolean) {
     this.end();
+    this.forget();
     this.chosen = this.next = null;
     this.exitSide = side;
     this.exit = 0.49;

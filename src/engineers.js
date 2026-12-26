@@ -1,3 +1,4 @@
+import { CrownDuel } from './crownDuel.js';
 import { NapeRun } from './napeRun.js';
 import { Windlasses } from './winches.js';
 import { artillery } from './entities/ordnance.js';
@@ -125,6 +126,10 @@ export class Engineers {
     this.clearRings();
     const M = getEngMats();
     const g = this.game;
+    if (g.exercise==='duel') {
+      this.trial = new CrownDuel(g);
+      return;
+    }
     if (g.exercise==='nape') {
       this.trial=new NapeRun(g);
       return;
@@ -306,7 +311,7 @@ export class Engineers {
     if (this.mode === 'training') {
       if (p.dead) return;
       const course=this.trial;
-      if(course.kind==='nape'){
+      if(course.bladesOnly){
         course.update(g,realDt);
         return;
       }

@@ -892,6 +892,59 @@ failed ||= !aerialOk;
 console.log(`${aerialOk ? 'PASS' : 'FAIL'} airborne chains    ${JSON.stringify(airChecks)}  ${routes.filter(Boolean).length}/10 courses`);
 if(!aerialOk) console.log(records);
 
+const duels=await run(`(()=>{
+  const g=game, p=g.player, I=g.input, bind=g.prefs.binds;
+  const comfortBefore=g.prefs.comfort, recordsBefore=g.prefs.duelBests;
+  const rnd=Math.random;
+  let seed;
+  Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  g.prefs.duelBests={};
+  const tick=n=>{for(let i=0;i<n;i++){g.step(1/60);I.endFrame()}};
+  let count=0,openings=0,clean=true,interlock=true;
+  const misses=[];
+  try{
+    for(const comfort of [true,false])for(const side of [bind.left,bind.right]){
+      for(const arena of ['town','ramparts','aqueduct','airyard','forest']){
+        seed=17075;
+        g.mode='training'; g.prefs.comfort=comfort;
+        g.exercise='duel';g.arena=arena;
+        __fresh('training');I.clear();tick(30);
+        const c=g.engineers.trial,t=c.foe;
+        clean&&=t.awaitDuel && t.alive && !c.started && c.time===0 && !p.spears && !p.maxSpears && p.lock===t;
+        for(let k=0;k<5&&t.alive;k++){
+          I.keys.add(bind.orbit);I.edge.add(bind.orbit);
+          if(k===0)I.keys.add(side);
+          tick(3);
+          for(let f=0; f<260&&!p.run.sweet&&p.run.target;f++)tick(1);
+          if(!p.run.sweet)break;
+          I.mouse.l=I.mouse.lPressed=true;tick(1);
+          I.mouse.l=false;I.keys.delete(side);
+          for(let f=0;f<54&&!p.run.opening && t.alive;f++)tick(1);
+          if(t.alive){
+            openings++;
+            interlock&&=p.run.opening===t&&p.run.lockedOut&&!p.run.target;
+          }
+          I.clear();tick(30);
+        }
+        if(c.finished&&c.crosses>=2&&c.medal==='GOLD'&&g.kills===1&&g.titans.length===1) count++;
+        else misses.push([arena,side,comfort,c.crosses,t.hp,t.armor,c.medal]);
+      }
+    }
+    const save=Object.keys(g.prefs.duelBests).length===5;
+    I.edge.add(bind.retryTrial);tick(5);
+    const retry=g.engineers.trial.time===0 && !p.run.opening && !p.run.sweep && !g.kills;
+    return {count,openings,interlock,clean,save,retry,misses};
+  }finally{
+    Math.random=rnd;
+    g.prefs.duelBests=recordsBefore;g.prefs.comfort=comfortBefore;
+    g.exercise='flight';g.arena='town';g.returnToMenu();
+  }
+})()`);
+const duelsOk=duels.count===20 && duels.openings===52 && duels.interlock &&
+  duels.clean && duels.save && duels.retry;
+failed ||= !duelsOk;
+console.log(`${duelsOk?'PASS':'FAIL'} crown duels        ${JSON.stringify(duels)}`);
+
 if (shotDir) {
   await run(`(() => { const g = window.game; g.mode = 'campaign'; g.returnToMenu(); g.step(1/60); g.post.render(g.elapsed); })()`);
   await snap('title');

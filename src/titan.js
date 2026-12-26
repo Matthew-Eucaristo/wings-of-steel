@@ -1,3 +1,4 @@
+import { trackingRate } from './combat/approach.ts';
 import { buildHand, poseHand } from './entities/grasp.js';
 import { sculptFace, poseFace } from './entities/visage.js';
 import { clearStrike, WINDUP } from './combat/evade.ts';
@@ -533,6 +534,12 @@ export class Titan {
       }
     }
 
+    if(this.awaitDuel && this.alive){
+      this.speed=0;
+      this.animate(dt,0);
+      this.updateHitboxes();
+      return;
+    }
     if (this.exercise && this.alive) {
       this.speed=0;
       const elapsed=g.engineers.trial?.time || 0;
@@ -857,7 +864,9 @@ export class Titan {
     }
     const turnRate = isSprinter ? 2.8 : abn ? 2.2 : isBoss ? 1.25 : isTank ? 0.72 : 1.05;
     const dh = Math.atan2(Math.sin(wantHeading - this.heading), Math.cos(wantHeading - this.heading));
-    this.heading += clamp(dh, -turnRate * dt, turnRate * dt);
+    const maxTurn = chasingPlayer && canSee ?
+      trackingRate(turnRate,playerDistH,s,p.pos.y-pos.y,this.state,dh) : turnRate;
+    this.heading += clamp(dh, -maxTurn * dt, maxTurn * dt);
     if (this.state === 'kneel' || this.state === 'emerge' || this.state === 'grab' || this.state === 'slam' || this.state === 'throw' || this.state === 'leap') targetSpeed = 0;
     if(this.state==='chase' && !this.lunge){
       // Let a heavy fighter plant its feet before entering a sharp turn.

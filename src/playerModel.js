@@ -556,6 +556,10 @@ export class PlayerModel {
     const r = this.root;
     r.position.copy(pos);
     r.quaternion.copy(quat);
+    if(st.cross && st.slashT>=0 && !st.fp){
+      const progress=clamp(st.slashT,0,1);
+      r.rotateZ(st.slashSide*Math.PI*2*progress*progress*(3-2*progress));
+    }
     if (st.spin) {
       this.spinAngle += dt * 28;
       r.rotateZ(this.spinAngle);
@@ -676,7 +680,7 @@ export class PlayerModel {
     for (const bl of this.blades) bl.scale.y = damp(bl.scale.y, st.fp ? 0.54 : 1, 12, dt);
     this.bladeMat.emissiveIntensity = damp(this.bladeMat.emissiveIntensity, st.speed > 26 || st.spin || sl >= 0 ? 0.85 : 0.12, 8, dt);
     D(this.spine.rotation, 'x', lerp(run * 0.35, st.hooked ? 0.15 : 0.35, air) + lk * 0.5 + .24*(st.injuries?.chest || 0));
-    D(this.spine.rotation, 'y', sl >= 0 ? Math.sin(sl * Math.PI) * 0.78 : 0, 24);
+    D(this.spine.rotation, 'y', sl >= 0 ? Math.sin(sl * Math.PI) * (st.cross ? 1.15*st.slashSide : 0.78) : 0, 24);
     this.head.visible = !st.fp;
     const idle = (1-run)*(1-air)*Number(sl<0 && !st.fp && !st.grabbed);
     D(this.head.rotation, 'y', Math.sin(this.animTime*1.23)*.048*idle, 5);

@@ -251,7 +251,8 @@ export class Arms {
       const pull = p.hooks[side > 0 ? 1 : 0].state === 'attached' ? 1 : 0;
       h.pull = damp(h.pull || 0, pull, 13, dt);
       const oscillation = Math.sin(phase + side * 1.57) * bob;
-      const slash = !gun && swing >= 0 && p.slashSide === side;
+      const cross=p.run.sweep && swing>=0;
+      const slash = !gun && swing >= 0 && (cross || p.slashSide === side);
       const cut = slash ? Math.sin(swing * Math.PI) : 0;
       const wind = slash ? Math.sin(swing * Math.PI * 2) : 0;
       const spin = p.spin > 0 ? Math.sin(t * 22 + side * 1.57) : 0;
@@ -264,7 +265,7 @@ export class Arms {
       const y =
         -0.324 -
         ache * 0.066 +
-        swingY +
+        (cross ? .069*side*cut : 0) + swingY +
         kick * 0.042 +
         h.pull * 0.029 -
         lift * 0.154 +

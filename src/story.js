@@ -446,7 +446,7 @@ export class Story {
       g.cam.pitch=Math.atan2(firstGate.y-g.player.pos.y,Math.hypot(firstGate.z-g.player.pos.z,firstGate.x-g.player.pos.x));
       g.cam.computeAxes();
       $('wave').textContent = g.engineers.trial.route.name.toUpperCase();
-      if(course.kind==='nape')course.update(g,0);
+      if(course.bladesOnly)course.update(g,0);
       else $('obj').textContent = 'Follow the gold gates or practice strikes on sparring Titans.';
     } else if (g.mode === 'endless') {
       $('wave').textContent = g.wave ? `WAVE ${g.wave}` : 'ENDLESS DEFENSE';

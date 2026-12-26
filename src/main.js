@@ -1,3 +1,4 @@
+import { challengers } from './combat/runScore.js';
 import { RACE_SEED, yardSeed } from './yardPlan.js';
 import { launch } from './recovery.js';
 import { Wardrobe } from './wardrobe.js';
@@ -288,13 +289,14 @@ class Game {
       seed.value=this.yardSeed;
       const isCamp = this.mode === 'campaign';
       const training = this.mode==='training';
-      const cutting = training && this.exercise==='nape';
+      const duel=training && this.exercise==='duel';
+      const cutting = training && (duel || this.exercise==='nape');
       document.getElementById('trial-switch').classList.toggle('hidden',!training);
       document.getElementById('nape-options').classList.toggle('hidden',!cutting);
       document.getElementById('range-options').classList.toggle('hidden', !training || cutting);
       document.getElementById('classes').classList.toggle('hidden',cutting);
       document.getElementById('class-label').classList.toggle('hidden',cutting);
-      document.getElementById('start').textContent=cutting ? 'START NAPE RUN' : 'DEPLOY';
+      document.getElementById('start').textContent=duel ? 'START CROWN DUEL' : cutting ? 'START NAPE RUN' : 'DEPLOY';
       for (const btn of document.querySelectorAll('[data-exercise]')){
         const on=btn.dataset.exercise===this.exercise;
         btn.classList.toggle('selected',on);
@@ -302,7 +304,12 @@ class Game {
       }
       if (cutting) {
         document.getElementById('run-orbit').textContent=formatKey(this.prefs.binds.orbit);
-        const rec=this.prefs.napeBests?.[this.arena];
+        const challenger=challengers[this.arena];
+        document.getElementById('run-name').textContent=duel?challenger.title.toUpperCase():'NAPE RUN';
+        document.getElementById('run-tip').textContent=duel?
+          'Slash on gold. Re-hook at the blue marker for a cross cut. Gold needs two cross cuts in '+challenger.gold+'s after bonuses.' :
+          'Click on gold. Gold needs a chain of five in 14s after bonuses. Each link saves 0.45s and each perfect cut saves 0.24s.';
+        const rec=(duel?this.prefs.duelBests:this.prefs.napeBests)?.[this.arena];
         document.getElementById('run-best').textContent=rec ? 'BEST '+clockTime(rec.score) : 'SCOUT · DUAL BLADES';
       }
       document.getElementById('pane-campaign').classList.toggle('active', isCamp);
@@ -1146,7 +1153,7 @@ class Game {
       this.syncPause();
       return;
     }
-    if (this.engineers.trial?.kind==='nape') {
+    if (this.engineers.trial?.bladesOnly) {
       this.syncPause();
       return;
     }
@@ -1400,7 +1407,9 @@ class Game {
       this.audio.samples?.say('armor');
       this.hud.pop(point, 'ARMOR BROKEN!', 'kill');
       this.hud.hitmarker('kill');
-      this.hud.toast('<span style="font-size:19px;color:#ffe29a">NAPE ARMOR SHATTERED — EXECUTE NOW!</span>', 1.4);
+      this.hud.toast(p.run.opening===t ?
+        'ARMOR BROKEN<br><span>Release and re-hook for a cross cut</span>' :
+        'ARMOR BROKEN<br><span>The nape is exposed</span>', 1.4);
       this.triggerImpact(0.105, 0.01, 0.32, 0.22, 0.82);
       this.flash = 0.18;
       this.cam.hitJolt(0.88, 0.12);
@@ -1419,6 +1428,7 @@ class Game {
       this.vfx.impactRing(point, dir, 3.6, VFX_COLORS.HIT_FLASH, 0.18);
       this.audio.flesh(point, false);
       this.hud.pop(point, dmg);
+      if(melee && p.run.sweep)this.hud.toast('CROSS CUT<br><span>+5 gas · Boost ready</span>',.82);
       this.hud.hitmarker('hit');
       if (melee) {
         this.triggerImpact(0.075, 0.02, 0.18, 0.38, 0.62);
@@ -1841,7 +1851,7 @@ class Game {
       if (this.started) {
         let alive = 0;
         for (let i = 0; i < this.titans.length; i++) if (this.titans[i].alive) alive++;
-        const waves = this.story.allowWaves() && this.engineers.trial?.kind!=='nape';
+        const waves = this.story.allowWaves() && !this.engineers.trial?.bladesOnly;
         const playing = waves && !this.player.dead && !this.won;
         const before = this.titans.length;
         if (playing) this.updateSpawns(dt, alive);

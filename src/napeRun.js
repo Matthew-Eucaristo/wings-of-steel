@@ -67,6 +67,7 @@ export class NapeRun {
     this.record = g.prefs.napeBests?.[this.arena];
     this.last = '';
     this.kind = 'nape';
+    this.bladesOnly = true;
     this.route = { name: 'Nape Run', gold: 14 };
     this.start = new Vector3(points[0][0], 0.92, points[0][1]);
     const p = g.player;
