@@ -165,7 +165,7 @@ export class Squad {
       this.focusTarget = null;
       this.focusT = 0;
       this.rallyT = 9.0;
-      g.audio.samples?.say('rally');
+      g.audio.dialogue.say('rally');
       this.cmdCD = 15;
       g.vfx.signalFlare(p.pos, 'green');
       p.gas = Math.min(100, p.gas + 38);

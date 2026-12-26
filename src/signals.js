@@ -12,11 +12,7 @@ const contact = new THREE.Vector3();
 const pulse = new THREE.Color();
 const radius = 11;
 export const towerNames = ['West', 'East', 'North'];
-const captions = [
-  ['first', 'First light! I can see the road!'],
-  ['second', 'Two burning. Keep moving, pilot!'],
-  ['last', 'One more push! Cover the bridge!'],
-];
+const captions = ['first', 'second', 'last'];
 
 export class BeaconRun {
   constructor() {
@@ -211,8 +207,7 @@ export class SignalTowers extends BeaconRun {
     g.vfx.impactRing(pos, UP, 92, 0x4cfbc9, 1.32);
     g.vfx.sparks(pos, 36);
     g.audio.samples?.play('bell', null, 2.3);
-    g.audio.samples?.say(captions[i][0], true);
-    g.hud.radio('VEYA · ' + captions[i][1]);
+    g.audio.dialogue?.say(captions[i], true);
     g.hud.toast(
       towerNames[i].toUpperCase() +
         ' LIT<br><span style="font-size:17px">Resupplied' +

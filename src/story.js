@@ -1,3 +1,4 @@
+import { subtitle, chapterTitle } from './dialogue.js';
 import { setGape } from './entities/visage.js';
 import { briefing } from './briefing.js';
 import { Crossing } from './entities/crossing.js';
@@ -17,20 +18,20 @@ const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3
 const BREACH_T = 4.6, END_T = 14.4;
 const CUTS = [3.7, 8.2, 11.4];
 const CAPS = [
-  [0.3, 3.55, 'HALVARD DISTRICT', 'That bell used to call us home for supper.', 'home'],
-  [4.96, 7.86, 'THE SOUTH GATE', 'Tonight, it means the south gate’s gone.', 'gate'],
-  [8.34, 11.23, 'BREACH DETECTED', 'Get those engineers through the square!', 'engineers'],
-  [11.57, 14.22, 'WINGS OF STEEL', 'Blades out! Hold the line!', 'blades'],
+  [0.3, 3.55, 'HALVARD DISTRICT', 'home'],
+  [4.96, 7.86, 'THE SOUTH GATE', 'gate'],
+  [8.34, 11.23, 'BREACH DETECTED', 'engineers'],
+  [11.57, 14.22, 'WINGS OF STEEL', 'blades'],
 ];
 
 const APPROACH = [
-  [.22,3.42,'AN HOUR AFTER THE SEAL','They sealed the gate an hour ago.','sealed'],
-  [3.82,7.29,'SIGNAL WARDEN VEYA','My sister’s still out there with the refugees.','family'],
-  [7.75,11.34,'THE LIGHT WE OWE','Light the three towers. Show them the way home.','torches'],
+  [.22,3.42,'AN HOUR AFTER THE SEAL', 'sealed'],
+  [3.82,7.29,'SIGNAL WARDEN VEYA', 'family'],
+  [7.75,11.34,'THE LIGHT WE OWE', 'torches'],
 ];
 const CROSSING = [
-  [.24,3.53,'THE HIGH BRIDGE','Look! They’re crossing! All of them!','crossing'],
-  [3.93,8.1,'VEYA','There’s my sister. She’s carrying my coat.','sister'],
+  [.24,3.53,'THE HIGH BRIDGE', 'crossing'],
+  [3.93,8.1,'VEYA', 'sister'],
 ];
 
 function makeSteps(g) {
@@ -85,7 +86,7 @@ export class Story {
 
   reset(phase = 'title') {
     const g = this.game;
-    this.game.audio.samples?.stopVoice();
+    this.game.audio.dialogue.cancel();
     this.removeColossus();
     this.brief?.dispose();
     this.brief=null;
@@ -226,8 +227,15 @@ export class Story {
     if(cap!==this.cap){
       this.cap=cap;
       if(cap){
-        this.game.audio.samples?.say(cap[4],true);
-        this.el.cap.innerHTML='<h3>'+cap[2]+'</h3><p>'+cap[3]+'</p>';
+        const [, , title, key] = cap;
+        this.game.audio.dialogue.say(key, true, true);
+        const language = this.game.prefs.subtitles;
+        const heading = document.createElement('h3');
+        heading.textContent = chapterTitle(key, title, language);
+        const line = document.createElement('p');
+        line.lang = language;
+        line.textContent = subtitle(key, language);
+        this.el.cap.replaceChildren(heading, line);
       }
       this.el.cap.style.transitionDuration=cap ? '.32s':'.10s';
       this.el.cap.classList.toggle('show',!!cap);
@@ -258,7 +266,7 @@ export class Story {
     const g = this.game;
     g.audio.samples?.play('bell', null, 2.4);
     this.phase = 'intro'; this.t = 0; this.breached = false; this.introTitans = [];
-    this.game.audio.samples?.stopVoice();
+    this.game.audio.dialogue.cancel();
     this.removeColossus(); this.colGone = false;
     g.world.breachPlug.visible = true;
     g.squad.reset(true);
@@ -339,7 +347,7 @@ export class Story {
 
   endIntro() {
     const g = this.game;
-    this.game.audio.samples?.stopVoice();
+    this.game.audio.dialogue.cancel();
     this.removeColossus();
     for (const ti of this.introTitans) { const i = g.titans.indexOf(ti); if (i >= 0) g.titans.splice(i, 1); ti.dispose(); }
     this.introTitans = [];

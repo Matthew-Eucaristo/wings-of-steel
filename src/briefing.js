@@ -5,22 +5,10 @@ import { STORY_CHAPTERS } from './progression.js';
 
 const dialogue = [
   null,
-  [
-    ['Three couriers are trapped above the market.', 'couriers'],
-    ['Pick them up. Fly them back to headquarters.', 'extract'],
-  ],
-  [
-    ['The trees are shaking, but there’s no wind.', 'trees'],
-    ['Watch for falling stone. Find the one throwing it.', 'stones'],
-  ],
-  [
-    ['Two guns left. One on each side of the road.', 'crews'],
-    ['Keep those crews alive until the last wave.', 'lastWave'],
-  ],
-  [
-    ['The gate crew’s on its last load of timber.', 'timber'],
-    ['Stay with the wagon. Get that gate shut.', 'lastLoad'],
-  ],
+  ['couriers', 'extract'],
+  ['trees', 'stones'],
+  ['crews', 'lastWave'],
+  ['timber', 'lastLoad'],
 ];
 
 const smooth = (t) => t * t * (3 - 2 * t);
@@ -34,8 +22,8 @@ export function briefing(game, chapter) {
   const number = STORY_CHAPTERS[chapter].num;
   const [line, response] = dialogue[chapter];
   const captions = [
-    [0.16, 3.75, 'CHAPTER ' + number + ' · ' + STORY_CHAPTERS[chapter].title.toUpperCase(), ...line],
-    [4.13, 7.81, 'CPL. DAX', ...response],
+    [0.16, 3.75, 'CHAPTER ' + number + ' · ' + STORY_CHAPTERS[chapter].title.toUpperCase(), line],
+    [4.13, 7.81, 'CPL. DAX', response],
   ];
   let creature;
   if (chapter === 2) {

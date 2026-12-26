@@ -429,6 +429,14 @@
 
     <div class="tab-pane" data-pane="audio">
       <div class="set-row">
+        <label id="sub-label">Dialogue subtitles · Takarir dialog</label>
+        <div class="seg-btns" id="subtitle-options" role="group" aria-labelledby="sub-label">
+          <button type="button" data-language="off">OFF</button>
+          <button type="button" data-language="en">English</button>
+          <button type="button" data-language="id" lang="id">Indonesia</button>
+        </div>
+      </div>
+      <div class="set-row">
         <label for="vol-range">Master Volume <b id="vol-val">80%</b></label>
         <input id="vol-range" type="range" min="0" max="100" step="5" value="80" />
       </div>
@@ -511,6 +519,7 @@
 <div id="fade"></div>
 <div id="bars"><i></i><i></i></div>
 <div id="cap"></div>
+<div id="subtitles" role="status" hidden><b></b><span></span></div>
 <div id="skip" class="hidden"><kbd>SPACE</kbd> / <kbd>CLICK</kbd> Skip Cutscene</div>
 <div id="tut" class="hidden"></div>
 

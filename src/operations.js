@@ -243,8 +243,8 @@ export class RescueTeam extends RescueRun {
     }
     g.vfx.impactRing(p.pos, up, 6.5, 0xffd87d, 0.5);
     g.audio.samples?.play(home ? 'bell' : 'buckles', null, home ? 0.8 : 0.6);
-    if (this.done) g.audio.samples?.say('safe', true);
-    else if (!home) g.audio.samples?.say('sling', true);
+    if (this.done) g.audio.dialogue.say('safe', true);
+    else if (!home) g.audio.dialogue.say('sling', true);
     document.getElementById('obj').textContent = this.objective;
     g.hud.radio(
       home
@@ -407,11 +407,11 @@ export class BatteryDefense extends BatteryLine {
       }
       this.warning = 8;
       g.hud.radio('DAX · One gun down. Protect the other!');
-      g.audio.samples?.say('lastGun', true);
+      g.audio.dialogue.say('lastGun', true);
     } else if (this.priority?.danger && this.warning <= 0) {
       this.warning = 14;
       g.hud.radio('DAX · They’re on the guns! Get over there!');
-      g.audio.samples?.say('guns', true);
+      g.audio.dialogue.say('guns', true);
     }
     if (this.lastLabel !== this.objective) {
       document.getElementById('obj').textContent = this.lastLabel = this.objective;

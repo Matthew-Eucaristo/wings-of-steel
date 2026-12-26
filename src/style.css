@@ -327,10 +327,10 @@ kbd{display:inline-block;min-width:20px;padding:1px 5px;margin-right:3px;border:
 #bars i:first-child{top:0}
 #bars i:last-child{bottom:0}
 #bars.on i{height:10vh}
-#cap{position:fixed;left:0;right:0;bottom:10vh;padding:24px 7vw 20px;background:linear-gradient(0deg,rgba(0,0,0,.64),rgba(0,0,0,.26) 60%,transparent);opacity:0;transform:translateY(10px);transition:opacity .5s,transform .7s;pointer-events:none;text-shadow:0 2px 8px #000;z-index:16}
+#cap{position:fixed;left:0;right:0;bottom:10vh;padding:24px 7vw 20px;background:linear-gradient(0deg,rgba(3,9,14,.82),rgba(3,9,14,.56) 54%,transparent);opacity:0;transform:translateY(10px);transition:opacity .5s,transform .7s;pointer-events:none;text-shadow:0 2px 8px #000;z-index:16}
 #cap.show{opacity:1;transform:none}
 #cap h3{font-family:Cinzel,serif;font-weight:800;font-size:clamp(26px,3.2vw,38px);letter-spacing:7px;color:#f6e2b0}
-#cap p{font-size:clamp(15px,1.5vw,19px);letter-spacing:.8px;opacity:.92;margin-top:4px}
+#cap p{font:600 clamp(18px,1.6vw,24px)/1.35 var(--label);letter-spacing:.35px;color:#fffbf6;margin-top:7px;text-shadow:0 1px 4px #000}
 #skip{position:fixed;right:4vw;bottom:3.5vh;font-size:13px;opacity:.75;z-index:16}
 #tut{position:fixed;left:18px;top:96px;width:316px;padding:12px 15px;background:linear-gradient(90deg,rgba(10,12,15,.88),rgba(10,12,15,.55));border:1px solid rgba(255,228,170,.16);border-left:2.5px solid #c59a4f;backdrop-filter:blur(5px);pointer-events:none;text-shadow:0 1px 2px #000;z-index:10}
 #tut.in{animation:tin .38s cubic-bezier(.2,.8,.2,1)}
@@ -551,3 +551,13 @@ kbd{display:inline-block;min-width:20px;padding:1px 5px;margin-right:3px;border:
 #next-line.counter-cut span{color:#c0faff}
 #next-line.counter-cut span::after{background:currentColor}
 #next-line.counter-cut:not(.edge-link) i{outline:1px solid #d0fffd98;outline-offset:5px}
+
+/* Dialogue stays clear of the aiming reticle and the equipment strip. */
+#subtitles:not([hidden]){position:fixed;z-index:8;bottom:94px;left:50%;transform:translateX(-50%);max-width:52vw;width:max-content;padding:6px 16px;font:600 clamp(16px,1.32vw,24px)/1.3 var(--label);text-align:center;text-shadow:0 2px 3px #000b;background:linear-gradient(90deg,#08111cb8,#08111cf5 22%,#08111cf5 78%,#08111cb8);color:white;pointer-events:none;border-radius:2px}
+#subtitles b{font-size:.85em;color:#f8d27d;letter-spacing:.12em;margin-right:.8em}
+#hud:has(#upgrades:not(.hidden),#help:not(.hidden)) ~ #subtitles:not([hidden]){display:none}
+#hud:has(~ #subtitles:not([hidden])) #radio{max-width:min(340px,21vw)}
+body:has(#win:not(.hidden)) #subtitles:not([hidden]){z-index:27;bottom:4vh}
+#cap p:empty{display:none}
+@media(max-height:700px){#subtitles:not([hidden]){bottom:84px}}
+@media(max-width:720px){#subtitle-options button{letter-spacing:.05em;font-size:12px;padding-inline:1px}}

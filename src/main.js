@@ -164,6 +164,7 @@ class Game {
       musicVol: 0.65,
       sfxVol: 0.9,
       voiceVol: 0.9,
+      subtitles: navigator.language?.split('-')[0] === 'id' ? 'id' : 'en',
       ambience: 0.65,
       invertY: false,
       music: true,
@@ -748,6 +749,13 @@ class Game {
       document.getElementById('ambience-val').textContent = ambience.value + '%';
       savePrefs(this.prefs);
     };
+    const languages = [...document.querySelectorAll('#subtitle-options button')];
+    for (const b of languages) b.onclick = () => {
+      this.prefs.subtitles = b.dataset.language;
+      this.audio.dialogue.sync();
+      savePrefs(this.prefs);
+      syncModal();
+    };
     const voiceR = document.getElementById('voice-range');
     const sfxVolR = document.getElementById('sfxvol-range');
     const invBtn = document.getElementById('invy-btn');
@@ -815,6 +823,11 @@ class Game {
       document.getElementById('vol-val').textContent = Math.round(this.prefs.volume * 100) + '%';
       musVolR.value = Math.round(this.prefs.musicVol * 100);
       document.getElementById('musvol-val').textContent = Math.round(this.prefs.musicVol * 100) + '%';
+      for (const b of languages) {
+        const selected = b.dataset.language === this.prefs.subtitles;
+        b.classList.toggle('selected', selected);
+        b.setAttribute('aria-pressed', String(selected));
+      }
       voiceR.value = Math.round(this.prefs.voiceVol * 100);
       document.getElementById('voice-val').textContent = voiceR.value + '%';
       sfxVolR.value = Math.round(this.prefs.sfxVol * 100);
@@ -945,7 +958,7 @@ class Game {
   }
 
   spawnBoulder(from, targetPos, radius = 1.4, source = null) {
-    this.audio.samples?.say('incoming');
+    this.audio.dialogue.say('incoming');
     if (!this.boulderGeo) this.boulderGeo = new THREE.DodecahedronGeometry(1, 1);
     if (!this.boulderMat) this.boulderMat = new THREE.MeshStandardMaterial({ color: '#6e655a', roughness: 0.94 });
     let b = this.boulderPool.pop();
@@ -1085,7 +1098,7 @@ class Game {
     this.pendingUpgrades = null;
     this.hud.showUpgrades(null);
     this.input.clear();
-    this.audio.samples?.stopVoice();
+    this.audio.dialogue.cancel();
     this.kills = 0;
     this.squadKills = 0;
     this.wave = 0;
@@ -1390,7 +1403,7 @@ class Game {
       this.hud.toast(lbl, 1.15);
       this.hud.combo(p.combo);
       if (p.combo >= 3) this.audio.comboSting(p.combo);
-      if (p.combo === 2) this.audio.samples?.say('hit');
+      if (p.combo === 2) this.audio.dialogue.say('hit');
       this.hud.killFeed(`<b>YOU</b> eliminated <em>${t.label}</em>${p.combo >= 2 ? ` · ${p.combo}×` : ''}`);
       this.stats.bestCombo = Math.max(this.stats.bestCombo, p.combo);
       if (p.run.chain > 1) this.stats.bestAir = Math.max(this.stats.bestAir || 0, p.run.chain);
@@ -1410,7 +1423,7 @@ class Game {
     } else if (result === 'armor-break') {
       this.vfx.armorShatter(point, dir, t);
       this.audio.armorShatter(point);
-      this.audio.samples?.say('armor');
+      this.audio.dialogue.say('armor');
       this.hud.pop(point, 'ARMOR BROKEN!', 'kill');
       this.hud.hitmarker('kill');
       this.hud.toast(p.run.opening===t ?
@@ -1671,7 +1684,7 @@ class Game {
   }
 
   victory() {
-    if(!this.engineers.signals)this.audio.samples?.say('clear', true);
+    if(!this.engineers.signals)this.audio.dialogue.say('clear', true);
     this.won = true;
     if (this.engineers.mode === 'campaign') {
       this.engineers.sealProgress = 1;

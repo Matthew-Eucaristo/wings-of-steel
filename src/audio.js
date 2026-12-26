@@ -1,3 +1,4 @@
+import { Dialogue } from './dialogue.js';
 import { Soundscape } from './soundscape.js';
 import { Vector3 } from 'three';
 import { createRayHit } from './collision.js';
@@ -19,6 +20,7 @@ export class Audio {
     this.sfxVol = 0.9;
     this.voiceVol = 0.9;
     this.muted = false;
+    this.dialogue = new Dialogue(this, document.getElementById('subtitles'));
   }
   init() {
     if (this.ctx) {
@@ -467,6 +469,7 @@ export class Audio {
   }
 
   update(rdt, active = true) {
+    this.dialogue.update();
     if (!this.ok()) return;
     const p = this.game.player, t = this.ctx.currentTime;
     const s = active ? p.speed : 0;

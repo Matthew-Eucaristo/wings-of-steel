@@ -1,41 +1,11 @@
 import { wrapLoop, bootCue, encounterMix } from './mix.js';
 import { asset } from './assets.js';
-// All cues share one decoded file. Cut on silence, independently of frame rate.
-const signalLines = {
-  sealed: [0.13, 3.61],
-  family: [3.78, 7.58],
-  torches: [7.72, 11.48],
-  first: [11.9, 14.92],
-  second: [15.3, 18.79],
-  last: [18.99, 22.52],
-  crossing: [22.7, 26.28],
-  sister: [26.48, 30.91],
-};
-const reports = {
-  couriers:[.18,3.65],extract:[3.9,7.57],
-  trees:[8,11.66],stones:[11.82,15.75],
-  crews:[16,19.79],lastWave:[19.9,23.7],
-  timber:[23.96,27.84],lastLoad:[28,31.84],
-  sling:[32,35.11],safe:[35.23,38.65],guns:[38.81,42.51],lastGun:[42.65,46.23],
-};
-const cues = {
-  home: [0.3, 3.55],
-  gate: [4.96, 7.86],
-  engineers: [8.34, 11.23],
-  blades: [11.57, 14.22],
-  incoming: [15.08, 17.62],
-  hit: [18.05, 20.55],
-  rally: [21.02, 23.7],
-  armor: [24.02, 26.64],
-  clear: [27.08, 29.9],
-};
 
 export class Soundscape {
   constructor(audio) {
     this.audio = audio;
     this.buffers = new Map();
     this.beds = new Map();
-    this.nextCue = 0;
     this.stepIndex = 0;
     this.nextClick = 0;
     this.sources = new Map();
@@ -127,20 +97,14 @@ export class Soundscape {
   stopVoice() {
     this.speaker?.stop();
     this.speaker = null;
-    this.nextCue = 0;
   }
-  say(id, priority = false) {
-    const a = this.audio,
-      ctx = a.ctx,
-      buffer = this.buffers.get(reports[id] ? 'operations' : signalLines[id] ? 'veya' : 'command');
-    if (!buffer || !a.ok() || (!priority && ctx.currentTime < this.nextCue)) return;
-    this.stopVoice();
-    const [start, end] = reports[id] || signalLines[id] || cues[id];
-    const source = ctx.createBufferSource();
+  voice({ track, start, duration }) {
+    const buffer = this.buffers.get(track);
+    if (!buffer || !this.audio.ok()) return;
+    const source = this.audio.ctx.createBufferSource();
     source.buffer = buffer;
-    source.connect(a.voice);
-    source.start(0, start, end - start);
-    this.nextCue = ctx.currentTime + (priority ? end - start : 6);
+    source.connect(this.audio.voice);
+    source.start(0, start, duration);
     this.speaker = source;
     source.onended = () => {
       if (source === this.speaker) this.speaker = null;
