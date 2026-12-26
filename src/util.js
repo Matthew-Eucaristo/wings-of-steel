@@ -122,10 +122,10 @@ export const BIND_LABELS = [
   ['command', 'Squad Order & Artillery'],
   ['interact', 'Mount Cannon / Revive Squad'],
   ['roll', 'Parkour Landing Roll'],
-  ['hookMode', 'Toggle Grapple Mode (Smart / Focus)'],
+  ['hookMode', 'Smart / Focus Aim'],
   ['viewToggle', 'Toggle Camera View (1st / 3rd)'],
   ['help', 'Toggle Controls Overlay'],
-  ['retryTrial', 'Restart Flight Trial'],
+  ['retryTrial', 'Restart Trial'],
   ['map','Tactical Map'],
 ];
 

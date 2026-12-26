@@ -157,6 +157,7 @@ for (const [name, body] of Object.entries(cases)) {
   if (name === 'parkour roll') ok &&= r.hp === 100 && r.rolled;
   if (name === 'warhammer spikes') ok &&= r.spikes >= 4;
   failed ||= !ok;
+  if (!ok) console.error(name, r);
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name.padEnd(20)} minLum=${r.minAvg} black=${r.maxBlack} minTimeScale=${r.minTs}${'kills' in r ? ' kills=' + r.kills : ''}${'hp' in r ? ' hp=' + r.hp : ''}`);
 }
 
@@ -320,6 +321,55 @@ const balOk = !bal.standNormalAlive && bal.standTankAlive && !bal.fastTankAlive
   && bal.ch1w1 <= 6 && bal.end9 >= 16 && bal.end9Boss === 'warhammer';
 failed ||= !balOk;
 console.log(`${balOk ? 'PASS' : 'FAIL'} combat balance       ${JSON.stringify(bal)}`);
+
+const precision = await run(`(()=>{
+  const g=window.game, p=g.player, I=g.input;
+  const tick=(n)=>{for(let i=0;i<n;i++){g.step(1/60);I.endFrame()}};
+  const remember=g.prefs.comfort;
+  g.prefs.comfort=true;
+  const spawn=()=>{
+    __fresh();
+    const t=new g.TitanClass(g,new THREE.Vector3(0,0,60),{height:18,type:'tank',instant:true,passive:true,seed:710});
+    t.heading=t.root.rotation.y=0;
+    t.setState('wander');t.update(.016);
+    g.titans.push(t);
+    p.hookMode='auto';
+    return t;
+  };
+  let count=0;
+  for(const side of [-1,1])for(const gun of [true,false]) {
+    const t=spawn(),a=t.parts.find(x=>x.part==='arm'&&x.side===side);
+    const point=a.b.clone().lerp(a.a,.26);
+    p.pos.copy(point).add(new THREE.Vector3(side*(gun?5.4:1.8),-.6,-1.32));
+    g.cam.yaw=Math.atan2(point.x-p.pos.x,point.z-p.pos.z);g.cam.pitch=0;
+    if(gun)p.applyClass('gunslinger',true);
+    I.edge.add(g.prefs.binds.hookMode);tick(3);
+    const target=p.aim?.collider;
+    const onArm=p.precision && target?.side===side && p.cand[0]?.collider===target &&
+      document.getElementById('pinpoint').textContent===(side<0?'L ARM':'R ARM');
+    I.mouse.l=I.mouse.lPressed=true;tick(1);I.clear();tick(12);
+    const hit=side<0?0:1;
+    if(onArm && t.armCut[hit]>0 && !t.elbows[hit].visible && !t.armCut[1-hit] && t.hp===t.napeHP && !p.execLungeT)count++;
+  }
+  let unguided=false,guided=false;
+  for(const style of ['auto','focus']){
+    const t=spawn();
+    p.pos.set(0,1,26);p.hookMode=style;g.cam.yaw=0;g.cam.pitch=.29;tick(8);
+    I.edge.add(g.prefs.binds.spear);tick(1);
+    const shot=p.spearShots[0];
+    if(style==='auto')guided=shot?.homingTarget===t;
+    else unguided=!!shot && !shot.homingTarget && p.precision;
+  }
+  const t=spawn();
+  p.pos.set(0,1,25);p.hookMode='focus';g.cam.yaw=0;g.cam.pitch=.25;tick(6);
+  I.keys.add(g.prefs.binds.orbit);I.edge.add(g.prefs.binds.orbit);tick(25);
+  const orbit=p.run.target===t && p.hooked && !p.precision;
+  I.clear();p.hookMode='auto';g.prefs.comfort=remember;
+  return {count,guided,unguided,orbit};
+})()`);
+const precOk=precision.count===4 && precision.guided && precision.unguided && precision.orbit;
+failed ||= !precOk;
+console.log(`${precOk?'PASS':'FAIL'} precision targeting  ${JSON.stringify(precision)}`);
 
 const endFlow = await run(`(() => {
   const g = window.game;

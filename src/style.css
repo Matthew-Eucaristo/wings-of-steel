@@ -34,6 +34,10 @@ html,body{width:100%;height:100%;overflow:hidden;background:#090b0d;font-family:
 #cross .hk.r{left:18px;border-left:none}
 #cross .hk.on{border-color:#ffd27a;box-shadow:0 0 8px #ffb347}
 #range{position:absolute;left:22px;top:9px;font-size:11px;font-weight:700;color:rgba(255,255,255,.78);text-shadow:0 1px 3px #000;white-space:nowrap}
+#cross.precision .ring{border-color:#c6f4ff;box-shadow:0 0 6px #6bdfff75;border-radius:2px;transform:rotate(45deg) scale(.55)}
+#cross.precision.flesh .ring{border-color:#ffda83;box-shadow:0 0 9px #ffcc5552}
+#pinpoint{position:absolute;top:-45px;left:0;transform:translateX(-50%);padding:2px 8px;white-space:nowrap;border:1px solid #a9d7ef75;background:#0b1823cf;color:#cff4ff;letter-spacing:1.6px;font:700 11px Rajdhani,sans-serif}
+#pinpoint.lit{border-color:#f6c678b8;color:#ffe5ab}
 #spinbar{position:absolute;left:-24px;top:24px;width:48px;height:4px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.28);border-radius:2px;opacity:0;transition:opacity .12s;overflow:hidden}
 #spinbar.on{opacity:1}
 #spinbar i{display:block;height:100%;width:0;background:#ffd27a}

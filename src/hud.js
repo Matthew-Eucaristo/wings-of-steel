@@ -1,3 +1,4 @@
+import { bodyLabel } from './combat/precision.ts';
 import { ORBIT, bladeAccess } from './physics/orbit.ts';
 import { strongest, TRAUMA } from './combat/trauma.ts';
 import { EVADE, nearestStrike } from './combat/evade.ts';
@@ -21,6 +22,7 @@ export class HUD {
       cross: $('cross'),
       sight: $('sight'), impact: $('impact'), shellInfo: $('impact').querySelector('span'),
       range: $('range'),
+      pinpoint: $('pinpoint'),
       hitmark: $('hitmark'),
       candL: $('cand-l'),
       candR: $('cand-r'),
@@ -154,7 +156,7 @@ export class HUD {
       [`<kbd>${k('spear')}</kbd>`, 'Fire / Detonate Thunder Spear'],
       [`<kbd>${k('command')}</kbd>`, 'Squad Order & Artillery'],
       [`<kbd>${k('reloadBlade')}</kbd> / <kbd>${k('reloadGas')}</kbd>`, 'Swap Blades / Gas Canister'],
-      [`<kbd>${k('hookMode')}</kbd>`, 'Smart / Focus Grapple Mode'],
+      [`<kbd>${k('hookMode')}</kbd>`, 'Smart / Focus aim · Limbs & anchors'],
       [`<kbd>${k('viewToggle')}</kbd> / <kbd>${k('help')}</kbd>`, 'Camera View / Controls'],
       [`<kbd>${k('map')}</kbd>`, 'Tactical Map & Waypoint'],
       ['<kbd>LMB</kbd>', 'Face rock · Slash on PARRY'],
@@ -791,6 +793,17 @@ export class HUD {
       this.setText(e.shellInfo,'shellInfo',valid ? Math.round(trajectory.distance)+' m   ·   '+trajectory.age.toFixed(2)+' s' : 'OUT OF RANGE');
     }
     const aim = p.aim;
+    const manual = p.precision && !mountedCannon && !p.dead;
+    const part = manual ? aim?.collider : p.nearPart;
+    const zone = !p.dead && !p.run.target && !mountedCannon ? bodyLabel(part) : '';
+    const aimed = manual && !p.run.target;
+    e.cross.classList.toggle('precision', aimed);
+    e.pinpoint.classList.toggle('hidden', !zone && !aimed);
+    if(zone || aimed) {
+      const prompt = zone || 'FREE AIM';
+      this.setText(e.pinpoint, 'pinpoint', prompt);
+      e.pinpoint.classList.toggle('lit', !!zone && zone !== 'TORSO' && zone !== 'DISABLED');
+    }
     e.cross.classList.toggle('ok', !!aim);
     e.cross.classList.toggle('flesh', !!(aim && aim.collider && aim.collider.owner));
     this.setText(e.range, 'range', !p.run.target && aim ? Math.round(aim.t) + 'm' : '');
@@ -821,7 +834,7 @@ export class HUD {
       const key=g.input.padActions.size ? 'L3' : formatKey(b.orbit);
       this.setText(e.linkText,'linkText',`[${key}] ${move}  ·  ${Math.round(p.pos.distanceTo(next.nape.c))} m`);
     }
-    if (p.lock && p.lock !== next && !p.dead && !mountedCannon) {
+    if (p.lock && p.lock !== next && !p.dead && !mountedCannon && !aimed && !p.nearPart) {
       const o = this.project(p.lock.nape.c);
       if (o.z < 1) {
         e.lock.style.display = 'block';

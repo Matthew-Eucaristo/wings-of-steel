@@ -1838,7 +1838,7 @@ class Game {
     if (inp.actionPressed('hookMode')) {
       const p = this.player;
       p.hookMode = p.hookMode === 'focus' ? 'auto' : 'focus';
-      this.hud.toast(p.hookMode === 'focus' ? 'GRAPPLE: FOCUS<br><span style="font-size:15px">Pinpoint reticle anchoring</span>' : 'GRAPPLE: SMART<br><span style="font-size:15px">Elevated left/right anchor assist</span>', 1.1);
+      this.hud.toast(p.hookMode === 'focus' ? 'FOCUS AIM<br><span style="font-size:15px">Target limbs · Manual anchors &amp; spears</span>' : 'SMART AIM<br><span style="font-size:15px">High anchors · Nape assist</span>', 1.1);
     }
     if (inp.pressed('KeyM')) {
       this.prefs.music = !this.prefs.music;

@@ -1,3 +1,4 @@
+import { exposed, pickCut, reachable } from './combat/precision.ts';
 import { LUNGE, lungeReach, lungeSpeed } from './combat/approach.ts';
 import { AttackRun, ORBIT, bladeAccess, clearLine, clearance, chooseFlank, flyThrough, kickAway, nextLine, rearAngle, steerOrbit } from './physics/orbit.ts';
 import { blockAt } from './ramparts.js';
@@ -139,6 +140,8 @@ export class Player {
     this.blade = 100;
     this.dead = false;
     this.slashT = -1;
+    this.precision = false;
+    this.cutPart = this.nearPart = null;
     this.slashHits.clear();
     this.spin = 0;
     this.charge = 0;
@@ -296,7 +299,7 @@ export class Player {
       }
     }
 
-    if (this.lock) {
+    if (this.lock && !this.precision) {
       const aimAtStatic = this.aim && !this.aim.collider?.owner && this.aim.surface !== 'ground' && this.aim.t < 95;
       _v3.subVectors(this.lock.nape.c, cam.camera.position);
       const lockD = _v3.length();
@@ -471,7 +474,8 @@ export class Player {
     const g = this.game, cam = g.cam.camera;
     const range = this.maxRange;
     cam.getWorldDirection(_n);
-    const hit = g.world.col.raycast(cam.position, _n, range + 20, { dynamics: true, inflate: 1.25 }, _aimRayHit);
+    this.precision = this.hookMode === 'focus' && !this.run.target && !g.input.action('orbit');
+    const hit = g.world.col.raycast(cam.position, _n, range + 20, { dynamics: true, inflate: this.precision ? 1 : 1.25 }, _aimRayHit);
     if (hit) {
       const d = hit.point.distanceTo(this.pos);
       hit.t = d;
@@ -517,8 +521,11 @@ export class Player {
       if (g.world.col.raycast(this.pos, _v.normalize(), distance, { dynamics: false }, _sightRayHit)) best = null;
     }
     this.lock = best;
+    this.nearPart = this.combatStyle === 'pistols' ? null :
+      pickCut(g.world.col, this.pos, best, this.aim?.collider, this.precision,
+        !!this.run.target || g.input.action('orbit'), TUNE.reach);
     const lockDist = best ? best.nape.c.distanceTo(this.pos) : Infinity;
-    this.canExecute = !!(this.combatStyle !== 'pistols' && best && lockDist < this.strikeRadius(best) && this.blade > 0 && best.armor <= 0 && bladeAccess(best, this.pos));
+    this.canExecute = !!(!this.precision && !this.nearPart && this.combatStyle !== 'pistols' && best && lockDist < this.strikeRadius(best) && this.blade > 0 && best.armor <= 0 && bladeAccess(best, this.pos));
     if (this.canExecute) this.predictExecution(best);
     else { this.execLethal = false; this.execNeedSpeed = 0; }
     this.computeCandidate(0);
@@ -839,7 +846,7 @@ export class Player {
     this.model.triggerSpearAnim();
 
     const direct = this.aim?.collider?.owner;
-    const lockTarget = direct?.alive ? direct : this.lock?.alive ? this.lock : null;
+    const lockTarget = this.precision ? null : direct?.alive ? direct : this.lock?.alive ? this.lock : null;
     const aimPoint = lockTarget?.nape.c || this.aim?.point;
     const origin = _v4.copy(this.pos);
     origin.y -= 0.15;
@@ -1360,7 +1367,8 @@ export class Player {
     _v.copy(this.pos).addScaledVector(this.game.cam.forward, 1.4);
     this.game.vfx.slashArc(_v, this.game.cam.camera.quaternion, 2.2);
     this.lungeFrom = -1;
-    if (this.lock?.alive) {
+    this.cutPart = this.run.target ? null : this.nearPart;
+    if (this.lock?.alive && !this.cutPart && !this.precision) {
       _v.subVectors(this.lock.nape.c, this.pos);
       const d = _v.length();
       if (d < this.strikeRadius(this.lock) && d > 0.6 && clearLine(this.game.world.col,this.pos,this.lock.nape.c)) {
@@ -1386,7 +1394,7 @@ export class Player {
     const g = this.game;
     if (this.slashT >= 0) {
       this.slashT += dt / TUNE.slashTime;
-      if (this.slashT > 1) this.slashT = -1;
+      if (this.slashT > 1) { this.slashT = -1; this.cutPart = null; }
     }
     if (this.slashT < 0 && this.execLungeT <= 0) this.lungeFrom = -1;
     if (this.spin > 0) this.spin -= dt;
@@ -1414,6 +1422,11 @@ export class Player {
     for (let i = 0; i < g.titans.length; i++) {
       const t = g.titans[i];
       if (!t.alive || this.slashHits.has(t)) continue;
+      if (this.cutPart?.owner === t) {
+        if (reachable(g.world.col, this.pos, this.cutPart, reach, _v3))
+          this.strikeLimb(t, this.cutPart, relV, _v3);
+        continue;
+      }
       const dN = t.nape.c.distanceTo(this.pos);
       if (dN < t.nape.r + reach && bladeAccess(t,this.pos) && clearLine(g.world.col,this.pos,t.nape.c)) {
         this.slashHits.add(t);
@@ -1465,18 +1478,22 @@ export class Player {
       let best = null, bestD = reach;
       for (let k = 0; k < t.parts.length; k++) {
         const c = t.parts[k];
+        if(!exposed(c) && c.part!=='torso')continue;
         closestPointOnSegment(this.pos, c.a, c.b, _v);
         const d = _v.distanceTo(this.pos) - c.r;
         if (d < bestD) { bestD = d; best = c; _v3.copy(_v); }
       }
-      if (best && best.part !== 'torso' && clearLine(g.world.col,this.pos,_v3)) {
-        this.slashHits.add(t);
-        const dmg = Math.round((85 + relV * 9) * this.classDef.damage * this.mods.damageBonus);
-        const r = t.hit(best.part, dmg, _v3, this.vel, best.side);
-        this.useBlade(5);
-        g.onStrike(t, r.result, dmg, _v3.clone());
-      }
+      if (best && best.part !== 'torso' && clearLine(g.world.col,this.pos,_v3))
+        this.strikeLimb(t, best, relV, _v3);
     }
+  }
+
+  strikeLimb(t, part, speed, point) {
+    this.slashHits.add(t);
+    const damage = Math.round((85 + speed * 9) * this.classDef.damage * this.mods.damageBonus);
+    const result = t.hit(part.part, damage, point, this.vel, part.side);
+    this.useBlade(5);
+    this.game.onStrike(t, result.result, damage, point.clone());
   }
 
   useBlade(n) {

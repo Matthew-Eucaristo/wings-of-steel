@@ -83,7 +83,7 @@ export function firePistolShot(player: any) {
 
   const cam = g.cam.camera;
   cam.getWorldDirection(_dir);
-  if (player.lock?.alive && player.pos.distanceTo(player.lock.nape.c) < 88) {
+  if (!player.precision && player.lock?.alive && player.pos.distanceTo(player.lock.nape.c) < 88) {
     _v.subVectors(player.lock.nape.c, cam.position).normalize();
     if (_v.dot(_dir) > 0.9) _dir.lerp(_v, 0.55).normalize();
   }
@@ -102,7 +102,7 @@ export function firePistolShot(player: any) {
   player.vel.addScaledVector(_dir, -1.2);
 
   const range = 145;
-  const hit = g.world.col.raycast(cam.position, _dir, range, { dynamics: true, inflate: 1.35 }, _gunHit);
+  const hit = g.world.col.raycast(cam.position, _dir, range, { dynamics: true, inflate: player.precision ? 1 : 1.35 }, _gunHit);
   const duelHit = g.net?.dueling ? rayPeer(g.net.peers,cam.position,_dir,hit?.t ?? range) : null;
   if (duelHit) {
     const to = _v.copy(cam.position).addScaledVector(_dir,duelHit.distance);
@@ -121,7 +121,9 @@ export function firePistolShot(player: any) {
     }
     const part = hit.collider.part || 'torso';
     const napeDist = hit.point.distanceTo(t.nape.c);
-    const isNape = part === 'nape' || napeDist < t.nape.r * 1.45;
+    const isNape = part === 'nape' || (player.precision
+      ? (part === 'neck' || part === 'torso') && napeDist < t.nape.r
+      : napeDist < t.nape.r * 1.45);
     const speedBonus = clamp(player.speed * 2.8, 0, 120);
     const baseDmg = Math.round(((isNape ? 165 : 115) + speedBonus) * player.mods.damageBonus);
     const r = t.hit(isNape ? 'nape' : part, baseDmg, hit.point.clone(), _dir, hit.collider.side || 0, { heavy: player.speed > 26 });
