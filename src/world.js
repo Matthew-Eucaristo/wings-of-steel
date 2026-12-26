@@ -1,7 +1,9 @@
-import { Ramparts } from './ramparts.js';
+import { illuminate } from './climate.js';
+import { Ramparts, sealCollider, setSealHeight } from './ramparts.js';
 import { Navigation } from './navigation.js';
 import { Shelter, shelterGLSL } from './shelter.js';
-import { TOWN_R } from './field.js';
+import { Airyard } from './airyard.js';
+import { TOWN_R, inSector } from './field.js';
 import { buildAqueduct } from './aqueduct.js';
 import * as THREE from 'three';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
@@ -13,7 +15,7 @@ import { ridge } from './horizon.js';
 import { landmarks, houseDetails, gateway } from './district.js';
 import { paintSky, Weather } from './weather.js';
 import * as TX from './textures.js';
-import { mulberry32, clamp } from './util.js';
+import { mulberry32, clamp, mergeStaticMeshes } from './util.js';
 
 export const WALL_R = 380;
 export const WALL_T = 14;
@@ -131,6 +133,11 @@ export class World {
     this.sealBlocks = [];
     this.time = 0;
     this.wet = { value: 0 };
+    this.overcast = {value:0};
+    this.rainfall = {value:0};
+    this.moonlight = {value:0};
+    this.skyOffset = {value:.16};
+    this.weatherClock = 0;
     this.lampPower = { value: .28 };
     this.uniformsTime = { value: 0 };
     this.rng = mulberry32(1337);
@@ -230,103 +237,44 @@ export class World {
     this.hemi = hemi;
     this.atmosphere = 'dusk';
 
-    const nightMat = new THREE.ShaderMaterial({
-      side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { uMoonDir: { value: this.sunDir.clone() }, uTime: this.uniformsTime },
-      vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: `
-        uniform vec3 uMoonDir; uniform float uTime;
-        varying vec3 vDir;
-        float hash3(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 45.164))) * 43758.5453); }
-        void main(){
-          vec3 d = normalize(vDir);
-          float up = clamp(d.y, -0.1, 1.0);
-          vec3 col = mix(vec3(0.10, 0.14, 0.19), vec3(0.012, 0.02, 0.045), smoothstep(-0.02, 0.55, up));
-          vec3 cell = floor(d * 224.0);
-          float h = hash3(cell);
-          vec3 delta = fract(d*224.)-.5;
-          float star = smoothstep(.992,1.,h) * (1.-smoothstep(.04,.41,length(delta))) * smoothstep(.01,.2,up);
-          float tw = 0.6 + 0.4 * sin(uTime * (1.5 + h * 4.0) + h * 40.0);
-          col += vec3(0.9, 0.95, 1.0) * star * tw * 1.72;
-          float md = dot(d, normalize(uMoonDir));
-          col += vec3(0.95, 0.97, 1.0) * smoothstep(0.99955, 0.99985, md) * 2.4;
-          col += vec3(0.55, 0.62, 0.8) * pow(max(md, 0.0), 60.0) * 0.35;
-          col += vec3(0.3, 0.38, 0.55) * pow(max(md, 0.0), 8.0) * 0.1;
-          gl_FragColor = vec4(col, 1.0);
-        }`,
-    });
-    const nightDome = new THREE.Mesh(new THREE.SphereGeometry(2700, 48, 24), nightMat);
-    nightDome.visible = false;
-    nightDome.frustumCulled = false;
-    nightDome.renderOrder = -1;
-    scene.add(nightDome);
-    this.nightDome = nightDome;
-    this.nightMat = nightMat;
     this.lightningT = 4;
     this.lightningFlash = 0;
   }
 
   applyAtmosphere(preset = 'dusk') {
     this.atmosphere = preset;
-    this.wet.value = preset === 'storm' ? 1 : 0;
-    this.lampPower.value = preset==='moon' ? 1 : preset==='storm' ? .62 : .18;
-    if (this.townMats) {
-      this.townMats.roofs.roughness = this.wet.value ? .32 : .71;
-      this.townMats.stones.roughness = this.wet.value ? .53 : .88;
-    }
-    const cfg = {
-      dusk: { elev: 19, az: 246, turb: 7, ray: 1.4, fogC: '#cdbca9', fogD: 0.00185, sunC: '#ffdbad', sunI: 4.05, hemiSky: '#bcd2ff', hemiGnd: '#6b5a44', hemiI: 0.55, envI: 0.55, exp: 1.0, winEm: 0.35, mood: 0.0 },
-      storm: { elev: 28, az: 165, turb: 14, ray: 0.45, fogC: '#7b8792', fogD: 0.0022, sunC: '#c8d6e6', sunI: 1.85, hemiSky: '#98adc0', hemiGnd: '#434a4c', hemiI: 0.72, envI: 0.48, exp: 0.94, winEm: 0.85, mood: 0.65 },
-      dawn: { elev: 7, az: 78, turb: 5.5, ray: 2.0, fogC: '#d6c4b8', fogD: 0.0017, sunC: '#ffbfa0', sunI: 2.9, hemiSky: '#d8c8e8', hemiGnd: '#5e5144', hemiI: 0.6, envI: 0.58, exp: 1.02, winEm: 0.25, mood: 0.15 },
-      moon: { elev: 34, az: 310, turb: 2.0, ray: 0.2, fogC: '#101a28', fogD: 0.0024, sunC: '#93b8e8', sunI: 1.1, hemiSky: '#2c4468', hemiGnd: '#141a24', hemiI: 0.5, envI: 0.22, exp: 0.88, winEm: 1.9, mood: 0.95, night: true },
-    }[preset] || { elev: 13, az: 205, turb: 7, ray: 1.4, fogC: '#cdbca9', fogD: 0.00185, sunC: '#ffdbad', sunI: 4.05, hemiSky: '#bcd2ff', hemiGnd: '#6b5a44', hemiI: 0.55, envI: 0.55, exp: 1.0, winEm: 0.35, mood: 0.0 };
+    this.weatherClock = 0;
+    this.lightningT = 4;
+    this.lightningFlash = 0;
+    this.lightningStruck = false;
+    illuminate(this,preset,0);
+  }
 
-    const u = this.sky.material.uniforms;
-    u.turbidity.value = cfg.turb;
-    u.rayleigh.value = cfg.ray;
-    const phi = THREE.MathUtils.degToRad(90 - cfg.elev);
-    const theta = THREE.MathUtils.degToRad(cfg.az);
-    this.sunDir.setFromSphericalCoords(1, phi, theta);
-    u.sunPosition.value.copy(this.sunDir);
-    this.lightMatrix.lookAt(new THREE.Vector3(), this.sunDir.clone().negate(), new THREE.Vector3(0, 1, 0));
-    this.invLightMatrix.copy(this.lightMatrix).invert();
-
-    this.scene.fog.color.set(cfg.fogC);
-    this.baseFog = cfg.fogD;
-    this.setViewRange(this.viewRange ?? 1);
-    this.sun.color.set(cfg.sunC);
-    this.sun.intensity = cfg.sunI;
-    this.baseSunI = cfg.sunI;
-    this.hemi.color.set(cfg.hemiSky);
-    this.hemi.groundColor.set(cfg.hemiGnd);
-    this.hemi.intensity = cfg.hemiI;
-    this.scene.environmentIntensity = cfg.envI;
-    this.renderer.toneMappingExposure = cfg.exp;
-    if (this.townMats?.walls) this.townMats.walls.emissiveIntensity = cfg.winEm;
-    if (this.gameRef?.post?.u?.uMood) this.gameRef.post.u.uMood.value = cfg.mood;
-    const night = !!cfg.night;
-    if (this.nightDome) {
-      this.nightDome.visible = night;
-      this.sky.visible = !night;
-      this.nightMat.uniforms.uMoonDir.value.copy(this.sunDir);
-    }
-    if (this.mtnHazeC) {
-      const hz = {
-        dusk: [0.48, 0.53, 0.62, 0.43],
-        storm: [0.52, 0.56, 0.6, 0.62],
-        dawn: [0.68, 0.54, 0.55, 0.46],
-        moon: [0.019, 0.03, 0.052, 0.64],
-      }[preset] || [0.78, 0.74, 0.7, 0.55];
-      this.mtnHazeC.value.setRGB(hz[0], hz[1], hz[2]);
-      this.mtnHazeK.value = hz[3];
-      if (this.mtnMat) {
-        const tint = { dusk: '#ffffff', storm: '#9aa2ac', dawn: '#ffe4d4', moon: '#2e3c50' }[preset] || '#ffffff';
-        this.mtnMat.color.set(tint);
+  advanceWeather(dt) {
+    this.weatherClock += dt;
+    if(this.atmosphere==='cycle') illuminate(this,'cycle',this.weatherClock);
+    this.skyOffset.value = (this.skyOffset.value + dt * (.00038+this.overcast.value*.001)) % 1;
+    this.sky.position.copy(this.gameRef.cam.camera.position);
+    if (this.rainfall.value > .35 && this.baseSunI) {
+      this.lightningT -= dt;
+      if (this.lightningT <= 0) {
+        this.lightningFlash = 0.55 + Math.random() * 0.5;
+        this.lightningStruck = true;
+        this.lightningT = 3.5 + Math.random() * 7;
+        if (Math.random() < 0.4) this.lightningT *= 0.18;
+      }
+      if (this.lightningFlash > 0) {
+        this.lightningFlash = Math.max(0, this.lightningFlash - dt * 2.6);
+        const f = this.lightningFlash;
+        this.sun.intensity = this.baseSunI + f * f * this.rainfall.value * (this.gameRef?.prefs?.comfort ? .5 : 5.5) * (0.6 + Math.random() * 0.4);
+      } else if (this.baseSunI) {
+        this.sun.intensity = this.baseSunI;
       }
     }
   }
 
   get navigation() {
+    if (this.gameRef?.arena==='airyard' && this.routes.airyard) return this.routes.airyard;
     return this.gameRef?.arena==='aqueduct' ? this.routes.waterworks : this.routes.city;
   }
   setViewRange(factor) {
@@ -334,9 +282,21 @@ export class World {
     this.scene.fog.density = (this.baseFog || .00135) / factor;
   }
 
+  prepareArena(arena, seed) {
+    const yard = arena==='airyard';
+    if (this.airyard) this.airyard.group.visible = yard;
+    if (!yard || this.airyard?.seed === seed) return;
+    this.airyard ??= new Airyard(this);
+    this.airyard.rebuild(seed);
+    this.col.build();
+    this.shelter.bake(this.col.statics);
+    this.routes.airyard = new Navigation(this,'airyard');
+  }
+
   getArenaSpawn(arena = 'town') {
     if (arena === 'forest' && this.forestSpawn) return this.forestSpawn;
     if (arena === 'ramparts' && this.rampartsSpawn) return this.rampartsSpawn;
+    if (arena === 'airyard' && this.airyard) return this.airyard.spawn;
     if (arena === 'aqueduct') return this.aqueductSpawn;
     return this.playerSpawn;
   }
@@ -350,6 +310,7 @@ export class World {
       section.detail.visible = section.center.distanceToSquared(eye) < threshold*threshold;
     }
     if (this.gameRef) {
+      if (this.airyard?.group.visible) this.airyard.update(this.time,this.gameRef.quality);
       this.grove.update(eye, this.gameRef);
       this.aqueduct.update(eye,this.gameRef.prefs);
     }
@@ -400,6 +361,12 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
   cob.rgb *= vec3(1.15, 1.02, 0.86);
   float macro = fbm2(vWPos.xz * 0.012);
   float tm = townMask();
+  vec2 yard=vWPos.xz-vec2(665.,0.);
+  float rail=1.-smoothstep(15.,29.,abs(yard.x));
+  float siding=1.-smoothstep(4.,14.,abs(mod(yard.y+17.,34.)-17.));
+  float apron=1.-smoothstep(167.,222.,length(yard)+macro*9.);
+  tm=max(tm,(.63+.37*max(rail,siding))*apron);
+  cob.rgb=mix(cob.rgb,cob.rgb*vec3(.62,.59,.57),apron);
   // Two pairs of worn tracks connect the exterior hamlets to the aqueduct.
   vec2 aq=vWPos.xz-vec2(0.,604.);
   float lane=abs(length(aq)-115.);
@@ -418,6 +385,17 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
   cb *= 1.-.24*track*step(0.,vWPos.z);
   // Contact shade stays attached to the world beyond the shadow camera.
   float curb = texture2D(uShelter,shelterUV(vWPos.xz)).r;
+  if(apron>.01) {
+    float bank=abs(yard.x);
+    float trackside=abs(bank-5.);
+    float ruts=abs(trackside-1.38);
+    cb*=1.-.39*apron*(1.-smoothstep(1.2,2.6,trackside));
+    cb*=1.-.43*apron*(1.-smoothstep(.15,.9,ruts));
+    float dash=1.-smoothstep(.96,1.05,abs(mod(yard.y,3.5)-1.75));
+    float paint=(1.-smoothstep(.15,.19+fwidth(bank),abs(bank-8.)))*dash;
+    cb=mix(cb,vec3(.81,.39,.046),apron*paint*max(0.,macro*1.4-.17));
+    curb=max(curb,.37*apron*(1.-smoothstep(.05,.65,ruts)));
+  }
   puddles *= 1.-.92*curb;
   diffuseColor.rgb *= mix(g, cb, tm) * (1.-.4*puddles);
   diffuseColor.rgb *= mix(vec3(1.),vec3(.72,.68,.62),curb);
@@ -449,6 +427,8 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
         float dist2=dot(offset,offset);
         vec2 row=vec2(abs(pos.x)-6.2,pos.y-(56.+28.*clamp(floor((pos.y-56.)/28.+.5),0.,10.)));
         dist2=min(dist2,dot(row,row));
+        vec2 post=vec2(abs(yard.x)-24.,yard.y-25.*clamp(floor(yard.y/25.+.5),-6.,6.));
+        dist2=min(dist2,dot(post,post));
         vec3 lamplight=vec3(1.,.43,.12)*uLamp;
         totalEmissiveRadiance+=lamplight*diffuseColor.rgb*(2.38*exp(-dist2*.063)+.51*exp(-dist2*.018));
         totalEmissiveRadiance+=lamplight*puddles*exp(-dist2*.035)*.16;
@@ -494,10 +474,7 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
     const tiers = 5;
     // One adjustable collider covers the completed courses and the moving
     // top course. The grid uses its maximum bounds for the entire session.
-    this.gateCollision = this.col.add(new Convex(
-      new THREE.Vector3(0,0,R + T/2), 0, boxPlanes(gw/2,0,T*.46),
-      Math.hypot(gw/2,H*.52,T*.46), {surface:'stone'}));
-    this.gateCollision.planes[2][3] = -10;
+    this.gateCollision = this.col.add(sealCollider(R,gw,T,H*.52));
     for (let t = 0; t < tiers; t++) {
       const th = (H * 0.52) / tiers;
       const block = new THREE.Mesh(boxGeo(gw - t * 0.6, th, T * 0.92, 8, 8, stoneColor), sealMat);
@@ -581,7 +558,7 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
       sb.block.scale.y = Math.max(0.001, local);
       sb.block.position.y = sb.targetY - (1 - local) * WALL_H * .52 / (n*2);
     }
-    this.gateCollision.planes[2][3] = prog > 0 ? prog*WALL_H*.52 : -10;
+    setSealHeight(this.gateCollision, prog*WALL_H*.52);
   }
 
   buildTown() {
@@ -790,6 +767,7 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
         addBuilding(ox,oz,angle,9+village()*3,8+village()*2,7.6+Math.floor(village()*3)*3.2,{random:village});
       }
     }
+    this.addBuilding=addBuilding;
     const facadeMat = new THREE.MeshStandardMaterial({
       map: t.facade.map, normalMap: t.facade.normalMap, emissiveMap: t.facade.emissiveMap,
       emissive: new THREE.Color('#ffb066'), emissiveIntensity: 0.35, vertexColors: true, roughness: 0.88,
@@ -806,15 +784,16 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
       mesh.castShadow = shadow; mesh.receiveShadow = true;
       this.scene.add(mesh);
     }
-    for (const sec of this.houseSections) {
+    for (const sec of this.houseSections) this.compileDistrict(sec,this.scene);
+    this.buildProps();
+  }
+
+  compileDistrict(sec, parent) {
       sec.center = new THREE.Vector3();
       for (const home of sec.houses) sec.center.add(_p.set(home.x, home.h/2, home.z));
       sec.center.divideScalar(sec.houses.length);
       sec.radius = Math.max(...sec.houses.map(h => sec.center.distanceTo(_p.set(h.x,h.h/2,h.z)))) + 14;
-      compileSection(sec,this.townMats,this.scene);
-    }
-
-    this.buildProps();
+      compileSection(sec,this.townMats,parent);
   }
 
   buildProps() {
@@ -914,6 +893,7 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.08;
     g.add(ring);
+    mergeStaticMeshes(g,new Set([ring]));
     this.scene.add(g);
     this.depots.push({ pos: pos.clone(), name, radius: 6.5, group: g, ring });
   }
@@ -1028,7 +1008,8 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
     if (!h || h.dead) return false;
     h.dead = true;
     this.shelter.invalidate(h);
-    if (h.z>400) this.routes.waterworks.dirty=true;
+    if (h.x>400) this.routes.airyard.dirty=true;
+    else if (h.z>400) this.routes.waterworks.dirty=true;
     else this.routes.city.dirty=true;
     h.hp = 0;
     if (h.ob) h.ob.dead = true;
@@ -1413,6 +1394,7 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
   nearestDepot(p) {
     let best = null, bd = Infinity;
     for (const d of this.depots) {
+      if (!inSector(d.pos,this.gameRef?.arena)) continue;
       const dd = d.pos.distanceTo(p);
       if (dd < bd) { bd = dd; best = d; }
     }
@@ -1424,27 +1406,11 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
     if(this.navigation.dirty)this.navigation.rebuild();
     this.time += dt;
     this.uniformsTime.value = this.time;
-    if (this.atmosphere === 'storm' && this.baseSunI) {
-      this.lightningT -= dt;
-      if (this.lightningT <= 0) {
-        this.lightningFlash = 0.55 + Math.random() * 0.5;
-        this.lightningStruck = true;
-        this.lightningT = 3.5 + Math.random() * 7;
-        if (Math.random() < 0.4) this.lightningT *= 0.18;
-      }
-      if (this.lightningFlash > 0) {
-        this.lightningFlash = Math.max(0, this.lightningFlash - dt * 2.6);
-        const f = this.lightningFlash;
-        this.sun.intensity = this.baseSunI + f * f * 5.5 * (0.6 + Math.random() * 0.4);
-      } else if (this.baseSunI) {
-        this.sun.intensity = this.baseSunI;
-      }
-    }
+    this.advanceWeather(dt);
     if (this.windmill) this.windmill.rotation.z += dt * 0.4;
     for (const d of this.depots) {
       d.ring.scale.setScalar(1 + Math.sin(this.time * 3) * 0.05);
     }
-    this.nightDome.position.copy(this.gameRef.cam.camera.position);
     this.weatherFX.update(this, this.gameRef);
     if (dt > 0 && this.chunks.length) {
       let moving = false;

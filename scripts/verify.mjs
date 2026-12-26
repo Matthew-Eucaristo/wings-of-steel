@@ -325,6 +325,9 @@ const endFlow = await run(`(() => {
   };
   document.getElementById('nextch').click();
   r.chapterAfterNext = g.chapterIdx;
+  if(g.story.phase==='briefing'){
+    g.input.edge.add('Space');g.story.update(.55);g.input.clear();
+  }
   r.winHidden = document.getElementById('win').classList.contains('hidden');
   g.locked = true;
   g.player.die('swat');
@@ -364,7 +367,7 @@ failed ||= !uiOk;
 console.log(`${uiOk ? 'PASS' : 'FAIL'} ui + rebind + en     ${JSON.stringify(uiCheck)}`);
 
 const flow = { phases: [] };
-await run(`(() => { const g = window.game; g.returnToMenu(); g.mode = 'campaign'; g.startSession(true, true); g.locked = true; })()`);
+await run(`(() => { const g = window.game; g.returnToMenu(); g.mode = 'campaign'; g.chapterIdx=0; g.startSession(true, true); g.locked = true; })()`);
 for (const t of [1.4, 3.0, 5.6, 7.2, 9.5, 11.0, 12.6, 13.8]) {
   const st = await run(`(() => { const g = window.game; while (g.story.t < ${t} && g.story.active) { g.step(1/60); g.input.endFrame(); } g.post.render(g.elapsed); return { phase: g.story.phase, t: +g.story.t.toFixed(1), cap: document.getElementById('cap').textContent, fade: +document.getElementById('fade').style.opacity, lum: +__lum().avg.toFixed(3) }; })()`);
   flow.phases.push(st);
@@ -490,7 +493,7 @@ console.log(`${intermission ? 'PASS':'FAIL'} upgrade timeout`);
 const field = await run(`(() => {
   const g = window.game, w = g.world, v = new THREE.Vector3(), near = [];
   const routes = [];
-  for (const arena of ['town','forest','ramparts','aqueduct']) {
+  for (const arena of ['town','forest','ramparts','aqueduct','airyard']) {
     g.arena = arena;
     __fresh('training');
     const trial = g.engineers.trial;
@@ -546,7 +549,7 @@ const field = await run(`(() => {
   const paused = before[0] === g.elapsed && before[2] === g.engineers.trial.time && g.player.pos.equals(v.fromArray(before[1]));
   g.locked = true;
   g.playerClass = 'balanced';
-  return { courses:routes.length===4 && routes.every(Boolean), crack, rubble, intact, mounted, aligned, pistol, paused };
+  return { courses:routes.length===5 && routes.every(Boolean), crack, rubble, intact, mounted, aligned, pistol, paused };
 })()`);
 const fieldOk = Object.values(field).every(Boolean);
 failed ||= !fieldOk;
@@ -638,6 +641,151 @@ const marksman = await run(`(async () => {
 const marksmanOk=Object.values(marksman).every(Boolean);
 failed ||= !marksmanOk;
 console.log(`${marksmanOk?'PASS':'FAIL'} marksman + wardrobe  ${JSON.stringify(marksman)}`);
+
+const yard = await run(`(() => {
+  const g=window.game, w=g.world, v=THREE.Vector3, p=g.player;
+  g.arena='airyard'; g.yardSeed=871; __fresh('endless');
+  const sig=()=>[w.houses.length,w.col.statics.length,w.obstacles.length,w.houseSections.length,w.airyard.group.children.length,w.depots.length,w.airyard.sections[0].houses[0].w].join('/');
+  const original=sig(), sec=w.airyard.sections[0];
+  w.collapseHouse(sec.houses[0]);
+  const broken=w.routes.airyard.dirty && sec.houses[0].cols.every(c=>!w.col.statics.includes(c));
+  g.yardSeed=1111; __fresh('endless');
+  const varied=sig()!==original && !w.houseSections.includes(sec) && sec.houses.every(h=>h.cols.every(c=>!w.col.statics.includes(c)));
+  g.yardSeed=871;__fresh('endless');
+  const replay=sig()===original;
+  const supply=w.nearestDepot(p.pos).depot.name==='LAUNCH DECK';
+  const hull=!!w.col.raycast(p.pos,new v(713,83,-28).sub(p.pos).normalize(),200,{dynamics:false})?.collider?.airship;
+  __fresh('training');
+  const fixed=w.airyard.seed===7319 && g.engineers.trial.points.length===8;
+  g.step(1/60);
+  const map=g.atlas, key=new KeyboardEvent('keydown',{code:g.prefs.binds.map,cancelable:true});
+  dispatchEvent(key);
+  const before=g.elapsed;
+  g.step(.1);
+  const paused=map.open && !g.locked && g.elapsed===before && document.getElementById('paused').classList.contains('hidden');
+  document.getElementById('atlas-next').click();
+  const pin=map.target===g.engineers.trial.goal;
+  document.getElementById('atlas-close').click();
+  const menu=!map.open && !document.getElementById('paused').classList.contains('hidden');
+  const trial=g.engineers.trial;
+  trial.advance(trial.goal,.1);
+  map.update();
+  const follows=map.target===trial.goal;
+  g.arena='town';g.yardSeed=7319;__fresh('endless');
+  const clean=!w.airyard.group.visible && !map.target && !map.open && !w.nearestDepot(p.pos).depot.name.includes('DECK');
+  const pier=w.ramparts.piers[72], hammer=new v(pier.x,5,pier.z);
+  const count=w.col.statics.length;
+  w.ramparts.strike(pier.blocks[0],hammer,1e5);
+  const gap=!pier.standing && w.col.statics.length===count-1;
+  w.resetDestruction();
+  const repaired=pier.standing===4 && w.col.statics.length===count;
+  return {broken,varied,replay,supply,hull,fixed,paused,pin,menu,follows,clean,gap,repaired};
+})()`);
+const yardOk=Object.values(yard).every(Boolean);
+failed ||= !yardOk;
+console.log(`${yardOk?'PASS':'FAIL'} airyard + chart      ${JSON.stringify(yard)}`);
+
+const survival = await run(`(() => {
+  const g=window.game,p=g.player;
+  g.arena='town';g.playerClass='balanced';__fresh('endless');g.waveT=100;
+  p.pos.copy(g.engineers.cannons[0].pos);
+  const mounted=!!g.cannon.toggleMount();
+  p.invuln=0;
+  p.knockback(g.cam.rightFlat.clone(),12,16);
+  g.hud.update(.01);
+  const hurt=Object.values(p.injuries).some(n=>n>0) && !document.getElementById('injury').classList.contains('hidden');
+  const hp=p.hp;
+  for(let i=0;i<72;i++){g.step(1/60);g.input.endFrame()}
+  p.knockback(g.cam.rightFlat.clone(),10,16);
+  const exposed=p.hp<hp;
+  g.cannon.dismount();g.squad.issueCommand();
+  const recovery=Object.values(p.injuries).every(v=>v<=0);
+  __fresh('endless');g.waveT=100;
+  const grabber=__titan('normal',60,14);
+  grabber.grabSide=1;grabber.setState('grab');p.grab(grabber);
+  g.input.keys.add(g.prefs.binds.command);g.input.edge.add(g.prefs.binds.command);
+  g.step(1/60);g.input.endFrame();
+  const rescued=g.squad.focusTarget===grabber && g.squad.cmdCD>0;
+  __fresh('endless');g.waveT=60;
+  const titan=__titan('tank',60,15);
+  titan.setState('slam');titan.stateT=.78;titan.guardT=1.75;
+  p.pos.set(0,1,64);p.vel.set(0,0,0);p.grounded=true;p.invuln=0;
+  g.cam.yaw=Math.PI;g.cam.pitch=.21;g.hud.updateThreats();
+  const prompt=document.getElementById('counter').textContent.includes('EVADE');
+  g.input.keys.add('KeyA');g.input.keys.add('ShiftLeft');g.input.edge.add('ShiftLeft');
+  const gas=p.gas;
+  p.update(1/60);g.input.clear();
+  const dodged=!!titan.evaded && p.gas<gas && Math.abs(p.vel.x)>4;
+  for(let k=0;k<58;k++){g.step(1/60);g.input.endFrame()}
+  const safe=p.hp===100;
+  g.returnToMenu();
+  return {mounted,hurt,exposed,recovery,rescued,prompt,dodged,safe};
+})()`);
+const survivalOk=Object.values(survival).every(Boolean);
+failed ||= !survivalOk;
+console.log(`${survivalOk?'PASS':'FAIL'} injuries + evasion   ${JSON.stringify(survival)}`);
+
+const operations = await run(`(() => {
+  const g=window.game,p=g.player;
+  const go=(idx,arena)=>{
+    g.mode='campaign';g.chapterIdx=idx;g.maxWave=4;g.arena=arena;
+    g.startSession(true,false);g.locked=true;g.syncPause();
+    const intro=g.story.phase==='briefing'&&!g.started;
+    g.story.updateBriefing(.6);
+    g.input.edge.add('Space');g.story.updateBriefing(.01);g.input.clear();
+    return intro && g.story.phase==='play' && g.started && !g.cam.override && !g.story.brief;
+  };
+  const clearEnemies=()=>{
+    g.spawnQueue.length=0;
+    for(const t of g.titans)t.dispose();
+    g.titans=[];
+  };
+  const tick=()=>{g.step(1/60);g.input.endFrame()};
+  const skipped=go(1,'town');
+  const run=g.engineers.rescue;
+  let locked=true,aboard=true,landed=true;
+  for(let j=0;j<3;j++){
+    if(!j)g.spawnWave();
+    else {g.waveT=.001;tick()}
+    clearEnemies();
+    tick();
+    locked&&=g.wave===j+1 && !g._waveDone && run.pending;
+    p.pos.copy(run.goal);p.vel.set(0,0,0);tick();
+    aboard&&=run.carrying && run.goal===run.home && run.signal.marker.visible;
+    p.pos.copy(run.home);tick();tick();
+    landed&&=!run.carrying&&run.delivered===j+1&&g._waveDone;
+  }
+  g.waveT=.001;tick();
+  clearEnemies(); tick();
+  const saved=g.won && run.done;
+  g.returnToMenu();
+  const forest=go(2,'forest')&& !run.group.visible;
+  const cover=go(3,'ramparts');
+  const line=g.engineers.batteries;
+  const [west,east]=line.posts;
+  const breach=post=>{
+    p.pos.copy(post.pos);
+    const mounted=g.cannon.toggleMount()&&g.cannon.mounted===post.cannon;
+    const attacker=new g.TitanClass(g,post.pos.clone(),{type:'normal',height:13,instant:true});
+    attacker.setState('wander');
+    g.titans.push(attacker);
+    post.hp=.001;
+    line.update(g,.1);
+    clearEnemies();
+    return mounted&&!post.hp&&!g.cannon.mounted&&post.wreck.visible&&!post.cannon.root.visible;
+  };
+  const hit=breach(west) && !p.dead && line.priority===east;
+  const lost=breach(east) && p.dead && line.lost;
+  g.restart();
+  const restored=!p.dead && line.posts.every(x=>x.hp===100 && x.cannon.root.visible&&!x.wreck.visible);
+  g.returnToMenu();
+  const wagon=go(4,'town') && !line.group.visible && g.engineers.wagon.visible;
+  g.returnToMenu();g.chapterIdx=0;
+  return {skipped,locked,aboard,landed,saved,forest,cover,hit,lost,restored,wagon};
+})()`);
+const opsOk=Object.values(operations).every(Boolean);
+failed ||= !opsOk;
+console.log(`${opsOk?'PASS':'FAIL'} courier + guns     ${JSON.stringify(operations)}`);
 
 if (shotDir) {
   await run(`(() => { const g = window.game; g.mode = 'campaign'; g.returnToMenu(); g.step(1/60); g.post.render(g.elapsed); })()`);

@@ -301,3 +301,18 @@ export class Ramparts {
     return replaced;
   }
 }
+
+export function sealCollider(radius, width, depth, maxHeight) {
+  const wall = new Convex(
+    new THREE.Vector3(0, 0, radius + depth / 2),
+    0,
+    boxPlanes(width / 2, 0, depth * 0.46),
+    Math.hypot(width / 2, maxHeight, depth * 0.46),
+    { surface: 'stone' },
+  );
+  setSealHeight(wall, 0);
+  return wall;
+}
+export function setSealHeight(wall, height) {
+  wall.planes[2][3] = height > 0 ? height : -10;
+}

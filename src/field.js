@@ -11,7 +11,9 @@ export const SIGNAL_ROOFS = [
 ];
 export const CITY = Object.freeze({ x: 0, z: 0, radius: 386 });
 export const WATERWORKS = Object.freeze({ x: 0, z: 604, radius: 199 });
+export const AIRYARD = Object.freeze({ x: 665, z: 0, radius: 232 });
 export function sector(arena) {
+  if (arena === 'airyard') return AIRYARD;
   return arena === 'aqueduct' ? WATERWORKS : CITY;
 }
 
@@ -57,4 +59,11 @@ export function reinforcementSite(world, arena, point, occupied = []) {
     return point.setY(0);
   }
   return confine(seed, arena, 24).setY(0);
+}
+
+export function inSector(position, arena) {
+  const zone = sector(arena);
+  const x = position.x - zone.x;
+  const z = position.z - zone.z;
+  return x * x + z * z <= zone.radius * zone.radius;
 }

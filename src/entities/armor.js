@@ -189,6 +189,63 @@ export function kit(t) {
     mantle.piece(unit, 0, 1.08, 0.83 * g, 0.28, 0.28, 0.12, RIM, 0, 0, 0.785);
   }
   mantle.shell(0, 2.51, 0, 0.93 * g, 0.39, 0.81 * g, 0, Math.PI, cloth, trim, 0.23, 16);
+  if (!heavy) {
+    // A leather brigandine with a raised centre buckle.
+    mantle.shell(0, 2.016, 0.066, 1.22 * g, 0.957, 1.03 * g, 0, 2.91, iron, trim, 0.27, 18);
+    for (const side of [-1, 1]) {
+      mantle.piece(
+        unit,
+        side * 0.398 * g,
+        2.065,
+        1.032 * g,
+        0.98 * g,
+        0.145,
+        0.098,
+        cloth,
+        0.1,
+        side * 0.358,
+        side * 0.472,
+      );
+      mantle.piece(rivet, side * 0.595 * g, 2.208, 1.021 * g, 0.145, 0.145, 0.098, RIM);
+    }
+    mantle.piece(unit, 0, 1.889, 1.156 * g, 0.28, 0.28, 0.103, trim, 0.09, 0, 0.785);
+  }
+  if (isSiege) {
+    for (const side of [-1, 1]) {
+      for (let j = 0; j < 3; j++) {
+        mantle.piece(
+          spike,
+          side * (0.97 + j * 0.37),
+          2.87 - j * 0.18,
+          -0.575,
+          0.51,
+          2.34 - j * 0.24,
+          0.61,
+          0x8ec4d7,
+          -0.35,
+          0,
+          -side * (0.41 + j * 0.28),
+        );
+      }
+    }
+  }
+  if (isLord) {
+    for (const side of [-1, 1])
+      for (let j = 0; j < 4; j++)
+        mantle.piece(
+          unit,
+          side * (1 + j * 0.28),
+          2.94 - j * 0.129,
+          -0.73,
+          0.23,
+          1.98 - j * 0.165,
+          0.235,
+          j % 2 ? cloth : trim,
+          -0.4,
+          0,
+          -side * (0.51 + j * 0.21),
+        );
+  }
   mantle.attach(t.spine);
   const helmet = new Smith();
   helmet.shell(0, 1.08, -0.04, 0.78, 0.68, 0.9, 0, Math.PI, iron, trim, 0.1, 20);
@@ -236,9 +293,96 @@ export function kit(t) {
       );
     }
   }
+  // Different headgear and harnesses convey an attacker's role in silhouette.
+  if (t.type === 'tank' || t.type === 'armored') {
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 3; i++) {
+        const v = i * 0.135;
+        helmet.piece(
+          unit,
+          side * 0.328,
+          0.322 - v,
+          0.701,
+          0.46,
+          0.098,
+          0.144,
+          iron,
+          0,
+          side * 0.34,
+          side * 0.06,
+        );
+      }
+      helmet.piece(unit, side * 0.545, 0.176, 0.65, 0.122, 0.56, 0.165, trim, 0.035, side * 0.22, side * 0.19);
+    }
+    helmet.shell(0, 1.21, 0, 0.846, 0.42, 0.936, 0, Math.PI, iron, ASH, 0.044, 17);
+    helmet.piece(unit, 0, 1.33, -0.03, 0.19, 0.41, 1.89, trim, 0.09);
+  } else if (t.type === 'beast') {
+    // A rake of battered iron spines like the teeth of a portcullis.
+    for (const side of [-1, 1]) {
+      for (let j = 0; j < 5; j++) {
+        helmet.piece(
+          spike,
+          side * (0.57 + j * 0.069),
+          0.33 - j * 0.104,
+          -0.029,
+          0.49,
+          1.18,
+          0.58,
+          cloth,
+          Math.PI + 0.45,
+          0,
+          side * 0.38,
+        );
+      }
+      helmet.piece(spike, side * 0.37, 0.045, 0.857, 0.212, 0.692, 0.144, 0xead3ab, -0.17, 0, -side * 0.18);
+    }
+  } else if (t.type === 'sprinter' || t.type === 'abnormal') {
+    for (let j = 0; j < 7; j++) {
+      helmet.piece(
+        spike,
+        0,
+        1.58 + 0.072 * Math.sin(j * 0.68),
+        0.46 - j * 0.235,
+        0.19,
+        0.73 + j * 0.057,
+        0.51,
+        j % 2 ? cloth : 0xa9442c,
+        -0.53 - j * 0.063,
+      );
+    }
+  } else if (t.type === 'normal') {
+    helmet.piece(unit, 0, 0.98, 0.862, 0.26, 0.26, 0.12, trim, 0, 0, 0.7854);
+    if (rnd() > 0.55) helmet.piece(unit, 0, 1.421, 0, 0.158, 0.323, 1.47, cloth);
+  }
   helmet.attach(t.head, t.prop.head);
   for (let i = 0; i < 2; i++) {
     const sign = i === 0 ? -1 : 1;
+    // Knee plates taper into greaves. The lower blade still catches the
+    // rear tendon. A strapped boot covers the foot all the way to the toe.
+    const leg = new Smith();
+    const runner = t.type === 'sprinter' || t.type === 'abnormal';
+    const shoe = heavy ? iron : ASH;
+    const guard = heavy ? 0.51 : 0.44;
+    leg.shell(0, -0.095, 0.045, guard, 0.65, guard * 0.97, 0, heavy ? 2.45 : 1.46, iron, trim, 0.19, 10);
+    leg.piece(unit, 0, -0.03, guard + 0.04, 0.225, 0.225, 0.065, trim, 0, 0, 0.7854);
+    for (let j = 0; j < 2; j++) {
+      const at = j === 0 ? -0.59 : -1.51;
+      const r = j === 0 ? 0.495 : 0.422;
+      leg.shell(0, at, 0, r, 0.19, r, 0, Math.PI, cloth, j === 0 ? trim : ASH, 0.025, 10);
+    }
+    if (heavy || runner) {
+      leg.shell(0, -1.05, 0.048, 0.49, 1.24, 0.51, 0, 1.24, iron, trim, 0.22, 9);
+      leg.piece(unit, 0, -1.13, 0.55, 0.072, 1.16, 0.08, trim, 0.022, 0, 0);
+    }
+    leg.shell(0, -2, 0, 0.352, 0.56, 0.35, 0, Math.PI, shoe, trim, 0.02, 10);
+    leg.attach(t.knees[i]);
+    const boot = new Smith();
+    boot.piece(unit, 0, -0.272, 0.303, 0.642, 0.147, 1.32, 0x271d1b);
+    boot.piece(unit, 0, -0.127, 0.035, 0.636, 0.336, 0.74, shoe);
+    boot.piece(rivet, 0, -0.134, 0.608, 0.723, 0.395, 0.845, shoe);
+    boot.piece(unit, 0, -0.192, 0.66, 0.685, 0.086, 0.53, trim);
+    for (const j of [0, 1]) boot.piece(unit, 0, 0.014 - j * 0.031, 0.218 + j * 0.16, 0.69, 0.093, 0.09, cloth);
+    boot.attach(t.ankles[i]);
     if (heavy || i === 1) {
       const armor = new Smith();
       const r = heavy ? 0.75 : 0.56;

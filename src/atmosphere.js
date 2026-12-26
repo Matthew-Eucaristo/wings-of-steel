@@ -230,8 +230,8 @@ export class AtmospherePass extends ShaderPass {
     u.tSun.value = shadow.map?.texture ?? null;
     u.shafts.value = w.sun.castShadow && !!shadow.map;
     u.sunTint.value.copy(w.sun.color).multiplyScalar(w.sun.intensity * 0.22);
-    u.fogTint.value.copy(w.scene.fog.color).multiplyScalar(w.atmosphere === 'moon' ? 1.65 : 0.88);
-    u.density.value = w.scene.fog.density * (w.atmosphere === 'storm' ? 1.76 : 1.08);
+    u.fogTint.value.copy(w.scene.fog.color).multiplyScalar(.88+.77*w.moonlight.value);
+    u.density.value = w.scene.fog.density * (1.08+.68*w.overcast.value);
     u.windTime.value = w.time;
     super.render(renderer, write, read, dt, mask);
   }

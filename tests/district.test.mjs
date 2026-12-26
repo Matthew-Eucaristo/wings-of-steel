@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import { compileSection, distanceToHouse, DebrisBatch } from '../src/destruction.js';
-import { CollisionWorld, Convex, RingWall, boxPlanes } from '../src/collision.js';
+import { CollisionWorld, Convex, boxPlanes } from '../src/collision.js';
 import { ridge } from '../src/horizon.js';
 
 test('destruction compacts indices and restores without allocating new geometry', () => {
@@ -41,16 +41,6 @@ test('static grid removes each collider from every cell immediately', () => {
   world.add(collider);
   world.build();
   assert.equal(world.raycast(start, dir, 40).t, 18);
-});
-test('the breach has an open path and closes with the seal', () => {
-  const world = new CollisionWorld(),
-    wall = world.add(new RingWall(380, 14, 58, 0, 0.05));
-  world.build();
-  const origin = new T.Vector3(0, 4, 320),
-    dir = new T.Vector3(0, 0, 1);
-  assert.equal(world.raycast(origin, dir, 100), null);
-  wall.sealed = true;
-  assert.equal(world.raycast(origin, dir, 100).t, 60);
 });
 test('blast distance respects house yaw, sloped eaves and altitude', () => {
   const h = { x: 0, z: 0, w: 8, d: 16, h: 10, top: 14, yaw: Math.PI / 2 };

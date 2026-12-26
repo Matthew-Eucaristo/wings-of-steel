@@ -17,17 +17,32 @@ export function paintSky(world) {
   map.wrapS = THREE.RepeatWrapping;
   sky.uniforms.cloudMap = { value: map };
   sky.uniforms.cloudMix = { value: 0 };
-  sky.uniforms.storm = world.wet;
+  sky.uniforms.storm = world.overcast;
+  sky.uniforms.nightMix = world.moonlight;
+  sky.uniforms.skyOffset = world.skyOffset;
   sky.uniforms.skyTime = world.uniformsTime;
   sky.fragmentShader =
     `
     uniform sampler2D cloudMap;
-    uniform float storm, skyTime, cloudMix;
+    uniform float storm, skyTime, cloudMix, nightMix, skyOffset;
+    float starHash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 45.164))) * 43758.5453); }
+    vec3 moonSky(vec3 d, float md) {
+      vec3 col=mix(vec3(.10,.14,.19),vec3(.012,.02,.045),smoothstep(-.02,.55,d.y));
+      float h=starHash(floor(d*224.));
+      vec3 delta=fract(d*224.)-.5;
+      float star=smoothstep(.992,1.,h)*(1.-smoothstep(.04,.41,length(delta)))*smoothstep(.01,.2,d.y);
+      float tw=.6+.4*sin(skyTime*(1.5+h*4.)+h*40.);
+      col+=vec3(.9,.95,1.)*star*tw*1.72;
+      col+=vec3(.95,.97,1.)*smoothstep(.99955,.99985,md)*2.4;
+      col+=vec3(.55,.62,.8)*pow(max(md,0.),60.)*.35;
+      col+=vec3(.3,.38,.55)*pow(max(md,0.),8.)*.1;
+      return col;
+    }
     ` +
     sky.fragmentShader.replace(
       'gl_FragColor = vec4( retColor, 1.0 );',
       `
-      float u = fract(uv.x + .16 + skyTime * (.00038 + storm*.001));
+      float u = fract(uv.x + skyOffset);
       float v = .516 + (.5 - uv.y) * 1.34;
       vec3 clouds = texture2D(cloudMap,vec2(u,v)).rgb;
       float seam = smoothstep(.436,.5,abs(u-.5));
@@ -37,12 +52,14 @@ export function paintSky(world) {
       vec3 rain = vec3(.5,.64,.79) * (.08 + .44 * dot(clouds, vec3(.3,.6,.1)));
       vec3 skyColor = mix(dusk,rain,storm);
       float blend = cloudMix * (1.-smoothstep(.85,1.,direction.y)) * (1.-.6*smoothstep(.957,1.,cosTheta));
-      gl_FragColor = vec4(mix(retColor,skyColor,blend * .87),1.);
+      vec3 dayColor=mix(retColor,skyColor,blend*.87);
+      if(nightMix>0.) dayColor=mix(dayColor,moonSky(direction,cosTheta),nightMix);
+      gl_FragColor=vec4(dayColor,1.);
     `,
     );
 }
 
-function precipitation(random, time) {
+function precipitation(random, time, rainfall) {
   const count = 4600;
   const positions = new Float32Array(count * 6);
   for (let i = 0; i < count; i++) {
@@ -54,11 +71,11 @@ function precipitation(random, time) {
   const geom = new THREE.BufferGeometry();
   geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   const mat = new THREE.ShaderMaterial({
-    uniforms: { time, uShelter: { value: null } },
+    uniforms: { time, rainfall, uShelter: { value: null } },
     transparent: true,
     depthWrite: false,
     vertexShader: `
-      uniform float time;
+      uniform float time,rainfall;
       ${shelterGLSL}
       varying float alpha;
       void main() {
@@ -69,7 +86,7 @@ function precipitation(random, time) {
         alpha = (.14 + .14 * end) * (1.-smoothstep(10.,27.,length(d))) * smoothstep(.5,2.,length(d));
         vec3 q = cameraPosition + d + wind * (end*.029);
         float roof = textureLod(uShelter,shelterUV(q.xz),0.).g*127.5;
-        alpha *= smoothstep(roof-.2,roof+.3,q.y);
+        alpha *= smoothstep(roof-.2,roof+.3,q.y)*rainfall;
         gl_Position = projectionMatrix*viewMatrix*vec4(q,1.);
       }`,
     fragmentShader: `varying float alpha; void main(){gl_FragColor=vec4(.63,.8,1.,alpha);}`,
@@ -112,6 +129,9 @@ function meadow(random, time, wet) {
         vec2 xz = delta+cameraPosition.xz;
         float r = length(xz);
         bool outer = distance(xz,vec2(0.,604.)) < 230. && xz.y>401.;
+        vec2 yard=xz-vec2(665.,0.);
+        bool verge=length(yard)>167.&&length(yard)<262.&&abs(yard.x)>26.;
+        outer=outer||verge;
         bool pool = (abs(xz.y-578.)<11. && abs(xz.x)<42.) || (abs(xz.x+112.)<9. && abs(xz.y-668.)<51.) || length(xz-vec2(64.,701.))<42.;
         if((!outer && (r<213. || r>375. || (xz.y>0. && abs(xz.x)<14.))) || (outer && pool)){
           gl_Position=vec4(2.,2.,2.,1.);
@@ -148,7 +168,7 @@ function meadow(random, time, wet) {
 export class Weather {
   constructor(world) {
     const random = mulberry32(4511);
-    this.rain = precipitation(random, world.uniformsTime);
+    this.rain = precipitation(random, world.uniformsTime, world.rainfall);
     this.fill = new THREE.Color();
     this.grass = meadow(random, world.uniformsTime, world.wet);
     for (const mesh of [this.rain, this.grass]) mesh.material.uniforms.uShelter.value = world.shelter.texture;
@@ -159,7 +179,7 @@ export class Weather {
     if (!game) return;
     const p = game.cam.camera.position;
     const density = [0.25, 0.62, 1][game.quality];
-    this.rain.visible = world.atmosphere === 'storm' && !game.cam.customizing;
+    this.rain.visible = world.rainfall.value > 0.003 && !game.cam.customizing;
     this.rain.geometry.setDrawRange(0, 2 * Math.floor(4600 * density));
     this.grass.visible = game.prefs.foliage && Math.hypot(p.x, p.z) > 172 && p.y < 42;
     this.grass.geometry.instanceCount = Math.floor(36000 * density);

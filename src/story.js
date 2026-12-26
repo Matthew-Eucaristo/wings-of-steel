@@ -1,3 +1,4 @@
+import { briefing } from './briefing.js';
 import { Crossing } from './entities/crossing.js';
 import { confine } from './field.js';
 import { findClearSpot } from './trials.js';
@@ -78,13 +79,15 @@ export class Story {
     this.steps = [];
     this.el = { bars: $('bars'), cap: $('cap'), fade: $('fade'), skip: $('skip'), tut: $('tut') };
   }
-  get active() { return this.phase === 'intro' || this.phase === 'approach' || this.phase === 'crossing'; }
+  get active() { return this.phase==='briefing' || this.phase === 'intro' || this.phase === 'approach' || this.phase === 'crossing'; }
   allowWaves() { return this.phase === 'play' && this.game.mode !== 'network'; }
 
   reset(phase = 'title') {
     const g = this.game;
     this.game.audio.samples?.stopVoice();
     this.removeColossus();
+    this.brief?.dispose();
+    this.brief=null;
     if (this.introTitans) {
       for (const ti of this.introTitans) {
         const i = g.titans.indexOf(ti);
@@ -117,6 +120,7 @@ export class Story {
     $('deploy').classList.add('hidden');
     if (mode === 'campaign' && withCutscene) {
       if(g.engineers.signals)this.startApproach();
+      else if (g.chapterIdx>=1 && g.chapterIdx<=4)this.startBriefing();
       else this.startIntro();
     } else if (mode === 'training') {
       g.beginPlay(true);
@@ -129,6 +133,29 @@ export class Story {
       g.beginPlay(false);
       this.toPlay(true);
     }
+  }
+
+  startBriefing(){
+    const g=this.game;
+    this.phase='briefing';
+    this.t=0;
+    this.brief=briefing(g,g.chapterIdx);
+    this.el.bars.classList.add('on');
+    this.el.skip.classList.remove('hidden');
+    g.cam.override=cam=>this.brief.camera(cam,this.t);
+  }
+
+  updateBriefing(dt){
+    const g=this.game;
+    this.t+=dt;
+    this.brief.frame(this.t,dt);
+    this.captions([3.95],this.brief.captions);
+    const i=g.input;
+    if(this.t<8.1 && !(this.t>.4 && (i.pressed('Space')||i.pressed('Enter')||i.mouse.lPressed)))return;
+    this.reset('play');
+    g.beginPlay(this.wantTutorial);
+    if(this.wantTutorial)this.startTutorial();
+    else this.toPlay(false);
   }
 
   startApproach() {
@@ -394,7 +421,16 @@ export class Story {
     g.squad.reset(g.mode !== 'training' && g.mode !== 'network');
     g.waveT = quick ? 1.5 : 2.8;
     if (g.mode === 'network') return;
-    if(g.engineers.signals) {
+    if(g.engineers.rescue || g.engineers.batteries) {
+      const pos=g.player.pos;
+      const eng=g.engineers;
+      const first=eng.rescue?.sites[0].point??eng.batteries.goal;
+      g.cam.yaw=Math.atan2(first.x-pos.x,first.z-pos.z);
+      g.cam.pitch=Math.atan2(first.y-pos.y,Math.hypot(first.x-pos.x,first.z-pos.z));
+      g.cam.computeAxes();
+      $('wave').textContent=STORY_CHAPTERS[g.chapterIdx].title.toUpperCase();
+      $('obj').textContent=(eng.rescue||eng.batteries).objective;
+    }else if(g.engineers.signals) {
       const pos=g.player.pos;
       const tower=g.engineers.signals.points[0];
       g.cam.yaw=Math.atan2(tower.x-pos.x,tower.z-pos.z);
@@ -411,6 +447,13 @@ export class Story {
       $('obj').textContent = 'Follow the gold gates or practice strikes on sparring Titans.';
     } else if (g.mode === 'endless') {
       $('wave').textContent = g.wave ? `WAVE ${g.wave}` : 'ENDLESS DEFENSE';
+      if (g.arena === 'airyard') {
+        g.cam.yaw=0;
+        g.cam.pitch=.028;
+        g.cam.computeAxes();
+        $('obj').textContent = 'Hold the airyard  ·  Seed ' + g.world.airyard.seed;
+        return;
+      }
       if (g.arena === 'aqueduct') {
         g.cam.yaw = .36;
         g.cam.pitch = -.11;
@@ -427,6 +470,7 @@ export class Story {
 
   update(rdt) {
     const g = this.game, inp = g.input;
+    if(this.phase==='briefing')return this.updateBriefing(rdt);
     if(this.phase==='crossing'||this.phase==='approach')return this.updateWaterworks(rdt);
     if (this.phase === 'intro') {
       this.t += rdt;

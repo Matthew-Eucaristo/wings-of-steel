@@ -59,7 +59,7 @@ test('a swept gate catches a high speed pass and rejects a near miss', () => {
 });
 test('the first gate starts the clock and the final split freezes it', () => {
   const world = { col: new CollisionWorld(), getArenaSpawn: () => new Vector3(5, 21, -50) };
-  for (const arena of ['town', 'ramparts', 'forest', 'aqueduct']) {
+  for (const arena of ['town', 'ramparts', 'forest', 'aqueduct', 'airyard']) {
     const trial = new TimeTrial(arena, world, {});
     assert.equal(trial.advance(trial.goal, 53), true);
     assert.equal(trial.time, 0);

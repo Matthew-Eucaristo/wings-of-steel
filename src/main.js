@@ -1,9 +1,11 @@
+import { RACE_SEED, yardSeed } from './yardPlan.js';
 import { launch } from './recovery.js';
 import { Wardrobe } from './wardrobe.js';
 import { PrecisionRange } from './range.js';
 import { sector, reinforcementSite } from './field.js';
 import { upgradesFor } from './combat/upgrades.js';
 import { course, findClearSpot } from './trials.js';
+import { Atlas } from './atlas.js';
 import { bindPointer } from './controls.js';
 import { defaults, bindGraphics } from './graphics.js';
 import { bindMenu } from './menu.js';
@@ -37,6 +39,7 @@ const DEATH_TIPS = {
   swat: (k) => `Tap ${k('boost')} + ${k('left')} or ${k('right')} on EVADE to slip past a strike. Rally with ${k('command')} away from a target to treat injuries.`,
   crash: (k) => `Air-brake with ${k('back')} + ${k('boost')} before walls. Tap ${k('reel')} right as you hit a wall to wall-kick away unharmed.`,
   convoy: (k) => `Titans within 20m pin the convoy. Mark the closest one with ${k('command')} — squad and cannons focus it while you go for the nape.`,
+  batteries: (k) => `Land beside a damaged gun to repair it. Press ${k('interact')} to take the controls. Break a Titan’s legs to halt its attack.`,
   district: (k) => `Bring titans down before they wade through the houses. Mark big ones with ${k('command')} for artillery support.`,
 };
 
@@ -180,6 +183,7 @@ class Game {
     this.scene = new THREE.Scene();
     this.mode = 'campaign';
     this.arena = 'town';
+    this.yardSeed=RACE_SEED;
     this.weather = 'dusk';
     this.chapterIdx = suggestedChapter(this.prefs.progress);
     this.maxWave = STORY_CHAPTERS[this.chapterIdx].waves;
@@ -249,12 +253,13 @@ class Game {
     this.syncPause = () => {
       const settingsOpen = !document.getElementById('settings').classList.contains('hidden');
       const guideOpen = !document.getElementById('guide').classList.contains('hidden');
-      const hide = settingsOpen || guideOpen || this.locked || !this.started || this.story.active || this.player.dead || (this.won && !this.endless);
+      const hide = this.atlas?.open || settingsOpen || guideOpen || this.locked || !this.started || this.story.active || this.player.dead || (this.won && !this.endless);
       document.getElementById('paused').classList.toggle('hidden', hide);
-      if (this.hud?.el?.hud) this.hud.el.hud.classList.toggle('dim', !hide || settingsOpen);
+      if (this.hud?.el?.hud) this.hud.el.hud.classList.toggle('dim', !hide || settingsOpen || !!this.atlas?.open);
       if (!hide && this.hud?.el?.help) this.hud.el.help.classList.add('hidden');
     };
     const lock = bindPointer(this, canvas);
+    this.atlas=new Atlas(this);
 
     const deployEl = document.getElementById('deploy');
     const titleEl = document.getElementById('title');
@@ -262,7 +267,15 @@ class Game {
     const optIntro = document.getElementById('opt-intro');
     const optTut = document.getElementById('opt-tut');
 
+    const seed = document.getElementById('yard-seed');
+    seed.onchange = () => { this.yardSeed = yardSeed(seed.value); seed.value = this.yardSeed; };
+    document.getElementById('yard-shuffle').onclick = () => {
+      this.yardSeed = 1 + Math.floor(Math.random()*999999);
+      seed.value = this.yardSeed;
+    };
     const renderDeployOptions = () => {
+      document.getElementById('yard-options').classList.toggle('hidden', this.arena!=='airyard' || this.mode!=='endless');
+      seed.value=this.yardSeed;
       const isCamp = this.mode === 'campaign';
       document.getElementById('range-options').classList.toggle('hidden', this.mode !== 'training');
       document.getElementById('pane-campaign').classList.toggle('active', isCamp);
@@ -299,6 +312,7 @@ class Game {
       for (const ar of ARENAS) {
         const b = document.createElement('button');
         b.type = 'button';
+        b.dataset.arena=ar.id;
         b.classList.toggle('selected', this.arena === ar.id);
         b.innerHTML = `<b>${ar.name}</b><small>${ar.desc}</small>`;
         b.onclick = () => { this.arena = ar.id; renderDeployOptions(); };
@@ -373,7 +387,7 @@ class Game {
         this.weather = ch.weather;
         this.maxWave = ch.waves;
       }
-      this.startSession(this.mode === 'campaign' && !!this.prefs.introCutscene && (this.chapterIdx === 0 || ch.signals), this.mode === 'campaign' && !!this.prefs.fieldTutorial);
+      this.startSession(this.mode === 'campaign' && !!this.prefs.introCutscene, this.mode === 'campaign' && !!this.prefs.fieldTutorial);
       lock();
     };
 
@@ -400,7 +414,7 @@ class Game {
       this.weather = next.weather;
       this.maxWave = next.waves;
       document.getElementById('win').classList.add('hidden');
-      this.startSession(next.signals && this.prefs.introCutscene, false);
+      this.startSession(this.prefs.introCutscene, false);
       lock();
     };
     document.getElementById('again').onclick = () => { this.restart(); lock(); };
@@ -488,7 +502,7 @@ class Game {
       this.weather = ch.weather;
       this.maxWave = ch.waves;
       modal.classList.add('hidden');
-      this.startSession((sel === 0 || STORY_CHAPTERS[sel].signals) && !!this.prefs.introCutscene, false);
+      this.startSession(!!this.prefs.introCutscene, false);
       this.lock();
     };
   }
@@ -852,7 +866,7 @@ class Game {
 
   resetObjective() {
     const chapter=STORY_CHAPTERS[this.chapterIdx];
-    const mission=chapter?.signals ? 'signals' : chapter?.convoy ? 'campaign' : 'endless';
+    const mission=chapter?.signals ? 'signals' : chapter?.rescue ? 'rescue' : chapter?.batteries ? 'batteries' : chapter?.convoy ? 'campaign' : 'endless';
     this.engineers.reset(this.mode==='campaign' ? mission : this.mode);
   }
 
@@ -1045,7 +1059,10 @@ class Game {
     this.shifters.clear();
     this.cannon.reset();
     this.vfx.clear();
+    this.atlas?.reset();
+    this._thunderTimer=0;
     this.world.resetDestruction();
+    this.world.prepareArena(this.arena,this.mode==='training'?RACE_SEED:this.yardSeed);
     this.player.reset();
     this.applyAppearance();
     this.cam.yaw = Math.atan2(-this.player.pos.x, -this.player.pos.z);
@@ -1077,6 +1094,7 @@ class Game {
   }
 
   restart() {
+    this.world.applyAtmosphere(this.weather||'dusk');
     this.won = false;
     this.endless = this.mode === 'endless';
     this.started = true;
@@ -1152,14 +1170,14 @@ class Game {
     const convoy = this.engineers.activeConvoy ? this.engineers.convoyPos : null;
     const pPos = this.player.pos;
     const open = point=>reinforcementSite(this.world,this.arena,point,this.titans);
-    if(this.arena==='aqueduct') {
+    if(this.arena==='aqueduct' || this.arena==='airyard') {
       const zone=sector(this.arena);
       for(let i=0;i<25;i++){
         const a=rand(0,2*Math.PI), r=rand(94,166);
         const p=open(new THREE.Vector3(zone.x+r*Math.sin(a),0,zone.z+r*Math.cos(a)));
         if (p.distanceToSquared(pPos)>72*72) return p;
       }
-      return open(new THREE.Vector3(12,0,zone.z+120));
+      return open(new THREE.Vector3(zone.x+12,0,zone.z+120));
     }
     if (this.arena === 'forest') {
       for (let attempt = 0; attempt < 20; attempt++) {
@@ -1189,6 +1207,12 @@ class Game {
       return;
     }
     this.wave++;
+    if(this.engineers.rescue){
+      const run=this.engineers.rescue;
+      run.wave=this.wave;
+      document.getElementById('obj').textContent=run.objective;
+      if(run.pending)this.hud.radio('DAX · Cross the courier’s ring above the roof, then return to the gold ring at HQ.');
+    }
     const relay = this.engineers.signals;
     if (relay) {
       relay.wave = this.wave;
@@ -1549,6 +1573,7 @@ class Game {
       crash: 'Fatal high-velocity structural impact.',
       swat: this.net.dueling ? 'Defeated in an aerial duel.' : 'Overwhelmed by Titan strike.',
       convoy: 'The Engineer Convoy was destroyed before sealing the South Gate.',
+      batteries: 'Both gun crews were overrun at the South Gate.',
       district: 'Halvard District fell under the Titan assault.',
     }[why] || '';
     this.recordScore('C');
@@ -1601,7 +1626,7 @@ class Game {
     this.recordScore(rank);
     const next = STORY_CHAPTERS[this.chapterIdx + 1];
     document.getElementById('wintitle').textContent = `CHAPTER ${ch.num} CLEARED`;
-    document.getElementById('windesc').textContent = this.engineers.signals ? 'All three beacons are alight. The last thirty refugees made it across.' : `${ch.title} — ${ch.subtitle}`;
+    document.getElementById('windesc').textContent = this.engineers.batteries ? 'The road is clear. '+this.engineers.batteries.status : this.engineers.rescue ? 'All three couriers are back at HQ. Their list gives the rescue team a place to start.' : this.engineers.signals ? 'All three beacons are alight. The last thirty refugees made it across.' : `${ch.title} — ${ch.subtitle}`;
     document.getElementById('winreward').textContent = firstClear ? `REWARD UNLOCKED · ${ch.unlockReward.label}` : '';
     document.getElementById('nextch').classList.toggle('hidden', !next);
     document.getElementById('nextch').textContent = next ? `NEXT: CH. ${next.num} ${next.title.toUpperCase()}` : '';
@@ -1777,7 +1802,7 @@ class Game {
         const before = this.titans.length;
         if (playing) this.updateSpawns(dt, alive);
         // updateSpawns can dequeue the last reinforcement on this same tick.
-        const waveDone = !this.engineers.signals?.pending && alive === 0 && this.spawnQueue.length === 0 && this.titans.length === before;
+        const waveDone = !this.engineers.signals?.pending && !this.engineers.rescue?.pending && alive === 0 && this.spawnQueue.length === 0 && this.titans.length === before;
         if (waveDone && !this._waveDone && this.wave > 0 && !this.player.dead && waves) this.onWaveCleared();
         this._waveDone = waveDone;
         this.stats.time += dt;

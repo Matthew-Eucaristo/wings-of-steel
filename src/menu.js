@@ -85,6 +85,7 @@ export function bindMenu(game) {
   addEventListener('keydown', (e) => {
     if (
       game.contextLost ||
+      game.atlas?.open ||
       e.defaultPrevented ||
       game.drill?.active ||
       game.drill?.pending ||

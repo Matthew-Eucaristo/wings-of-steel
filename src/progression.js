@@ -22,15 +22,16 @@ export const STORY_CHAPTERS = [
     arena: 'town',
     weather: 'storm',
     waves: 4,
-    convoy: true,
+    convoy: false,
+    rescue: true,
     boss: false,
     mix: { crawler: 0.18, abnormal: 0.12 },
-    subtitle: 'Repel Stalker & Abnormal packs through a squall.',
+    subtitle: 'Carry three stranded couriers from the market to HQ.',
     unlockReward: { type: 'accessory', id: 'goggles', label: 'Aviator Storm Goggles' },
     loreTitle: 'Rain on Cobblestones',
     loreDate: '14th of Autumn, 17:15',
     loreQuote: '“Never drop below the eaves when Abnormals hunt in the rain.”',
-    loreBody: 'A sudden squall swept off the northern ridge, turning the half-timbered roofs slick and cloaking the avenues in mist. Fast low-slung Stalkers began vaulting onto the lower terraces while Abnormals ignored the garrison barricades altogether. With visibility dropping, squad discipline and high-anchor pendulum swings were the only things keeping Wing 4 alive.',
+    loreBody: 'A sudden squall swept off the northern ridge, turning the half-timbered roofs slick and cloaking the avenues in mist. Fast low-slung Stalkers began vaulting onto the lower terraces while Abnormals ignored the garrison barricades altogether. Three couriers climbed to the market roofs. Their satchels held the names of the families still outside the wall. Dax had one spare rescue sling. He would need to make three runs.',
   },
   {
     id: 'ch3',
@@ -56,14 +57,15 @@ export const STORY_CHAPTERS = [
     arena: 'ramparts',
     weather: 'moon',
     waves: 4,
-    convoy: true,
+    convoy: false,
+    batteries: true,
     boss: 'warhammer',
-    subtitle: 'Defend the artillery bastions against the Forge Sentinel.',
+    subtitle: 'Keep one of the two gate batteries firing against the Forge Sentinel.',
     unlockReward: { type: 'bladeAura', id: '#ffcc55', label: 'Solar Gold Alloy' },
     loreTitle: 'Lanterns Along the Breach',
     loreDate: '15th of Autumn, 21:30',
     loreQuote: '“When the cannons reload, the blades hold the line.”',
-    loreBody: 'Night fell over the shattered southern wall. Garrison batteries lit the breach with muzzle flashes as an Armored Titan led a relentless midnight push toward the sealing cranes. Every Thunder Spear and squad focus order counted as steel clashed against hardened bone plating under a pale moon.',
+    loreBody: 'Night fell over the shattered southern wall. Only two gun crews remained on the road. The Forge Sentinel hammered at their platforms as the last engineer team dragged a stack of timber out of the flames. Every Thunder Spear and squad focus order counted as steel clashed against hardened bone plating under a pale moon.',
   },
   {
     id: 'ch5',
@@ -74,7 +76,7 @@ export const STORY_CHAPTERS = [
     waves: 5,
     convoy: true,
     boss: 'founder',
-    subtitle: 'Final push: seal the South Gate against the Sovereign & Armored siege.',
+    subtitle: 'Seal the South Gate under attack from the Sovereign.',
     unlockReward: { type: 'crest', id: 'wings_gold', label: 'Commander Gold Wing Crest' },
     loreTitle: 'The Final Masonry Block',
     loreDate: '16th of Autumn, 17:50',
@@ -155,6 +157,7 @@ export const ARENAS = [
   { id: 'town', name: 'Halvard Inner District', desc: 'Dense half-timbered avenues, clocktower & destructible rooftops.' },
   { id: 'forest', name: 'Forest of Giant Trees', desc: '90m towering redwoods built for high-altitude pendulum swings.' },
   { id: 'ramparts', name: 'South Gate Ramparts', desc: 'Open wall breach, cannon bastions & heavy siege sightlines.' },
+  { id: 'airyard', name: 'Aster Airyard', desc: 'Race the cranes. Ride the fleet above a seeded foundry district.' },
   { id: 'aqueduct', name: 'The Lost Aqueduct', desc: 'Beyond the wall. Dive through the arches or run along the spillway.' },
 ];
 
@@ -163,6 +166,7 @@ export const WEATHERS = [
   { id: 'storm', name: 'Stormfront' },
   { id: 'dawn', name: 'Dawn Mist' },
   { id: 'moon', name: 'Moonlit Siege' },
+  { id: 'cycle', name: 'Dynamic · 4 min' },
 ];
 
 export const UNLOCK_RULES = {

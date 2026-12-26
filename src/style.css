@@ -448,3 +448,40 @@ kbd{display:inline-block;min-width:20px;padding:1px 5px;margin-right:3px;border:
 
 #injury{margin-top:6px;color:#ffbe86;text-transform:uppercase;letter-spacing:.1em;font-weight:700;font-size:12px}
 #injury i{display:block;height:2px;margin-top:2px;background:#ebad79}
+
+#arena-list{grid-template-columns:repeat(5,minmax(0,1fr))}
+#yard-options{display:flex;align-items:center;gap:12px;padding:6px 0;color:#efcb92;font-weight:600;letter-spacing:.07em}
+#yard-options small{font-weight:500;color:#ded8cc;letter-spacing:.015em}
+#yard-seed{font:600 17px Rajdhani,sans-serif;width:7em;letter-spacing:.06em;background:#0f1721;border:1px solid #ac936d;padding:5px 8px;color:#fff}
+@media(max-width:900px){#arena-list{grid-template-columns:repeat(3,minmax(0,1fr))}#yard-options{flex-wrap:wrap}}
+
+/* Field map */
+.radar-map{font-size:11px;color:#e7d2aa;letter-spacing:1px;font-weight:600;white-space:nowrap;display:block;margin-top:5px;text-shadow:0 1px 3px #000}
+.radar-map kbd{font-family:Rajdhani;font-size:12px;padding:0 4px;line-height:15px;margin-right:3px}
+#route-pin{position:absolute;transform:translate(-50%,-50%);text-align:center;color:#ebdbff;filter:drop-shadow(0 1px 3px #0a0a14)}
+#route-pin i{display:block;margin:0 auto 5px;width:14px;height:14px;border-radius:55% 55% 55% 0;border:3px solid #ceadff;transform:rotate(-45deg);background:#1b1134b3}
+#route-pin span{font-size:14px;padding:1px 5px;background:#201532cc;font-weight:600;letter-spacing:.6px}
+#atlas{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,#192631e6,#060c14fa);z-index:28}
+.atlas-paper{display:grid;grid-template-columns:auto minmax(316px,405px);align-items:center;background:linear-gradient(112deg,#152330,#0a1019 79%);border:1px solid #95846561;border-top:2px solid #c7a16b;width:fit-content;max-width:96vw;box-shadow:0 15px 120px #010308cc}
+#atlas-sheet{width:min(86vh,57vw,882px);height:auto;cursor:crosshair;padding:0;display:block}
+.atlas-orders{border-left:1px solid #dfc08c3d;padding:18px clamp(20px,3vw,44px);max-height:89vh;overflow:auto}
+.atlas-orders small{letter-spacing:.17em;color:#d2b27a;display:block;font-size:13px;font-weight:600;text-transform:uppercase}
+.atlas-orders h1{font:700 clamp(24px,2.55vw,41px)/1.14 Cinzel;color:#fee4b5;margin:18px 0 7px}
+.atlas-orders p{font-weight:500;color:#ccd8df;font-size:18px;line-height:1.28;margin:0 0 25px}
+.atlas-symbols{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:center;margin:19px 0 27px;font-size:16px;color:#ebdcc5;font-weight:500}
+.atlas-symbols i{display:inline-block;width:10px;height:10px;margin:0 10px 0 2px;transform:rotate(45deg)}
+.atlas-symbols span:nth-child(1) i{background:#fff4d9;transform:scale(1.32);clip-path:polygon(50% 0,96% 96%,50% 79%,4% 96%)}
+.atlas-symbols span:nth-child(2) i{border-radius:50%;background:#76d7eb}
+.atlas-symbols span:nth-child(3) i{border-radius:50%;background:#ff6855}
+.atlas-symbols span:nth-child(4) i{background:#68e9ac}
+.atlas-symbols span:nth-child(5) i{background:#ffcc75}
+.atlas-symbols span:nth-child(6) i{border:2px solid #cab1ff;border-radius:50%}
+.atlas-pins{border-block:1px solid #ead6b438;padding:20px 0;display:flex;gap:6px;flex-wrap:wrap}
+#atlas-status{display:block;width:100%;font-size:16px;color:#dfcbff;text-transform:uppercase;font-weight:600;letter-spacing:.06em;margin-bottom:6px}
+.atlas-pins button{font-family:Rajdhani;font-size:14px;font-weight:600;letter-spacing:.01em;white-space:nowrap;padding:6px 12px}
+#atlas-clear:disabled{opacity:.4;cursor:default}
+.atlas-actions{display:flex;gap:9px;margin-top:30px}
+.atlas-actions button{font-size:13px;padding:11px 12px;flex:1;letter-spacing:.08em}
+#atlas-back{margin-top:12px;color:#a8b4bd;font-size:12px;letter-spacing:.08em}
+@media(max-height:660px){.atlas-symbols{gap:4px;margin:8px 0 16px}.atlas-actions{margin-top:16px}.atlas-orders h1{margin-top:8px}.atlas-pins{padding:12px 0}.atlas-orders p{margin-bottom:14px}.atlas-orders{max-height:94vh}}
+@media(max-width:842px){.atlas-paper{grid-template-columns:minmax(0,1fr) minmax(240px,38vw)}#atlas-sheet{width:100%}.atlas-orders{padding:12px}.atlas-symbols{font-size:14px}.atlas-pins button{padding:6px}}

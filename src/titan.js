@@ -4,6 +4,7 @@ import { confine } from './field.js';
 import { batchSentinel } from './entities/articulation.js';
 import { buildSentinel, adjustDetail, disposeDetail } from './entities/distance.js';
 import * as THREE from 'three';
+import { advanceGait, gaitState, poseLegs } from './entities/gait.js';
 import { kit } from './entities/armor.js';
 import { Capsule } from './collision.js';
 import { clamp, damp, lerp, rand, randSign, mulberry32, angleDiff, mergeStaticMeshes } from './util.js';
@@ -143,7 +144,7 @@ export class Titan {
     this.stuckT = 0; this.chase=new Chase();
     this.steamT = 0;
     this.deadT = 0;
-    this.footPrev = [0, 0];
+    this.gait = gaitState(this.type);
     this.squadMarked = false;
     this.armAim = [
       { active: false, t: new THREE.Vector3(), w: 0, ik: false },
@@ -943,7 +944,8 @@ export class Titan {
       }
     } else this.stuckT = Math.max(0, this.stuckT - dt);
     this.root.rotation.y = this.heading;
-    this.animate(dt, lean);
+    const travel=clamp((pos.x-bx)*fx+(pos.z-bz)*fz,0,this.speed*dt);
+    this.animate(dt, lean, travel/s);
     this.updateHitboxes();
     this.steamT -= dt;
     if (this.steamT <= 0) {
@@ -971,18 +973,10 @@ export class Titan {
     confine(pos, this.game.arena, 24);
   }
 
-  animate(dt, lean) {
-    const s = this.s;
+  animate(dt, lean, travel=0) {
     const abn = this.type === 'abnormal' || this.type === 'sprinter';
-    const stride = (abn ? 3.1 : 2.6) * s;
-    const prevPh = this.walkPhase;
-    this.walkPhase += (this.speed / stride) * dt * Math.PI;
-    const ph = this.walkPhase;
-    if (Math.floor(ph / Math.PI) !== Math.floor(prevPh / Math.PI) && this.speed > 0.6) {
-      const d = this.root.position.distanceTo(this.game.player.pos);
-      if (d < 100) this.game.audio.step(this.root.position, this.height);
-    }
-    const amp = clamp(this.speed / (1.7 * s), 0, 1.4);
+    const ph=this.walkPhase=advanceGait(this.gait,this.walkPhase,travel,dt);
+    const amp = clamp(this.gait.speed / 2, 0, 1.29);
     const idle = Math.max(0,1-amp);
     const breath = Math.sin(this.game.elapsed*1.7 + this.seed*.13)*idle;
     const carriage = this.type === 'crawler' ? .6 : this.type === 'tank' ? .33 : .215;
@@ -991,10 +985,7 @@ export class Titan {
     const k = this.kneelW;
     for (let i = 0; i < 2; i++) {
       const sg = i === 0 ? 1 : -1;
-      const sw = Math.sin(ph + (i ? Math.PI : 0));
-      this.thighs[i].rotation.set(lerp(-sw * 0.45 * amp, -1.45, k), 0, sg * 0.03);
-      this.knees[i].rotation.x = lerp(Math.max(0, Math.sin(ph + (i ? Math.PI : 0) + 1.2)) * 0.9 * amp + 0.05, 1.55, k);
-      this.ankles[i].rotation.x = lerp(-0.1 * amp * sw, -0.3, k);
+      const sw = Math.cos(ph + i*Math.PI);
       const swing = abn ? Math.sin(ph * 2 + i * 2) * .87 * amp - .42 :
         sw * .51 * amp + .045*breath + .055*Math.sin(ph*2+i*2);
       const cut = this.armCut[i] > 1.2;
@@ -1012,19 +1003,28 @@ export class Titan {
       this.shoulders[1].rotation.set(-2.5, -0.4, -0.45);
       this.elbows[1].rotation.set(-1.95, 0, 0);
     }
-    const bob = Math.abs(Math.cos(ph)) * 0.12 * amp;
-    this.hips.position.y = lerp(5.05 - bob, 2.5, k);
-    this.hips.rotation.y = Math.sin(ph) * 0.08 * amp;
     this.spine.rotation.set(lean + k * 0.5 + this.hitTilt, -Math.sin(ph) * 0.1 * amp + this.hitTwist, Math.sin(ph) * 0.04 * amp);
     this.chest.rotation.x = abn ? 0.25 : 0.05;
-    const idleW = clamp(1 - this.speed / (1.2 * s), 0, 1);
+    const idleW = 1-this.gait.weight;
     if (idleW > 0.01) {
       const br = this.game.elapsed;
       this.spine.rotation.z += Math.sin(br * 1.3 + this.walkPhase) * 0.035 * idleW;
       this.chest.rotation.x += Math.sin(br * 1.7) * 0.03 * idleW;
-      this.hips.position.y += Math.sin(br * 1.7) * 0.06 * idleW;
+
     }
     const p = this.game.player;
+    let stoopT = 0;
+    if (this.state === 'reach' || (this.state === 'throw' && this.stateT < 0.55)) {
+      const rel = this.state === 'throw' ? 0.1 : (p.pos.y - this.root.position.y) / this.height;
+      const t = this.stateT / 1.3;
+      stoopT = clamp((0.62 - rel) / 0.45, 0, 1) * (t < 0.85 ? Math.min(1, t / 0.3) : clamp((1 - t) / 0.15, 0, 1));
+    }
+    const st = (this.stoopW = damp(this.stoopW || 0, stoopT, 6, dt));
+    if (st > 1e-3) {
+      this.spine.rotation.x += st * 0.85;
+      this.chest.rotation.x += st * 0.2;
+    }
+    poseLegs(this,ph,k,st);
     const hl = this.neck.worldToLocal(_v.copy(p.pos));
     const yaw = clamp(Math.atan2(hl.x, hl.z), -1.1, 1.1);
     const pitch = clamp(-Math.atan2(hl.y - 0.8, Math.hypot(hl.x, hl.z)), -0.7, 0.5);
@@ -1046,29 +1046,7 @@ export class Titan {
     }
     if (this.blind > 0) lidRot = 0.35 + 1.5;
     if (this.lids) for (const l of this.lids) l.rotation.x = lidRot;
-    let stoopT = 0;
-    if (this.state === 'reach' || (this.state === 'throw' && this.stateT < 0.55)) {
-      const rel = this.state === 'throw' ? 0.1 : (p.pos.y - this.root.position.y) / this.height;
-      const t = this.stateT / 1.3;
-      stoopT = clamp((0.62 - rel) / 0.45, 0, 1) * (t < 0.85 ? Math.min(1, t / 0.3) : clamp((1 - t) / 0.15, 0, 1));
-    }
-    const st = (this.stoopW = damp(this.stoopW || 0, stoopT, 6, dt));
-    if (st > 1e-3) {
-      this.spine.rotation.x += st * 0.85;
-      this.chest.rotation.x += st * 0.2;
-      this.hips.position.y -= st * 1.6;
-      for (let i = 0; i < 2; i++) {
-        this.thighs[i].rotation.x -= st * 0.9;
-        this.knees[i].rotation.x += st * 1.5;
-        this.ankles[i].rotation.x -= st * 0.5;
-      }
-    }
     this.applyArmAim();
-    for (let i = 0; i < 2; i++) {
-      const f = Math.sin(ph + (i ? Math.PI : 0));
-      if (this.footPrev[i] > 0 && f <= 0 && amp > 0.2) this.game.onTitanStep(this, i);
-      this.footPrev[i] = f;
-    }
   }
 
   updateDead(dt) {

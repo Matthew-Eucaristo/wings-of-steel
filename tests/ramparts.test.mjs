@@ -107,3 +107,21 @@ test('destroyed support drops the entire stack and permits traversal at ground l
   assert.equal(col.statics.length, parts.piers.length);
   assert.equal(parts.reset(), false);
 });
+
+import { sealCollider, setSealHeight } from '../src/ramparts.js';
+test('the closing gate blocks only the finished courses and reopens on reset', () => {
+  const { col } = fort();
+  const gate = col.add(sealCollider(380, 42, 14, 58 * 0.52));
+  col.build();
+  const forward = new Vector3(0, 0, 1);
+  const check = (y) => col.raycast(new Vector3(0, y, 320), forward, 100);
+  assert.equal(check(4), null);
+  setSealHeight(gate, 15.08);
+  assert.equal(check(4).collider, gate);
+  assert.equal(check(17), null);
+  setSealHeight(gate, 30.16);
+  assert.equal(check(26).collider, gate);
+  assert.equal(check(33), null);
+  setSealHeight(gate, 0);
+  assert.equal(check(4), null);
+});

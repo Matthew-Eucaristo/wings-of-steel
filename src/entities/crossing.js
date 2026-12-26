@@ -223,7 +223,7 @@ function pivot(parent, x, y, z) {
   return node;
 }
 
-function traveler(index, rng, glow) {
+export function traveler(index, rng, glow) {
   const sister = index === 0;
   const lamp = index % 5 === 1;
   const skin = [0xca966a, 0x8b5132, 0xbb835d, 0xe3b485][index % 4];

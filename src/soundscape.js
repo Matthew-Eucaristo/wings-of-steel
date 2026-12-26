@@ -11,6 +11,13 @@ const signalLines = {
   crossing: [22.7, 26.28],
   sister: [26.48, 30.91],
 };
+const reports = {
+  couriers:[.18,3.65],extract:[3.9,7.57],
+  trees:[8,11.66],stones:[11.82,15.75],
+  crews:[16,19.79],lastWave:[19.9,23.7],
+  timber:[23.96,27.84],lastLoad:[28,31.84],
+  sling:[32,35.11],safe:[35.23,38.65],guns:[38.81,42.51],lastGun:[42.65,46.23],
+};
 const cues = {
   home: [0.3, 3.55],
   gate: [4.96, 7.86],
@@ -36,6 +43,7 @@ export class Soundscape {
     for (const id of [
       'command',
       'veya',
+      'operations',
       'bell',
       'hook',
       'blade',
@@ -121,10 +129,10 @@ export class Soundscape {
   say(id, priority = false) {
     const a = this.audio,
       ctx = a.ctx,
-      buffer = this.buffers.get(signalLines[id] ? 'veya' : 'command');
+      buffer = this.buffers.get(reports[id] ? 'operations' : signalLines[id] ? 'veya' : 'command');
     if (!buffer || !a.ok() || (!priority && ctx.currentTime < this.nextCue)) return;
     this.stopVoice();
-    const [start, end] = signalLines[id] || cues[id];
+    const [start, end] = reports[id] || signalLines[id] || cues[id];
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     source.connect(a.out(null, 1.3, 0.14));
@@ -147,13 +155,13 @@ export class Soundscape {
     }
     const level = active ? 0.45 + g.intensity * 0.42 : g.story.active ? 0.53 : 0.36;
     const music = a.musicOn ? level * a.musicVol * (this.speaker ? 0.4 : 1) : 0;
-    const storm = g.weather === 'storm' && !g.drill?.active;
+    const rain = g.drill?.active ? 0 : g.world.rainfall.value;
     const amb = g.prefs.ambience * (active ? 1 : 0.49) * (this.speaker ? 0.7 : 1);
-    const city = active && g.arena === 'town' && !storm && g.weather !== 'moon';
+    const city = active && g.arena === 'town' ? (1 - rain) * (1 - g.world.moonlight.value) : 0;
     bed.get('score')?.setTargetAtTime(combat ? 0 : music, t, 0.22);
     bed.get('vigil')?.setTargetAtTime(combat ? music : 0, t, 0.22);
-    bed.get('market')?.setTargetAtTime(city ? amb * 0.64 : 0, t, 0.56);
-    bed.get('rain')?.setTargetAtTime(storm ? amb * 0.98 : 0, t, 0.42);
-    bed.get('wind')?.setTargetAtTime(amb * (storm ? 2 : 13), t, 0.45);
+    bed.get('market')?.setTargetAtTime(city * amb * 0.64, t, 0.56);
+    bed.get('rain')?.setTargetAtTime(rain * amb * 0.98, t, 0.42);
+    bed.get('wind')?.setTargetAtTime(amb * (13 - 11 * rain), t, 0.45);
   }
 }

@@ -3,6 +3,7 @@ import { EVADE, nearestStrike } from './combat/evade.ts';
 import * as THREE from 'three';
 import { approach, COUNTER } from './combat/counters.ts';
 import { clockTime } from './trials.js';
+import { CITY, sector, inSector } from './field.js';
 import { WALL_R, GAP_HALF } from './world.js';
 import { formatKey } from './util.js';
 import { BOSS_HIT_CAP } from './titan.js';
@@ -137,6 +138,7 @@ export class HUD {
     if (e.rebound) e.rebound.textContent = `${k('reel')} · WALL-KICK`;
     if (e.helpCloseHint) e.helpCloseHint.textContent = `[${k('help')}] Close`;
 
+    $('radar-map-key').textContent=k('map');
     const helpItems = [
       [`<kbd>${k('hookL')}</kbd><kbd>${k('hookR')}</kbd> / <kbd>RMB</kbd>`, 'Left / Right / Dual Hooks'],
       [`<kbd>${k('reel')}</kbd>`, 'Winch Reel / Jump / Wall-Kick'],
@@ -149,6 +151,7 @@ export class HUD {
       [`<kbd>${k('reloadBlade')}</kbd> / <kbd>${k('reloadGas')}</kbd>`, 'Swap Blades / Gas Canister'],
       [`<kbd>${k('hookMode')}</kbd>`, 'Smart / Focus Grapple Mode'],
       [`<kbd>${k('viewToggle')}</kbd> / <kbd>${k('help')}</kbd>`, 'Camera View / Controls'],
+      [`<kbd>${k('map')}</kbd>`, 'Tactical Map & Waypoint'],
       ['<kbd>LMB</kbd>', 'Face rock · Slash on PARRY'],
       [`<kbd>${k('interact')}</kbd>`, 'Mount / Dismount cannon'],
     ];
@@ -349,7 +352,8 @@ export class HUD {
   updateObjective() {
     const g = this.game, eng = g.engineers, e = this.el, p = g.player;
     const beacon = eng.signals?.goal;
-    const gate = eng.trial?.goal || beacon;
+    const op=eng.rescue || eng.batteries;
+    const gate = eng.trial?.goal || beacon || op?.goal;
     const show = (eng.activeConvoy || !!gate) && !p.dead;
     e.objm.classList.toggle('hidden', !show);
     if (!show) return;
@@ -366,8 +370,8 @@ export class HUD {
     if (sy > innerHeight - 150 && Math.abs(sx - innerWidth / 2) < 250) sx = innerWidth / 2 + (sx < innerWidth / 2 ? -250 : 250);
     e.objm.style.left = sx + 'px';
     e.objm.style.top = (gate ? Math.max(96,sy - 36) : sy) + 'px';
-    e.objm.classList.toggle('alert', eng.pinned);
-    this.setText(e.objtxt, 'objtxt', (beacon ? eng.signals.name.toUpperCase()+' LIGHT · ' : gate ? (eng.ringsCleared === 0 ? 'START ' : 'GATE ' + (eng.ringsCleared + 1) + ' · ') : eng.pinned ? 'CONVOY PINNED ' : 'CONVOY ') + dist + 'm');
+    e.objm.classList.toggle('alert', !!(eng.pinned||eng.batteries?.priority?.danger));
+    this.setText(e.objtxt, 'objtxt', (op?.goal ? op.name.toUpperCase()+' · ' : beacon ? eng.signals.name.toUpperCase()+' LIGHT · ' : gate ? (eng.ringsCleared === 0 ? 'START ' : 'GATE ' + (eng.ringsCleared + 1) + ' · ') : eng.pinned ? 'CONVOY PINNED ' : 'CONVOY ') + dist + 'm');
   }
 
   toast(text, dur = 1.6) {
@@ -465,9 +469,13 @@ export class HUD {
     ctx.lineWidth = 1.4;
     ctx.beginPath();
     let started = false;
-    for (let i = 0; i <= 48; i++) {
-      const a = GAP_HALF + ((Math.PI * 2 - GAP_HALF * 2) * i) / 48;
-      const [sx, sy, clipped] = toR(Math.sin(a) * WALL_R, Math.cos(a) * WALL_R);
+    const zone=sector(g.arena), city=zone===CITY;
+    const piers=g.world.ramparts.piers;
+    const count=city?piers.length:56, gap=city?GAP_HALF:0, r=city?WALL_R:zone.radius;
+    for (let i = 0; i <= count; i++) {
+      const a = gap + (Math.PI * 2 - gap * 2) * i / count;
+      if (city && i && !piers[i-1].standing) started=false;
+      const [sx, sy, clipped] = toR(zone.x+Math.sin(a) * r, zone.z+Math.cos(a) * r);
       if (clipped) { started = false; continue; }
       if (!started) { ctx.moveTo(sx, sy); started = true; }
       else ctx.lineTo(sx, sy);
@@ -476,6 +484,7 @@ export class HUD {
 
     for (let i = 0; i < g.world.depots.length; i++) {
       const d = g.world.depots[i];
+      if (!inSector(d.pos, g.arena)) continue;
       const [sx, sy] = toR(d.pos.x, d.pos.z);
       ctx.fillStyle = '#5dffaa';
       ctx.save();
@@ -494,6 +503,15 @@ export class HUD {
         ctx.lineWidth = i === eng.ringsCleared ? 3 : 1.4;
         ctx.beginPath(); ctx.arc(sx, sy, 2.8, 0, Math.PI * 2); ctx.stroke();
       }
+    } else if (eng?.rescue?.goal || eng?.batteries) {
+      const icon=(at,danger)=>{
+        const [x,y]=toR(at.x,at.z);
+        ctx.save();ctx.translate(x,y);ctx.rotate(Math.PI/4);
+        ctx.strokeStyle=danger?'#ff8059':'#ffda82';ctx.lineWidth=2;
+        ctx.strokeRect(-3.8,-3.8,7.6,7.6);ctx.restore();
+      };
+      if(eng.rescue)icon(eng.rescue.goal,false);
+      else for (const post of eng.batteries.posts)if(post.hp)icon(post.pos,post.danger);
     } else if (eng?.signals?.goal) {
       const at = eng.signals.goal;
       const [x,y] = toR(at.x,at.z);
@@ -550,6 +568,11 @@ export class HUD {
       ctx.restore();
     }
 
+    if(g.atlas?.target){
+      const {x,z}=g.atlas.target;
+      const [sx,sy]=toR(x,z);
+      ctx.beginPath();ctx.arc(sx,sy,4.4,0,2*Math.PI);ctx.strokeStyle='#dbc4ff';ctx.lineWidth=2;ctx.stroke();
+    }
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
     ctx.moveTo(C, C - 4.5);
@@ -815,6 +838,8 @@ export class HUD {
       g.net.active ? g.net.roomCode+'  ·  '+(g.net.peers.size+1)+' ONLINE'+ (g.net.dueling ? '' : '  ·  '+aliveCount+' TARGETS LEFT')
         : g.mode === 'training'
         ? (trial?.finished ? 'RUN COMPLETE' : '')
+        : eng?.rescue?.pending && !aliveCount && !queued
+          ? eng.rescue.carrying ? 'RETURN TO HQ' : 'PICK UP THE COURIER'
         : eng?.signals?.pending && !aliveCount && !queued
           ? 'SKIES CLEAR · LIGHT THE '+eng.signals.name.toUpperCase()+' TOWER'
           : intermission
@@ -837,6 +862,7 @@ export class HUD {
     this.updateThreats();
     this.updateObjective();
     this.updateBoss();
+    g.atlas?.update();
     this.drawRadar();
   }
 }

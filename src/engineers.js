@@ -1,5 +1,6 @@
 import { engineer, animateEngineer, reinforceWagon } from './entities/crew.js';
 import * as THREE from 'three';
+import { RescueTeam, BatteryDefense } from './operations.js';
 import { SignalTowers } from './signals.js';
 import { TimeTrial, clockTime } from './trials.js';
 import { clamp, damp } from './util.js';
@@ -146,6 +147,20 @@ export class Engineers {
 
   reset(mode = 'campaign') {
     this.mode = mode;
+    if(mode==='rescue') {
+      this.runners??=new RescueTeam(this.game.world,this.group);
+      this.runners.reset();
+      this.runners.position(this.game,0);
+    }
+    this.rescue=mode==='rescue'?this.runners:null;
+    if(this.runners)this.runners.group.visible=!!this.rescue;
+    if(mode==='batteries') {
+      this.line??=new BatteryDefense(this);
+      this.line.reset();
+      this.line.sync(0);
+    }
+    this.batteries=mode==='batteries'?this.line:null;
+    if(this.line)this.line.group.visible=!!this.batteries;
     if(mode==='signals'){
       this.towers ??= new SignalTowers(this.group);
       this.towers.reset();
@@ -171,8 +186,9 @@ export class Engineers {
     this.wagon.visible = mode === 'campaign';
     this.wagon.position.copy(this.convoyPos);
     for (const c of this.cannons) {
-      c.barrel.rotation.x = 0;
-      c.root.visible = mode !== 'training' && mode !== 'network' && this.game.arena !== 'aqueduct';
+      c.yaw = c.root.rotation.y = 0;
+      c.recoil = c.barrel.position.z = c.barrel.rotation.x = 0;
+      c.root.visible = (!this.batteries || c.pos.z>300) && mode !== 'training' && mode !== 'network' && !['aqueduct','airyard'].includes(this.game.arena);
       c.cd = 2 + Math.random() * 2.5;
       c.volleyTarget = null;
     }
@@ -183,6 +199,8 @@ export class Engineers {
 
   get atGate() { return this.convoyPos.z >= this.convoyTargetZ - .01; }
   get objectiveComplete() {
+    if(this.batteries)return !this.batteries.lost;
+    if(this.rescue)return this.rescue.done;
     if (this.signals) return this.signals.done;
     return this.mode !== 'campaign' || this.atGate && this.convoyHP > 0 && this.sealProgress >= 1;
   }
@@ -192,6 +210,7 @@ export class Engineers {
   }
 
   getThreatAttractor(titanPos, titanType) {
+    if(this.batteries && this.game.story.allowWaves())return this.batteries.attract(titanPos,this.game.player.pos);
     if (!this.activeConvoy) return null;
     const dConvoy = titanPos.distanceTo(this.convoyPos);
     const dPlayer = titanPos.distanceTo(this.game.player.pos);
@@ -273,6 +292,8 @@ export class Engineers {
       this.signals.update(g);
       return;
     }
+    this.rescue?.update(g,dt);
+    this.batteries?.update(g,dt);
     this.moraleT = Math.max(0, this.moraleT - dt);
     this.alarmCD = Math.max(0, this.alarmCD - dt);
 

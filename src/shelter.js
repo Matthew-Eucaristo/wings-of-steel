@@ -3,7 +3,7 @@
 // the footprints that overlap a dirty tile. Overlap is order independent, so
 // removing one building never removes the footprint of an adjacent structure.
 import * as THREE from 'three';
-const width = 1024,
+const width = 1472,
   height = 1344,
   tileEdge = 32;
 const originX = -512,

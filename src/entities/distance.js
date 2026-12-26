@@ -92,7 +92,7 @@ export function buildSentinel(t) {
   const [steel, cloth, trim] = armorPalette(t);
   const skin = t.mat.color;
   const heavy = t.isBoss || t.type === 'tank' || t.height > 50;
-  const chest = heavy ? steel : skin;
+  const chest = steel;
   const edge = heavy ? trim : cloth;
   b.rings(
     t.hips,
@@ -162,12 +162,20 @@ export function buildSentinel(t) {
       6,
     );
     b.limb(t.thighs[i], 2.45, 0.68 * g, 0.42, skin);
-    b.limb(t.knees[i], 2.35, 0.46, 0.25, skin);
+    b.rings(t.knees[i], [
+      [-2.35, 0.27, 0.28, steel],
+      [-1.78, 0.347, 0.358, steel],
+      [-1.62, 0.42, 0.42, trim],
+      [-1.51, 0.43, 0.42, cloth],
+      [-0.62, 0.48, 0.45, heavy ? steel : skin],
+      [-0.44, 0.46, 0.49, trim],
+      [0.1, 0.468, 0.495, steel],
+    ]);
     b.rings(t.ankles[i], [
-      [-0.32, 0.01, 0.01, skin, 0.25],
-      [-0.24, 0.28, 0.68, skin, 0.26],
-      [-0.05, 0.32, 0.66, skin, 0.26],
-      [0.17, 0.19, 0.23, skin],
+      [-0.348, 0.31, 0.63, 0x271d1b, 0.29],
+      [-0.23, 0.36, 0.69, trim, 0.31],
+      [-0.12, 0.36, 0.68, steel, 0.31],
+      [0.15, 0.28, 0.29, steel],
     ]);
   }
   return b.build(t.root, t.height * 1.18, t.height * 0.44, true);

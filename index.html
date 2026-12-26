@@ -56,6 +56,7 @@
   <div id="dmgdir"></div>
   <div id="objm" class="hidden"><i></i><span id="objtxt"></span></div>
   <div id="marks"></div>
+  <div id="route-pin" class="hidden"><i></i><span></span></div>
   <div id="depotm" class="hidden"><i></i><span></span></div>
   <div id="pops"></div>
 
@@ -103,6 +104,7 @@
       <div class="score-col">
         <div id="kills"><b>0</b><span>KILLS</span></div>
         <div id="combo"></div>
+        <small class="radar-map"><kbd id="radar-map-key">Tab</kbd> MAP</small>
       </div>
       <canvas id="radar" width="128" height="128"></canvas>
     </div>
@@ -225,6 +227,12 @@
       <div id="arena-list" class="card-row quad"></div>
       <div class="section-label">ATMOSPHERE &amp; WEATHER</div>
       <div id="weather-list" class="chip-row weather-row"></div>
+      <div id="yard-options" class="hidden">
+        <label for="yard-seed">AIRYARD SEED</label>
+        <input id="yard-seed" type="number" min="1" max="999999" step="1" value="7319">
+        <button class="ghost sm" type="button" id="yard-shuffle">RANDOMIZE</button>
+        <small>Reuse a seed to replay the same layout.</small>
+      </div>
       <div id="range-options" class="hidden"><span>MARKSMAN TRIAL <small>30s · Fixed position</small></span>
         <button class="ghost sm" type="button" id="range-play">START DESKTOP</button>
         <button class="ghost sm" type="button" id="range-xr" disabled>VR UNAVAILABLE</button>
@@ -514,12 +522,42 @@
   </div>
 </div>
 
+<section id="atlas" class="hidden" role="dialog" aria-modal="true" aria-labelledby="atlas-name">
+  <div class="atlas-paper">
+    <canvas id="atlas-sheet" width="840" height="840" aria-label="Tactical map, north at top. Click to mark a location."></canvas>
+    <div class="atlas-orders">
+      <small id="atlas-mode"></small>
+      <h1 id="atlas-name">Tactical map</h1>
+      <p id="atlas-legend"></p>
+      <div class="atlas-symbols">
+        <span><i></i> You</span>
+        <span><i></i> Ally</span>
+        <span><i></i> Hostile</span>
+        <span><i></i> Depot</span>
+        <span><i></i> Objective</span>
+        <span><i></i> Waypoint</span>
+      </div>
+      <div class="atlas-pins">
+        <strong id="atlas-status" aria-live="polite"></strong>
+        <button class="sm ghost" id="atlas-next">Objective</button>
+        <button class="sm ghost" id="atlas-depot">Nearest depot</button>
+        <button class="sm ghost" id="atlas-clear">Clear</button>
+      </div>
+      <div class="atlas-actions">
+        <button class="primary-btn" id="atlas-resume">RESUME</button>
+        <button class="ghost" id="atlas-close">PAUSE MENU</button>
+      </div>
+      <small id="atlas-back"></small>
+    </div>
+  </div>
+</section>
 <div id="paused" class="hidden">
   <small>TACTICAL PAUSE</small>
   <h1>OPERATION PAUSED</h1>
   <p class="tip">Click RESUME or anywhere outside buttons to return to combat</p>
   <div class="btns pause-btns">
     <button id="resume" class="primary-btn">RESUME</button>
+    <button id="pmap" class="ghost">TACTICAL MAP</button>
     <button id="psettings" class="ghost">SETTINGS</button>
     <button id="prestart" class="ghost">RESTART</button>
     <button id="pmenu" class="ghost">MAIN MENU</button>

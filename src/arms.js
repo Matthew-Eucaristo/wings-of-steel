@@ -224,7 +224,7 @@ export class Arms {
     const gun = p.combatStyle === 'pistols';
     const steady = g.prefs.comfort;
     this.key.color.copy(g.world.sun.color);
-    const brightness = g.world.atmosphere === 'moon' ? 0.44 : 1;
+    const brightness = 1 - 0.56 * g.world.moonlight.value;
     this.key.intensity = g.world.sun.intensity * 0.8;
     this.key.position.set(
       g.world.sunDir.dot(cam.right),
