@@ -1,3 +1,5 @@
+import {address,glaze} from './windows.js';
+import {applyProbes} from './irradiance.js';
 import { illuminate } from './climate.js';
 import { Ramparts, sealCollider, setSealHeight } from './ramparts.js';
 import { Navigation } from './navigation.js';
@@ -302,6 +304,8 @@ export class World {
   }
 
   followShadow(center) {
+    this.shelter.probes.lighting(this);
+    this.windows.value=this.gameRef?.quality!==0&&this.gameRef?.prefs.rooms!==false;
     const eye = this.gameRef?.cam?.camera.position ?? center;
     const detailRange = (this.gameRef?.quality === 0 ? 58 : 112) * (this.viewRange ?? 1);
     for (const section of this.houseSections) {
@@ -413,8 +417,6 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
         #include <aomap_fragment>
         reflectedLight.indirectDiffuse *= mix(vec3(1.), vec3(.20,.17,.12), curb);
         reflectedLight.indirectSpecular *= 1.-curb*.64;
-        // First-order warm bounce off the ochre plaster, modulated by daylight.
-        reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(.17,.081,.035)*curb*tm*(1.-uLamp*.84);
       `);
       sh.fragmentShader=sh.fragmentShader.replace('#include <emissivemap_fragment>', `
         #include <emissivemap_fragment>
@@ -441,6 +443,7 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
       `);
       sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(.92, .13, puddles);');
     };
+    applyProbes(mat,this.shelter.probes);
     const g = new THREE.PlaneGeometry(9000, 9000, 1, 1);
     g.rotateX(-Math.PI / 2);
     const mesh = new THREE.Mesh(g, mat);
@@ -596,6 +599,8 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
           }
         }
       }
+      const doorNumber=Math.round((x+1100)*13+(z+1100)*103)%1097;
+      address(wallG,doorNumber);
       wallsL.push(place(wallG, x, 1.2 + (h - 1.2) / 2, z, yaw));
       const c = Math.cos(yaw), s = Math.sin(yaw);
       const toW = (lx, lz) => [x + c * lx + s * lz, z - s * lx + c * lz];
@@ -627,7 +632,7 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
       } else {
         const rh = opts.rh ?? d * (0.32 + roll() * 0.18);
         roofsL.push(place(roofGeo(w, rh, d, 0.6, roofC), x, h, z, yaw));
-        wallsL.push(place(gableGeo(w, rh, d, plaster), x, h, z, yaw));
+        wallsL.push(place(address(gableGeo(w, rh, d, plaster),-1), x, h, z, yaw));
         addCol(new Convex(new THREE.Vector3(x, h, z), yaw, prismPlanes(w / 2 + 0.3, rh, d / 2 + 0.3), Math.hypot(w, rh, d) / 2 + 1, { surface: 'roof' }));
         top = h + rh;
         if (roll() < 0.6) {
@@ -769,15 +774,17 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
     }
     this.addBuilding=addBuilding;
     const facadeMat = new THREE.MeshStandardMaterial({
-      map: t.facade.map, normalMap: t.facade.normalMap, emissiveMap: t.facade.emissiveMap,
-      emissive: new THREE.Color('#ffb066'), emissiveIntensity: 0.35, vertexColors: true, roughness: 0.88,
+      map: t.facade.map, normalMap: t.facade.normalMap,
+      vertexColors: true, roughness: 0.88,
     });
     facadeMat.normalScale.set(0.8, 0.8);
+    glaze(facadeMat,this);
     const roofMat = new THREE.MeshStandardMaterial({ map: t.roof.map, normalMap: t.roof.normalMap, vertexColors: true, roughness: 0.75 });
     const trimMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
     const stoneMat = this.wallMaterial();
     stoneMat.vertexColors = true;
     this.townMats = { walls: facadeMat, roofs: roofMat, trim: trimMat, stones: stoneMat };
+    for(const mat of Object.values(this.townMats))applyProbes(mat,this.shelter.probes);
     for (const [list, mat, shadow] of [[walls, facadeMat, true], [roofs, roofMat, true], [trim, trimMat, false], [stones, stoneMat, true]]) {
       const g = mergeGeometries(list);
       const mesh = new THREE.Mesh(g, mat);

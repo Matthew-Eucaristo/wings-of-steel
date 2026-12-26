@@ -2,6 +2,8 @@ export const defaults = {
   aa: 'fxaa',
   ao: 'ssao',
   reflections: true,
+  indirect: true,
+  rooms: true,
   mist: true,
   shadows: true,
   bloom: true,
@@ -53,6 +55,8 @@ const options = [
       ['gtao', 'GTAO'],
     ],
   ],
+  ['indirect', 'Indirect light · probe grid'],
+  ['rooms', 'Window interiors'],
   ['mist', 'Volumetric fog'],
   ['bloom', 'Bloom'],
   ['motion', 'Speed blur & lens effects'],
@@ -87,7 +91,9 @@ export function bindGraphics(game, save) {
     for (const { id, input, values } of inputs) {
       if (values) input.value = prefs[id];
       else input.checked = prefs[id];
-      input.disabled = prefs.quality === 0 && ['ao', 'mist', 'reflections', 'shadows', 'bloom'].includes(id);
+      input.disabled =
+        prefs.quality === 0 &&
+        ['ao', 'mist', 'reflections', 'rooms', 'indirect', 'shadows', 'bloom'].includes(id);
     }
     document.getElementById('quality-note').textContent =
       prefs.quality === 0

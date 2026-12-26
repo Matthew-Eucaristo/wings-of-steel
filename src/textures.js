@@ -127,12 +127,11 @@ function addHeightNoise(height, w, h, amount, period, n = noiseB) {
 export function facadeTextures() {
   return cached('facade', () => {
     const W = 512, Hh = 512;
-    const col = makeCanvas(W, Hh), hc = makeCanvas(W, Hh), em = makeCanvas(W, Hh);
-    const c = col.getContext('2d'), h = hc.getContext('2d'), e = em.getContext('2d');
+    const col = makeCanvas(W, Hh), hc = makeCanvas(W, Hh);
+    const c = col.getContext('2d'), h = hc.getContext('2d');
     const r = mulberry32(42);
     c.fillStyle = '#efe7d6'; c.fillRect(0, 0, W, Hh);
     h.fillStyle = '#808080'; h.fillRect(0, 0, W, Hh);
-    e.fillStyle = '#000'; e.fillRect(0, 0, W, Hh);
     const beam = '#72523f', beamH = '#d8d8d8';
     const both = (fn) => { fn(c, beam); fn(h, beamH); };
     for (let by = 0; by < 2; by++) {
@@ -156,13 +155,7 @@ export function facadeTextures() {
           g.addColorStop(0, lit ? '#e8b060' : '#2c3640'); g.addColorStop(0.5, lit ? '#b8743a' : '#151b22'); g.addColorStop(1, lit ? '#7a4422' : '#3a4650');
           c.fillStyle = g; c.fillRect(wx, wy, ww, wh);
           h.fillStyle = '#202020'; h.fillRect(wx, wy, ww, wh);
-          if (lit) {
-            const eg = e.createRadialGradient(wx + ww / 2, wy + wh * 0.6, 4, wx + ww / 2, wy + wh * 0.6, wh * 0.7);
-            eg.addColorStop(0, '#ffb35c'); eg.addColorStop(1, '#5a2a08');
-            e.fillStyle = eg; e.fillRect(wx, wy, ww, wh);
-          }
           c.fillStyle = '#3a2a1c'; c.fillRect(wx + ww / 2 - 4, wy, 8, wh); c.fillRect(wx, wy + wh / 2 - 4, ww, 8);
-          e.fillStyle = '#000'; e.fillRect(wx + ww / 2 - 4, wy, 8, wh); e.fillRect(wx, wy + wh / 2 - 4, ww, 8);
           h.fillStyle = '#909090'; h.fillRect(wx + ww / 2 - 4, wy, 8, wh); h.fillRect(wx, wy + wh / 2 - 4, ww, 8);
           c.fillStyle = '#6a4a30'; c.fillRect(wx - 14, wy + wh + 6, ww + 28, 10);
           h.fillStyle = '#e0e0e0'; h.fillRect(wx - 14, wy + wh + 6, ww + 28, 10);
@@ -205,7 +198,7 @@ export function facadeTextures() {
     }
     const height = readHeight(hc);
     addHeightNoise(height, W, Hh, 0.25, 16);
-    return { map: toTexture(col), normalMap: heightToNormal(height, W, Hh, 3), emissiveMap: toTexture(em) };
+    return { map: toTexture(col), normalMap: heightToNormal(height, W, Hh, 3) };
   });
 }
 

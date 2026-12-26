@@ -18,7 +18,7 @@ function targetAt(z) {
   return { s: 1, heading: 0, speed: 0, alive: true, nape: { c: new V(0, 17, z) } };
 }
 
-test('the ballistic sight and shell hits agree to a centimetre from 30 to 240 Hz', () => {
+test('the ballistic sight and shell hits agree within two centimetres from 30 to 240 Hz', () => {
   const col = new CollisionWorld();
   for (const pitch of [-0.18, -0.1, 0.028, 0.14, 0.186]) {
     const dir = new V(0, Math.sin(pitch), Math.cos(pitch));

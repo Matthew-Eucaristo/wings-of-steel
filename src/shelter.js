@@ -2,6 +2,7 @@
 // R is sky occlusion, G is solid roof height (half-metre steps). Stamp only
 // the footprints that overlap a dirty tile. Overlap is order independent, so
 // removing one building never removes the footprint of an adjacent structure.
+import { Irradiance } from './irradiance.js';
 import * as THREE from 'three';
 const width = 1472,
   height = 1344,
@@ -44,6 +45,7 @@ function footprint(c) {
 
 export class Shelter {
   constructor() {
+    this.probes = new Irradiance(width, height, originX, originZ, tileEdge);
     this.pixels = new Uint8Array(width * height * 2);
     this.texture = new THREE.DataTexture(this.pixels, width, height, THREE.RGFormat);
     this.texture.magFilter = THREE.LinearFilter;
@@ -58,10 +60,12 @@ export class Shelter {
     this.tiles.clear();
     this.dirty.clear();
     this.pixels.fill(0);
+    this.probes.clear();
     for (const c of colliders) {
       const f = footprint(c);
       if (!f) continue;
       const { cos, sin, w, d, house, top } = f;
+      f.tint = this.probes.color(f);
       f.penumbra = Math.min(16, 1.4 + Math.sqrt(top) * 1.78, 2 + Math.min(w, d) * 3.5);
       f.contact = Math.min(0.86, 0.14 + Math.sqrt(top) * 0.18, Math.min(w, d) * 0.36 + 0.17);
       f.x -= originX;
@@ -93,7 +97,11 @@ export class Shelter {
   flush() {
     if (!this.dirty.size) return 0;
     const n = this.dirty.size;
-    for (const id of this.dirty) this.stamp(id);
+    for (const id of this.dirty) {
+      this.stamp(id);
+      this.probes.invalidate(id);
+    }
+    this.probes.flush(this.pixels);
     this.dirty.clear();
     this.texture.needsUpdate = true;
     return n;
@@ -122,7 +130,10 @@ export class Shelter {
           const amount = f.contact * (0.52 * edge * edge + 0.48 * k * k);
           const i = 2 * (z * width + x);
           data[i] = Math.max(data[i], Math.round(amount * 255));
-          if (r === 0) data[i + 1] = Math.max(data[i + 1], high);
+          if (r === 0 && high > data[i + 1]) {
+            data[i + 1] = high;
+            this.probes.palette[i >> 1] = f.tint;
+          }
         }
       }
     }

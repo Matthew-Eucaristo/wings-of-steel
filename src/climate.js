@@ -16,7 +16,6 @@ const presets = {
     hemiI: 0.55,
     envI: 0.55,
     exp: 1,
-    winEm: 0.35,
     mood: 0,
     lamp: 0.18,
     night: 0,
@@ -39,7 +38,6 @@ const presets = {
     hemiI: 0.72,
     envI: 0.48,
     exp: 0.94,
-    winEm: 0.85,
     mood: 0.65,
     lamp: 0.62,
     night: 0,
@@ -62,7 +60,6 @@ const presets = {
     hemiI: 0.6,
     envI: 0.58,
     exp: 1.02,
-    winEm: 0.25,
     mood: 0.15,
     lamp: 0.18,
     night: 0,
@@ -85,7 +82,6 @@ const presets = {
     hemiI: 0.5,
     envI: 0.22,
     exp: 0.88,
-    winEm: 1.9,
     mood: 0.95,
     lamp: 1,
     night: 1,
@@ -152,7 +148,6 @@ export function illuminate(w, preset, elapsed) {
   if (w.townMats) {
     w.townMats.roofs.roughness = 0.71 - 0.39 * cfg.wet;
     w.townMats.stones.roughness = 0.88 - 0.35 * cfg.wet;
-    w.townMats.walls.emissiveIntensity = cfg.winEm;
   }
   const u = w.sky.material.uniforms;
   u.turbidity.value = cfg.turb;
