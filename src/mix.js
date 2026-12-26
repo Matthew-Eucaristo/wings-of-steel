@@ -37,3 +37,17 @@ export function encounterMix(game, active) {
   }
   return game.titans.some((t) => t.alive && t.isBoss);
 }
+
+// Duck the continuous flight bed before the individual impact or speech cues.
+// The return value is relative to the user's effects level.
+export function flightBed(inFlight, speed, speaking, impact, gas, reel, charge) {
+  const rush = Math.min(1, Math.max(0, (speed - 4) / 48));
+  const focus = !inFlight ? 0 : impact ? 0.16 : speaking ? 0.48 : 1;
+  return {
+    wind: (0.013 + rush * 0.095) * focus,
+    gas: gas ? 0.053 * focus : 0,
+    jet: gas ? (0.175 + rush * 0.093) * focus : 0,
+    reel: reel ? 0.063 * focus : 0,
+    spin: charge > 0.05 ? charge * 0.115 * focus : 0,
+  };
+}

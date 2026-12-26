@@ -429,11 +429,11 @@
 
     <div class="tab-pane" data-pane="audio">
       <div class="set-row">
-        <label>Master Volume <b id="vol-val">80%</b></label>
+        <label for="vol-range">Master Volume <b id="vol-val">80%</b></label>
         <input id="vol-range" type="range" min="0" max="100" step="5" value="80" />
       </div>
       <div class="set-row">
-        <label>Music Volume <b id="musvol-val">65%</b></label>
+        <label for="musvol-range">Music Volume <b id="musvol-val">65%</b></label>
         <input id="musvol-range" type="range" min="0" max="100" step="5" value="65" />
       </div>
       <div class="set-row">
@@ -441,7 +441,11 @@
         <input id="ambience" type="range" min="0" max="100" step="5" value="65" />
       </div>
       <div class="set-row">
-        <label>SFX Volume <b id="sfxvol-val">90%</b></label>
+        <label for="voice-range">Dialogue <b id="voice-val">90%</b></label>
+        <input id="voice-range" type="range" min="0" max="100" step="5" value="90" />
+      </div>
+      <div class="set-row">
+        <label for="sfxvol-range">SFX Volume <b id="sfxvol-val">90%</b></label>
         <input id="sfxvol-range" type="range" min="0" max="100" step="5" value="90" />
       </div>
       <div class="set-row toggles">

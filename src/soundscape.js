@@ -121,6 +121,9 @@ export class Soundscape {
     if (duration) source.start(0, offset, duration);
     else source.start(0, offset);
   }
+  get speaking() {
+    return !!this.speaker && this.audio.voiceVol > 0;
+  }
   stopVoice() {
     this.speaker?.stop();
     this.speaker = null;
@@ -135,7 +138,7 @@ export class Soundscape {
     const [start, end] = reports[id] || signalLines[id] || cues[id];
     const source = ctx.createBufferSource();
     source.buffer = buffer;
-    source.connect(a.out(null, 1.3, 0.14));
+    source.connect(a.voice);
     source.start(0, start, end - start);
     this.nextCue = ctx.currentTime + (priority ? end - start : 6);
     this.speaker = source;
@@ -153,15 +156,15 @@ export class Soundscape {
       this.combat = combat;
       if (combat) this.startEncounter();
     }
-    const level = active ? 0.45 + g.intensity * 0.42 : g.story.active ? 0.53 : 0.36;
-    const music = a.musicOn ? level * a.musicVol * (this.speaker ? 0.4 : 1) : 0;
+    const level = active ? (combat ? 1.62 : 1.05 + g.intensity * 0.49) : g.story.active ? 0.6 : 0.43;
+    const music = a.musicOn ? level * a.musicVol * (this.speaking ? 0.52 : 1) : 0;
     const rain = g.drill?.active ? 0 : g.world.rainfall.value;
-    const amb = g.prefs.ambience * (active ? 1 : 0.49) * (this.speaker ? 0.7 : 1);
+    const amb = g.prefs.ambience * (active ? 1 : 0.49) * (this.speaking ? 0.72 : 1);
     const city = active && g.arena === 'town' ? (1 - rain) * (1 - g.world.moonlight.value) : 0;
     bed.get('score')?.setTargetAtTime(combat ? 0 : music, t, 0.22);
     bed.get('vigil')?.setTargetAtTime(combat ? music : 0, t, 0.22);
-    bed.get('market')?.setTargetAtTime(city * amb * 0.64, t, 0.56);
-    bed.get('rain')?.setTargetAtTime(rain * amb * 0.98, t, 0.42);
-    bed.get('wind')?.setTargetAtTime(amb * (13 - 11 * rain), t, 0.45);
+    bed.get('market')?.setTargetAtTime(city * amb * 1.38, t, 0.56);
+    bed.get('rain')?.setTargetAtTime(rain * amb * 1.9, t, 0.42);
+    bed.get('wind')?.setTargetAtTime(amb * (21 - 17 * rain), t, 0.45);
   }
 }

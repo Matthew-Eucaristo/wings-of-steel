@@ -163,6 +163,7 @@ class Game {
       volume: 0.8,
       musicVol: 0.65,
       sfxVol: 0.9,
+      voiceVol: 0.9,
       ambience: 0.65,
       invertY: false,
       music: true,
@@ -747,6 +748,7 @@ class Game {
       document.getElementById('ambience-val').textContent = ambience.value + '%';
       savePrefs(this.prefs);
     };
+    const voiceR = document.getElementById('voice-range');
     const sfxVolR = document.getElementById('sfxvol-range');
     const invBtn = document.getElementById('invy-btn');
     const musBtn = document.getElementById('music-btn');
@@ -813,6 +815,8 @@ class Game {
       document.getElementById('vol-val').textContent = Math.round(this.prefs.volume * 100) + '%';
       musVolR.value = Math.round(this.prefs.musicVol * 100);
       document.getElementById('musvol-val').textContent = Math.round(this.prefs.musicVol * 100) + '%';
+      voiceR.value = Math.round(this.prefs.voiceVol * 100);
+      document.getElementById('voice-val').textContent = voiceR.value + '%';
       sfxVolR.value = Math.round(this.prefs.sfxVol * 100);
       document.getElementById('sfxvol-val').textContent = Math.round(this.prefs.sfxVol * 100) + '%';
       invBtn.textContent = `INVERT Y-AXIS: ${this.prefs.invertY ? 'ON' : 'OFF'}`;
@@ -852,6 +856,7 @@ class Game {
     fovR.oninput = () => { this.prefs.fov = +fovR.value; this.applyPrefs(false); syncModal(); };
     volR.oninput = () => { this.prefs.volume = +volR.value / 100; this.applyPrefs(false); syncModal(); };
     musVolR.oninput = () => { this.prefs.musicVol = +musVolR.value / 100; this.applyPrefs(false); syncModal(); };
+    voiceR.oninput = () => { this.prefs.voiceVol = +voiceR.value / 100; this.applyPrefs(false); syncModal(); };
     sfxVolR.oninput = () => { this.prefs.sfxVol = +sfxVolR.value / 100; this.applyPrefs(false); syncModal(); };
     invBtn.onclick = () => { this.prefs.invertY = !this.prefs.invertY; this.applyPrefs(false); syncModal(); };
     musBtn.onclick = () => { this.prefs.music = !this.prefs.music; this.applyPrefs(false); syncModal(); };
@@ -883,6 +888,7 @@ class Game {
     this.audio.musicOn = !!this.prefs.music;
     this.audio.setVolume(this.prefs.volume);
     this.audio.setMusicVolume(this.prefs.musicVol ?? 0.65);
+    this.audio.setVoiceVolume(this.prefs.voiceVol);
     this.audio.setSfxVolume(this.prefs.sfxVol ?? 0.9);
     const fpsEl = document.getElementById('fps');
     if (fpsEl) fpsEl.classList.toggle('hidden', !this.prefs.showFps);

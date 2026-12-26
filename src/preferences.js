@@ -15,6 +15,7 @@ const bounds = {
   volume: [0, 1],
   musicVol: [0, 1],
   sfxVol: [0, 1],
+  voiceVol: [0, 1],
   ambience: [0, 1],
 };
 const presets = {

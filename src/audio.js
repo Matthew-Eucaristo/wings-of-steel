@@ -1,5 +1,12 @@
 import { Soundscape } from './soundscape.js';
+import { Vector3 } from 'three';
+import { createRayHit } from './collision.js';
+import { flightBed } from './mix.js';
 import { clamp } from './util.js';
+
+const ray = createRayHit();
+const toSound = new Vector3();
+const scenery = { dynamics: false };
 
 export class Audio {
   constructor(game) {
@@ -10,6 +17,7 @@ export class Audio {
     this.masterVol = 0.8;
     this.musicVol = 0.65;
     this.sfxVol = 0.9;
+    this.voiceVol = 0.9;
     this.muted = false;
   }
   init() {
@@ -23,8 +31,17 @@ export class Audio {
     this.master = ctx.createGain();
     this.master.gain.value = this.masterVol;
     const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -14;
-    comp.ratio.value = 4;
+    comp.threshold.value = -11;
+    comp.knee.value = 12;
+    comp.attack.value = 0.002;
+    comp.release.value = 0.16;
+    comp.ratio.value = 6;
+    this.effects = ctx.createGain();
+    this.effects.gain.value = this.sfxVol;
+    this.effects.connect(this.master);
+    this.voice = ctx.createGain();
+    this.voice.gain.value = this.voiceVol;
+    this.voice.connect(this.master);
     this.master.connect(comp);
     comp.connect(ctx.destination);
     this.verb = ctx.createConvolver();
@@ -32,7 +49,7 @@ export class Audio {
     this.verbGain = ctx.createGain();
     this.verbGain.gain.value = 0.32;
     this.verb.connect(this.verbGain);
-    this.verbGain.connect(this.master);
+    this.verbGain.connect(this.effects);
     const len = ctx.sampleRate * 2;
     this.noise = ctx.createBuffer(1, len, ctx.sampleRate);
     const d = this.noise.getChannelData(0);
@@ -45,7 +62,8 @@ export class Audio {
       b[i] = last * 3.5;
     }
     this.wind = this.loop(this.noise, 'bandpass', 600, 0.6);
-    this.gasL = this.loop(this.noise, 'highpass', 2400, 0.5);
+    this.gasL = this.loop(this.noise, 'bandpass', 1940, 0.94);
+    this.thrust = this.loop(this.brown, 'lowpass', 570, 0.4);
     this.winchL = this.loop(this.noise, 'bandpass', 1800, 7.5);
     this.spinL = this.loop(this.noise, 'bandpass', 900, 4);
     this.samples = new Soundscape(this);
@@ -59,6 +77,11 @@ export class Audio {
   }
   setSfxVolume(v) {
     this.sfxVol = clamp(v, 0, 1);
+    this.effects?.gain.setTargetAtTime(this.sfxVol, this.ctx.currentTime, 0.03);
+  }
+  setVoiceVolume(v) {
+    this.voiceVol = clamp(v, 0, 1);
+    this.voice?.gain.setTargetAtTime(this.voiceVol, this.ctx.currentTime, 0.03);
   }
   impulse(sec) {
     const ctx = this.ctx, len = Math.floor(ctx.sampleRate * sec), buf = ctx.createBuffer(2, len, ctx.sampleRate);
@@ -73,23 +96,40 @@ export class Audio {
     src.buffer = buf; src.loop = true;
     const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
     const g = ctx.createGain(); g.gain.value = 0;
-    src.connect(f); f.connect(g); g.connect(this.master); src.start();
+    src.connect(f); f.connect(g); g.connect(this.effects); src.start();
     return { src, f, g };
   }
   out(pos, vol = 1, verb = 0.2, ref = 30) {
     const ctx = this.ctx;
     const g = ctx.createGain();
-    let v = vol * this.sfxVol, pan = 0;
+    let v = vol, pan = 0, blocked = false;
     if (pos) {
       const cam = this.game.cam;
       const dx = pos.x - cam.camera.position.x, dy = pos.y - cam.camera.position.y, dz = pos.z - cam.camera.position.z;
       const d = Math.hypot(dx, dy, dz);
+      // Sample once at the instant of a one-shot. Do not muffle an impact
+      // against the face of its own building, or behind a moving character.
+      if (d > 4) {
+        toSound.set(dx / d, dy / d, dz / d);
+        blocked = !!this.game.world.col.raycast(cam.camera.position, toSound, d - 0.72, scenery, ray);
+      }
       v *= ref / (ref + d);
       pan = clamp((dx * cam.right.x + dz * cam.right.z) / (d + 1), -1, 1) * 0.8;
     }
     g.gain.value = v;
     const p = ctx.createStereoPanner(); p.pan.value = pan;
-    g.connect(p); p.connect(this.master);
+    if (blocked) {
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 1050;
+      filter.Q.value = 0;
+      g.gain.value *= 0.56;
+      p.pan.value *= 0.6;
+      g.connect(filter);
+      filter.connect(p);
+      verb *= 1.6;
+    } else g.connect(p);
+    p.connect(this.effects);
     if (verb > 0) {
       const s = ctx.createGain(); s.gain.value = verb;
       p.connect(s); s.connect(this.verb);
@@ -127,7 +167,7 @@ export class Audio {
     if (!this.ok()) return;
     this.samples.play('hook', null, 0.42, 0.92 + Math.random() * 0.15);
     const o = this.out(null, 0.5, 0.05);
-    this.burst(o, { type: 'highpass', f0: 3200, f1: 6400, dur: 0.11, vol: 0.48 });
+    this.burst(o, { type: 'highpass', f0: 3200, f1: 6400, dur: 0.11, vol: 0.31 });
     this.tone(o, { type: 'square', f0: 240, f1: 95, dur: 0.055, vol: 0.11 });
     this.burst(o, { f0: 2800, f1: 1500, q: 9, dur: 0.28, vol: 0.18, att: 0.025 });
   }
@@ -179,9 +219,9 @@ export class Audio {
   }
   slash(speed) {
     if (!this.ok()) return;
-    this.samples.play('blade', null, 0.32, 0.82 + Math.min(speed / 110, 0.42));
+    this.samples.play('blade', null, 0.43, 0.82 + Math.min(speed / 110, 0.42));
     const o = this.out(null, 0.58 + Math.min(0.38, speed / 80), 0.1);
-    this.burst(o, { f0: 1900, f1: 5600, q: 2.2, dur: 0.19, vol: 0.86, att: 0.015 });
+    this.burst(o, { f0: 1900, f1: 5600, q: 2.2, dur: 0.19, vol: 0.54, att: 0.015 });
     this.tone(o, { type: 'sawtooth', f0: 3200, f1: 2300, dur: 0.15, vol: 0.038 });
   }
   spin() {
@@ -345,7 +385,7 @@ export class Audio {
     if (!this.ok()) return;
     this.samples.play('jet', null, 0.7, 1.1);
     const o = this.out(null, 0.65, 0.1);
-    this.burst(o, { type: 'highpass', f0: 1300, f1: 3100, dur: 0.28, vol: 0.72, att: 0.01 });
+    this.burst(o, { type: 'highpass', f0: 1300, f1: 3100, dur: 0.28, vol: 0.44, att: 0.01 });
   }
   fall(pos) {
     if (!this.ok()) return;
@@ -430,18 +470,17 @@ export class Audio {
     if (!this.ok()) return;
     const p = this.game.player, t = this.ctx.currentTime;
     const s = active ? p.speed : 0;
-    this.wind.g.gain.setTargetAtTime(active ? (clamp((s - 4) / 48, 0, 1) * 0.5 + 0.025) * this.sfxVol : 0, t, 0.1);
-    this.wind.f.frequency.setTargetAtTime(280 + s * 24, t, 0.1);
-    this.gasL.g.gain.setTargetAtTime(active && p.gasOn ? 0.2 * this.sfxVol : 0, t, 0.04);
-    if (this.winchL) {
-      this.winchL.g.gain.setTargetAtTime(active && p.reeling ? 0.16 * this.sfxVol : 0, t, 0.04);
-      this.winchL.f.frequency.setTargetAtTime(1400 + s * 32, t, 0.06);
-    }
-    if (this.spinL) {
-      const ch = active && !p.dead ? p.charge || 0 : 0;
-      this.spinL.g.gain.setTargetAtTime(ch > 0.05 ? ch * 0.2 * this.sfxVol : 0, t, 0.08);
-      this.spinL.f.frequency.setTargetAtTime(650 + ch * 2400, t, 0.08);
-    }
+    const ch = active && !p.dead ? p.charge || 0 : 0;
+    const impact = this.game.hitstopT > 0;
+    const level = flightBed(active && !p.dead, s, this.samples.speaking, impact, p.gasOn, p.reeling, ch);
+    this.wind.g.gain.setTargetAtTime(level.wind, t, impact ? 0.012 : 0.09);
+    this.wind.f.frequency.setTargetAtTime(245 + s * 16, t, 0.1);
+    this.gasL.g.gain.setTargetAtTime(level.gas, t, impact ? 0.012 : 0.052);
+    this.thrust.g.gain.setTargetAtTime(level.jet, t, 0.048);
+    this.winchL.g.gain.setTargetAtTime(level.reel, t, 0.046);
+    this.winchL.f.frequency.setTargetAtTime(1160 + s * 25, t, 0.06);
+    this.spinL.g.gain.setTargetAtTime(level.spin, t, 0.065);
+    this.spinL.f.frequency.setTargetAtTime(650 + ch * 2400, t, 0.08);
     if (active && !p.dead && p.hp < 30 && p.hp > 0) {
       this.heartAcc = (this.heartAcc || 0) + rdt;
       if (this.heartAcc >= 0.55 + (p.hp / 30) * 0.55) { this.heartAcc = 0; this.heartbeat(); }
