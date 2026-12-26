@@ -307,7 +307,14 @@ export class CollisionWorld {
   }
   remove(c) {
     const i = this.statics.indexOf(c);
-    if (i >= 0) this.statics.splice(i, 1);
+    if (i < 0) return;
+    this.statics.splice(i, 1);
+    // A collapse only touches the occupied cells, even on a large blast.
+    for (const bucket of c._cells || [this.unbounded]) {
+      const j = bucket.indexOf(c);
+      if (j >= 0) bucket.splice(j, 1);
+    }
+    c._cells = null;
   }
   build() {
     this.grid.clear();
@@ -320,6 +327,7 @@ export class CollisionWorld {
       else if (c.kind === 'cyl') { x = c.x; z = c.z; rad = c.r; }
       else if (c.kind === 'capsule') { x = (c.a.x + c.b.x) * 0.5; z = (c.a.z + c.b.z) * 0.5; rad = c.a.distanceTo(c.b) * 0.5 + c.r; }
       else { this.unbounded.push(c); continue; }
+      c._cells = [];
       const x0 = Math.floor((x - rad) / s), x1 = Math.floor((x + rad) / s);
       const z0 = Math.floor((z - rad) / s), z1 = Math.floor((z + rad) / s);
       for (let i = x0; i <= x1; i++) {
@@ -328,6 +336,7 @@ export class CollisionWorld {
           let arr = this.grid.get(k);
           if (!arr) this.grid.set(k, (arr = []));
           arr.push(c);
+          c._cells.push(arr);
         }
       }
     }

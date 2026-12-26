@@ -43,8 +43,9 @@ export class CannonController {
       return true;
     }
     const c = this.findNearby();
-    if (!c) return false;
+    if (!c || this.game.player.grabbedBy || this.game.player.dead) return false;
     this.mounted = c;
+    c.volleyTarget = null;
     const p = this.game.player;
     for (const h of p.hooks) p.release(h, true);
     p.vel.set(0, 0, 0);
@@ -60,6 +61,7 @@ export class CannonController {
     p.pos.copy(this.mounted.pos).add(_v.set(0, 2.2, 0));
     p.vel.set(0, 7.5, 0);
     p.grounded = false;
+    this.mounted.barrel.rotation.x = 0;
     this.mounted = null;
     this.game.hud.toast('<span style="font-size:17px">DISMOUNTED CANNON</span>', 0.8);
   }
@@ -71,7 +73,11 @@ export class CannonController {
     this.reloadT = 1.65;
     c.recoil = 0.65;
     const dir = _v.copy(g.cam.forward).normalize();
-    const muzzle = _v2.copy(c.pos).add(_v.set(0, 1.35, 0)).addScaledVector(dir, 2.6);
+    // Keep dir independent of the muzzle offset. Aliasing the temporary
+    // vector here used to send every manual shot vertically upward.
+    const muzzle = _v2.copy(c.pos);
+    muzzle.y += 0.98;
+    muzzle.addScaledVector(dir, 2.65);
     const targetPt = muzzle.clone().addScaledVector(dir, 145);
     const hit = g.world.col.raycast(muzzle, dir, 280, { dynamics: true, inflate: 1.9 });
     const impact = hit ? hit.point.clone() : targetPt;
@@ -79,7 +85,7 @@ export class CannonController {
     g.vfx.cannonShot(muzzle, impact);
     g.audio.cannonBoom(muzzle);
     g.cam.shake(0.55);
-    g.explode(impact);
+    g.explode(impact,'cannon');
   }
 
   update(dt: number) {
@@ -89,6 +95,13 @@ export class CannonController {
     const g = this.game;
     const c = this.mounted;
     const p = g.player;
+    if (p.dead || p.grabbedBy) {
+      c.barrel.rotation.x = 0;
+      this.mounted = null;
+      return;
+    }
+    g.cam.pitch = clamp(g.cam.pitch, -0.45, 0.55);
+    g.cam.computeAxes();
     c.yaw = g.cam.yaw;
     c.root.rotation.y = c.yaw;
     c.barrel.rotation.x = clamp(-g.cam.pitch, -0.55, 0.45);

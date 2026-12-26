@@ -133,12 +133,12 @@ export function facadeTextures() {
     c.fillStyle = '#efe7d6'; c.fillRect(0, 0, W, Hh);
     h.fillStyle = '#808080'; h.fillRect(0, 0, W, Hh);
     e.fillStyle = '#000'; e.fillRect(0, 0, W, Hh);
-    const beam = '#4b3322', beamH = '#d8d8d8';
+    const beam = '#72523f', beamH = '#d8d8d8';
     const both = (fn) => { fn(c, beam); fn(h, beamH); };
     for (let by = 0; by < 2; by++) {
       for (let bx = 0; bx < 2; bx++) {
         const x0 = bx * 256, y0 = by * 256;
-        const ww = 92, wh = 128, wx = x0 + 128 - ww / 2, wy = y0 + 72;
+        const ww = 94, wh = 124, wx = x0 + 128 - ww / 2, wy = y0 + 72;
         const plain = bx === 1 && by === 0;
         if (!plain) {
           c.fillStyle = r() < 0.5 ? '#3d4a35' : '#5a3a26';
@@ -174,22 +174,22 @@ export function facadeTextures() {
             }
           }
         }
+        const brace = r();
         both((ctx, s) => {
           ctx.fillStyle = s;
-          ctx.fillRect(x0, y0, 10, 256); ctx.fillRect(x0 + 246, y0, 10, 256);
-          ctx.fillRect(x0, y0, 256, 12); ctx.fillRect(x0, y0 + 244, 256, 12);
-          ctx.fillRect(x0, y0 + 222, 256, 10);
+          ctx.fillRect(x0, y0, 6, 256); ctx.fillRect(x0 + 250, y0, 6, 256);
+          ctx.fillRect(x0, y0, 256, 8); ctx.fillRect(x0, y0 + 248, 256, 8);
+          if (by === 1) ctx.fillRect(x0, y0 + 227, 256, 5);
           ctx.strokeStyle = s; ctx.lineWidth = 12;
-          const brace = r();
           if (plain) {
             ctx.beginPath(); ctx.moveTo(x0 + 10, y0 + 222); ctx.lineTo(x0 + 246, y0 + 12); ctx.stroke();
             ctx.beginPath(); ctx.moveTo(x0 + 10, y0 + 12); ctx.lineTo(x0 + 246, y0 + 222); ctx.stroke();
           }
-          if (brace < 0.6) {
+          if (brace < 0.33) {
             ctx.beginPath(); ctx.moveTo(x0 + 8, y0 + 228); ctx.lineTo(x0 + 44, y0 + 12); ctx.stroke();
             ctx.beginPath(); ctx.moveTo(x0 + 248, y0 + 228); ctx.lineTo(x0 + 212, y0 + 12); ctx.stroke();
           }
-          if (brace < 0.3) {
+          if (brace < 0.15) {
             ctx.beginPath(); ctx.moveTo(x0 + 8, y0 + 12); ctx.lineTo(x0 + 34, y0 + 60); ctx.stroke();
             ctx.beginPath(); ctx.moveTo(x0 + 248, y0 + 12); ctx.lineTo(x0 + 222, y0 + 60); ctx.stroke();
           }
@@ -255,23 +255,41 @@ export function cobbleTextures() {
     const r = mulberry32(9);
     c.fillStyle = '#3d362d'; c.fillRect(0, 0, W, W);
     h.fillStyle = '#000'; h.fillRect(0, 0, W, W);
-    const n = 14, cell = W / n;
-    for (let y = 0; y < n; y++) {
-      for (let x = 0; x < n; x++) {
-        const off = (y % 2) * cell * 0.5;
-        const cx = x * cell + off + (r() - 0.5) * cell * 0.2, cy = y * cell + cell / 2 + (r() - 0.5) * cell * 0.2;
-        const rx = cell * (0.4 + r() * 0.06), ry = cell * (0.38 + r() * 0.06);
-        const b = 95 + r() * 60;
-        for (const [dx, dy] of [[0, 0], [W, 0], [-W, 0], [0, W], [0, -W]]) {
-          const g = c.createRadialGradient(cx + dx - rx * 0.3, cy + dy - ry * 0.3, 1, cx + dx, cy + dy, rx * 1.1);
-          g.addColorStop(0, `rgb(${b + 30},${b + 24},${b + 16})`); g.addColorStop(1, `rgb(${b * 0.7},${b * 0.65},${b * 0.58})`);
-          c.fillStyle = g;
-          c.beginPath(); c.ellipse(cx + dx, cy + dy, rx, ry, r() * 0.4, 0, Math.PI * 2); c.fill();
-          const hg = h.createRadialGradient(cx + dx, cy + dy, 1, cx + dx, cy + dy, rx);
-          hg.addColorStop(0, '#fff'); hg.addColorStop(0.7, '#aaa'); hg.addColorStop(1, '#222');
-          h.fillStyle = hg;
-          h.beginPath(); h.ellipse(cx + dx, cy + dy, rx, ry, 0, 0, Math.PI * 2); h.fill();
+    // Cut staggered flagstones at shared joints. Wrap each border block so
+    // both the albedo and the derived normal tile without a seam.
+    const rows = 17, step = W/rows;
+    for (let j = 0; j < rows; j++) {
+      const count = 8 + Math.floor(r()*5);
+      const width = W/count, x0 = -r()*width;
+      let start = x0;
+      for (let i = 0; i < count; i++) {
+        const end = x0 + width * (i+1 + (i===count-1 ? 0 : (r()-.5)*.48));
+        const v = Math.floor(103 + 53*r());
+        const warm = r()*15;
+        const radius = 3+4*r();
+        const gray = Math.round(170+44*r());
+        for (const offset of [0,W]) {
+          if (start+offset>W) continue;
+          const x = start + offset + 1, y = j*step + .8;
+          const w = end-start-1.86, hgt = step-1.53;
+          const fill = (ctx,pad,color) => {
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.roundRect(x+pad, y+pad, w-2*pad, hgt-2*pad, radius);
+            ctx.fill();
+          };
+          fill(c,0,'#665e53');
+          const gradient = c.createLinearGradient(x,y,x+w*.5,y+hgt);
+          gradient.addColorStop(0, `rgb(${v+warm+11},${v+9},${v+7-warm})`);
+          gradient.addColorStop(.23, `rgb(${v+warm},${v},${v-warm})`);
+          gradient.addColorStop(1, `rgb(${v+warm-15},${v-13},${v-14-warm})`);
+          fill(c,1,gradient);
+          for (const pad of [0,1,2,3]) {
+            const t = Math.floor(gray*(.55+pad*.15));
+            fill(h,pad,`rgb(${t},${t},${t})`);
+          }
         }
+        start=end;
       }
     }
     grime(col, 0.3, 4, noiseA, [12, 10, 4]);
@@ -353,23 +371,37 @@ export function stoneWallTextures() {
 
 export function barkTextures() {
   return cached('bark', () => {
-    const W = 256, H = 512;
+    const W = 512, H = 512;
     const col = makeCanvas(W, H);
     const c = col.getContext('2d');
     const img = c.createImageData(W, H);
     const height = new Float32Array(W * H);
+    const rnd = mulberry32(1128);
+    // Warp several ridged noise bands together. Each octave repeats in
+    // both UV directions so the trunk can tile without horizontal seams.
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
-        const n1 = noiseA.fbm(x / W, (y / H) * 0.25, 16, 4);
-        const n2 = noiseB.fbm(x / W, y / H, 8, 4);
-        const ridge = Math.pow(Math.abs(Math.sin((x / W) * Math.PI * 22 + n2 * 6)), 0.6);
-        const v = ridge * 0.7 + n1 * 0.3;
-        const i = (y * W + x) * 4;
-        img.data[i] = 50 + v * 70;
-        img.data[i + 1] = 38 + v * 50;
-        img.data[i + 2] = 28 + v * 34;
-        img.data[i + 3] = 255;
-        height[y * W + x] = v;
+        const u=x/W, v=y/H, i=(y*W+x)*4;
+        const warp = (noiseB.fbm(u,v,6,3)-.5)*.06;
+        let a = u+warp, relief = 0;
+        for (let k=0; k<4;k++) {
+          const n = 4 << k;
+          const iy = Math.floor(v*n), f=v*n-iy;
+          const low = noiseA.get(a*n*6,iy,n*6);
+          const high = noiseA.get(a*n*6,(iy+1)%n,n*6);
+          const band = low+(high-low)*f*f*(3-2*f);
+          const ridges = 1-Math.pow(Math.abs(2*band-1),.46);
+          relief += (.45+.65*band-ridges*.75)*(.48/(1<<k));
+          a += (band-.5)*.009;
+        }
+        const weathering = noiseB.fbm(u,v,9,4);
+        const lichen = THREE.MathUtils.smoothstep(weathering+rnd()*.18,.75,.91);
+        const value = relief*.8+weathering*.26+(rnd()-.5)*.17;
+        img.data[i]   = 52+value*115+lichen*8;
+        img.data[i+1] = 45+value*83+lichen*32;
+        img.data[i+2] = 36+value*63+lichen*9;
+        img.data[i+3] = 255;
+        height[y*W+x] = relief*.83+lichen*.12+rnd()*.047;
       }
     }
     c.putImageData(img, 0, 0);
@@ -415,9 +447,9 @@ export function leafTextures() {
         const n = noiseA.fbm(x / W, y / W, 16, 4);
         const v = Math.pow(n, 1.5);
         const i = (y * W + x) * 4;
-        img.data[i] = 40 + v * 70;
-        img.data[i + 1] = 70 + v * 90;
-        img.data[i + 2] = 25 + v * 30;
+        img.data[i] = 116 + v * 118;
+        img.data[i + 1] = 138 + v * 106;
+        img.data[i + 2] = 76 + v * 97;
         img.data[i + 3] = 255;
         height[y * W + x] = n;
       }
@@ -427,41 +459,89 @@ export function leafTextures() {
   });
 }
 
-export function capeTexture() {
-  return cached('cape', () => {
-    const W = 256, H = 384;
-    const col = makeCanvas(W, H);
-    const c = col.getContext('2d');
-    c.fillStyle = '#2f4a2c'; c.fillRect(0, 0, W, H);
-    for (let y = 0; y < H; y += 2) { c.fillStyle = y % 4 ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.04)'; c.fillRect(0, y, W, 1); }
-    for (let x = 0; x < W; x += 2) { c.fillStyle = 'rgba(0,0,0,0.06)'; c.fillRect(x, 0, 1, H); }
-    grime(col, 0.2, 4, noiseA);
-    const cx = W / 2, cy = H * 0.34;
-    c.save();
-    c.translate(cx, cy);
-    c.fillStyle = '#e8e1cc';
-    c.beginPath();
-    c.moveTo(-52, -48); c.lineTo(52, -48); c.lineTo(52, 10); c.quadraticCurveTo(52, 52, 0, 66); c.quadraticCurveTo(-52, 52, -52, 10); c.closePath();
-    c.fill();
-    c.fillStyle = '#3a2c20';
-    c.beginPath();
-    c.moveTo(-46, -42); c.lineTo(46, -42); c.lineTo(46, 10); c.quadraticCurveTo(46, 46, 0, 59); c.quadraticCurveTo(-46, 46, -46, 10); c.closePath();
-    c.fill();
-    const wing = (dir, color) => {
-      c.fillStyle = color;
-      for (let i = 0; i < 4; i++) {
-        c.beginPath();
-        const y0 = -26 + i * 13;
-        c.moveTo(0, y0 + 26);
-        c.quadraticCurveTo(dir * 18, y0 - 6, dir * (38 - i * 4), y0 - 4);
-        c.quadraticCurveTo(dir * (30 - i * 4), y0 + 8, dir * 6, y0 + 30);
-        c.closePath(); c.fill();
+export function capeTexture(style = 'survey', crest = 'survey') {
+  return cached('cape-' + style + '-' + crest, () => {
+    const W=384,H=768;
+    const col=makeCanvas(W,H),c=col.getContext('2d');
+    const dye={sunrise:'#9f4c1a',survey:'#213d3b',obsidian:'#191b20',royal:'#263f64',ivory:'#e6d9b5',crimson:'#801c28'};
+    const trim=style==='ivory'?'#694a2b':'#d7a45e';
+    const accent=style==='ivory'?'#3e5365':crest==='wings_gold'?'#f4c66c':'#f5e5c1';
+    c.fillStyle=dye[style]||dye.survey;c.fillRect(0,0,W,H);
+    for (let y=0;y<H;y+=2) {
+      c.fillStyle=y%4?'rgba(0,0,0,.07)':'rgba(255,255,255,.03)';
+      c.fillRect(0,y,W,1);
+    }
+    for (let x=0;x<W;x+=2) {
+      c.fillStyle='rgba(0,0,0,.06)';
+      c.fillRect(x,0,1,H);
+    }
+    c.strokeStyle=trim;
+    for(const margin of [9,18,26]){
+      c.lineWidth=margin===18?3:1.25;
+      c.strokeRect(margin,margin,W-2*margin,H-2*margin);
+    }
+    for(const y of [46,H-46]){
+      for(let i=0;i<12;i++){
+        c.save();c.translate(38+i*28,y);c.rotate(Math.PI/4);
+        c.strokeRect(-5,-5,10,10);c.restore();
       }
+    }
+    c.save();c.translate(W/2,H*.312);
+    const line=(d,color=trim,width=2)=>{
+      c.strokeStyle=color;c.lineWidth=width;c.stroke(new Path2D(d));
     };
-    wing(-1, '#f2efe6');
-    wing(1, '#3f6fb0');
+    const fill=(d,color=accent)=>{
+      c.fillStyle=color;c.fill(new Path2D(d));
+    };
+    function circle(r) {
+      c.beginPath();c.arc(0,0,r,0,2*Math.PI);c.stroke();
+    }
+    c.strokeStyle=trim;c.lineWidth=2;
+    circle(85);circle(94);
+    for(let i=0;i<32;i++){
+      c.rotate(Math.PI/16);
+      if(i%4===0) fill('M0 -119L5 -99H-5Z',trim);
+      else line('M0 -98V-105');
+    }
+    function blade(){
+      fill('M0 -74 L7 -60 L4 -10 L25 -15 L17 -4 L6 2 L5 51 L0 77 L-5 51 L-6 2 L-17 -4 L-25 -15 L-4 -10 L-7 -60 Z');
+      line('M0 -53V-18M0 6V54',trim,1.8);
+    }
+    if(crest==='vanguard') {
+      c.rotate(.59);blade();c.rotate(-1.18);blade();
+    } else if(crest==='garrison') {
+      for(let i=0;i<8;i++){
+        c.rotate(Math.PI/4);
+        fill('M0 -6L-18 -44L0 -72L18 -44Z',i%2?accent:trim);
+      }
+    } else {
+      blade();
+      for(const s of [-1,1]){
+        c.save();c.scale(s,1);
+        for(let i=0;i<4;i++){
+          const y=-2+14*i,x=146-24*i;
+          fill('M14 '+y+' Q30 '+(y-29)+' '+x+' '+(y-30)+' Q'+(x-16)+' '+(y-13)+' '+(x-42)+' '+(y-15)+' Q37 '+(y-15)+' 14 '+y, i===3?trim:accent);
+        }
+        c.restore();
+      }
+    }
     c.restore();
-    return toTexture(col, true, false);
+    if(style==='sunrise') {
+      // Three lights and the arch of the aqueduct are stitched into the hem.
+      c.save();c.translate(W/2,H-102);
+      for(const s of [-1,0,1]){
+        const rise=s===0?56:0;
+        c.save();c.translate(s*96,-rise);
+        fill('M0 -89 Q2 -66 14 -55 Q31 -34 1 -18 Q-25 -26 -15 -48 Q-6 -61 -5 -69 Q-2 -54 0 -49 Q8 -64 0 -89Z',trim);
+        fill('M-21 -12H21L12 0H-12Z');
+        line('M-25 -16H25M-13 4H13M-8 10H8',trim,3);
+        c.restore();
+      }
+      line('M-154 24Q0 -126 154 24M-154 34Q0 -116 154 34',trim,3);
+      c.restore();
+    }
+    grime(col,.12,4,noiseA);
+    return toTexture(col,true,false);
   });
 }
 

@@ -1,6 +1,9 @@
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
+
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const PORT = 5199 + (process.pid % 100);
 const CDP = 9310 + (process.pid % 400);
@@ -20,13 +23,30 @@ await new Promise((resolve, reject) => {
   vite.stdout.on('data', (d) => d.toString().includes(String(PORT)) && resolve());
   vite.on('exit', (c) => reject(new Error('vite exited ' + c)));
 });
+const profile=mkdtempSync(join(tmpdir(),'wos-verify-'));
 const chrome = spawn(CHROME, [
-  '--headless=new', `--remote-debugging-port=${CDP}`, `--user-data-dir=/tmp/wos-verify-${Date.now()}`,
+  '--headless=new', '--enable-unsafe-swiftshader', `--remote-debugging-port=${CDP}`, `--user-data-dir=${profile}`,
   '--window-size=1440,900', '--enable-webgl', '--ignore-gpu-blocklist', '--no-first-run', `http://localhost:${PORT}/`,
 ], { stdio: 'ignore' });
-const shutdown = (code) => { try { chrome.kill('SIGKILL'); } catch {} try { vite.kill('SIGKILL'); } catch {} process.exit(code); };
+let stopping=false;
+const shutdown = (code) => {
+  if(stopping)return;
+  stopping=true;
+  vite.kill('SIGTERM');
+  const cleanup=()=>{
+    try { rmSync(profile,{recursive:true,force:true,maxRetries:4,retryDelay:120}); }
+    catch(e){ console.warn('Could not clean up test profile',e.message); }
+    process.exit(code);
+  };
+  if(chrome.exitCode!==null||chrome.signalCode!==null)return cleanup();
+  chrome.once('exit',cleanup);
+  chrome.kill('SIGTERM');
+  setTimeout(()=>chrome.kill('SIGKILL'),5000).unref();
+};
 process.on('uncaughtException', (err) => { console.error(err); shutdown(1); });
 process.on('unhandledRejection', (err) => { console.error(err); shutdown(1); });
+process.on('SIGINT',()=>shutdown(130));
+process.on('SIGTERM',()=>shutdown(143));
 
 let wsUrl;
 for (let i = 0; i < 50 && !wsUrl; i++) {
@@ -66,23 +86,26 @@ const snap = async (name) => {
 await cdp('Page.enable');
 await cdp('Runtime.enable');
 await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
-for (let i = 0; i < 50; i++) { if (await run('!!window.game')) break; await sleep(200); }
+for (let i = 0; i < 180; i++) { if (await run('!!window.game')) break; await sleep(200); }
 if (!(await run('!!window.game'))) {
   console.error('window.game never initialized; errors:', pageErrors);
-  shutdown(1);
+  throw new Error('WebGL game initialization failed');
 }
 
 await run(`(() => {
   const g = window.game;
   g.frozen = true;
   const gl = g.renderer.getContext();
-  const px = new Uint8Array(4);
+  let px;
   window.__lum = () => {
     const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight;
+    // One readback avoids synchronizing the GPU separately for each of 144 probes.
+    if (px?.length !== W * H * 4) px = new Uint8Array(W * H * 4);
+    gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px);
     let sum = 0, black = 0;
     for (let iy = 0; iy < 9; iy++) for (let ix = 0; ix < 16; ix++) {
-      gl.readPixels(Math.floor((ix + 0.5) * W / 16), Math.floor((iy + 0.5) * H / 9), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-      const l = (0.299 * px[0] + 0.587 * px[1] + 0.114 * px[2]) / 255;
+      const start = 4 * (Math.floor((ix + 0.5) * W / 16) + W * Math.floor((iy + 0.5) * H / 9));
+      const l = (0.299 * px[start] + 0.587 * px[start + 1] + 0.114 * px[start + 2]) / 255;
       sum += l; if (l < 0.01) black++;
     }
     return { avg: sum / 144, black: black / 144 };
@@ -245,7 +268,12 @@ const bal = await run(`(() => {
     g.player.pos.copy(t.nape.c).add(new THREE.Vector3(0, 0.4, -6)); g.player.vel.set(0, 0, speed); g.player.strikeSpeed = speed;
     g.cam.yaw = 0; g.cam.pitch = -0.05; g.step(1 / 60);
     g.input.mouse.l = true; g.input.mouse.lPressed = true;
-    __frames(30, () => { t.wanderH = 0; t.heading = 0; });
+    // Balance depends on the same 30 simulation ticks. Framebuffer
+    // probes for attack effects run separately in the visual cases above.
+    for (let i = 0; i < 30; i++) {
+      t.wanderH = 0; t.heading = 0;
+      g.step(1 / 60); g.input.endFrame();
+    }
     g.input.mouse.l = false;
     return t.alive;
   };
@@ -352,6 +380,265 @@ failed ||= !flowOk;
 console.log(`${flowOk ? 'PASS' : 'FAIL'} story flow           ${JSON.stringify({ introLums, ...flow.afterIntro, skip: flow.afterSkip })}`);
 for (const p of flow.phases) console.log(`     t=${p.t} cap="${p.cap}" fade=${p.fade} lum=${p.lum}`);
 
+const mission = await run(`(() => {
+  const g = window.game;
+  const advance=n=>{for (let j=0;j<n;j++){g.step(1/60);g.input.endFrame();}};
+  g.chapterIdx=0; g.maxWave=3;
+  __fresh('campaign');
+  const e=g.engineers, world=g.world;
+  g.wave=3; g.spawnQueue=['normal'];g.spawnBurst=1;
+  advance(1);
+  const reinforcement = !g._waveDone && g.titans.length===1 && !g.won;
+  for(const t of g.titans) t.dispose();
+  g.titans=[];
+  advance(45);
+  const waiting = !g.won && !e.atGate && !e.sealProgress;
+  e.convoyPos.z=e.convoyTargetZ-.012;
+  advance(90);
+  const raising = e.atGate && e.sealProgress>0 && e.sealProgress<1 && !g.won;
+  const ray=(height)=>world.col.raycast(new THREE.Vector3(0,height,369),new THREE.Vector3(0,0,1),40,{dynamics:false})?.collider;
+  const barrier = ray(7)===world.gateCollision && ray(40)!==world.gateCollision;
+  advance(280);
+  const won = g.won && e.objectiveComplete && ray(27)===world.gateCollision;
+  document.getElementById('cont').click();
+  g.locked=true;
+  g.pickUpgrade(1);
+  g.waveT=0;
+  advance(2);
+  const continueRun = !g.won && g.wave===4 && g.mode==='endless' && !e.wagon.visible;
+  g.chapterIdx=2;g.maxWave=4;
+  __fresh('campaign'); g.wave=4; advance(1);
+  const clearForest=g.won && !e.wagon.visible && !e.sealProgress;
+  g.chapterIdx=0;g.maxWave=3;
+  __fresh('campaign');
+  return {reinforcement, waiting, raising, barrier, won, continueRun, clearForest};
+})()`);
+const missionOk = Object.values(mission).every(Boolean);
+failed ||= !missionOk;
+console.log(`${missionOk ? 'PASS' : 'FAIL'} mission completion   ${JSON.stringify(mission)}`);
+
+const epilogue = await run(`(() => {
+  const g=window.game,p=g.player;
+  const click=id=>document.getElementById(id).click();
+  const advance=n=>{for(let i=0;i<n;i++){g.step(1/60);g.input.endFrame();}};
+  const skip=()=>{advance(32);g.input.edge.add('Enter');advance(1);};
+  g.returnToMenu();
+  const old=g.prefs.introCutscene;
+  g.prefs.introCutscene=true;
+  g.mode='campaign';g.chapterIdx=5;g.arena='aqueduct';g.weather='dawn';g.maxWave=3;
+  g.startSession(true,false);g.locked=true;
+  const sealed=g.world.gateCollision.planes[2][3]>30&&g.story.phase==='approach';
+  skip();
+  const play=g.started && g.story.phase==='play' && g.engineers.signals.lit===0;
+  const signals=g.engineers.signals;
+  g.waveT=0;advance(1);
+  g.spawnGroupT=15;
+  g.input.keys.add('KeyW');g.input.mouse.r=true;g.input.edge.add('KeyW');
+  let i=0;
+  while(!signals.lit && i++<280)advance(1);
+  const assisted=p.hp===100 && signals.lit===1 && !g.pendingUpgrades && g.spawnQueue.length>0;
+  g.input.clear();
+  g.spawnQueue.length=0;
+  advance(2);
+  const gear=!!g.pendingUpgrades;
+  g.pickUpgrade(0);
+  g.waveT=0;
+  advance(1);
+  g.spawnQueue.length=0;
+  advance(125);
+  const towerPending=!g.pendingUpgrades && signals.pending && g.wave===2;
+  const pass=()=>{p.pos.copy(signals.goal);p.vel.set(0,0,0);advance(3);};
+  pass();
+  const second=signals.lit===2 && !!g.pendingUpgrades;
+  g.pickUpgrade(0);
+  g.waveT=0;
+  advance(1);
+  const finalBoss=g.spawnQueue[0]==='armored';
+  g.spawnQueue.length=0;
+  advance(2);
+  const noWin=!g.won;
+  pass();
+  const ending=g.won && g.story.phase==='crossing' && g.story.crossing.actors.length===30 &&
+    g.prefs.progress.chaptersCleared.includes('ch6');
+  skip();
+  const panel=!document.getElementById('win').classList.contains('hidden') && !g.story.crossing.group.visible;
+  click('cont');g.locked=true;
+  const endless=g.mode==='endless' && !g.engineers.signals && !g.engineers.towers.group.visible &&
+    g.started && !g.won && !g.cam.override && !!g.pendingUpgrades;
+  g.prefs.introCutscene=old;
+  g.returnToMenu();g.chapterIdx=0;g.maxWave=3;g.mode='campaign';
+  return {sealed,play,assisted,gear,towerPending,second,finalBoss,noWin,ending,panel,endless};
+})()`);
+const epilogueOK=Object.values(epilogue).every(Boolean);
+failed ||= !epilogueOK;
+console.log((epilogueOK ? 'PASS':'FAIL')+' aqueduct campaign    '+JSON.stringify(epilogue));
+
+const intermission = await run(`(() => {
+  const g=game;
+  __fresh('endless');
+  g.wave=2;
+  g._waveDone=true;
+  g.offerUpgrades();
+  g.waveT=.01;
+  g.step(1/60);
+  const picked=!g.pendingUpgrades && document.getElementById('upgrades').classList.contains('hidden');
+  return picked && g.wave===3 && g.spawnQueue.length>0;
+})()`);
+failed ||= !intermission;
+console.log(`${intermission ? 'PASS':'FAIL'} upgrade timeout`);
+
+const field = await run(`(() => {
+  const g = window.game, w = g.world, v = new THREE.Vector3(), near = [];
+  const routes = [];
+  for (const arena of ['town','forest','ramparts','aqueduct']) {
+    g.arena = arena;
+    __fresh('training');
+    const trial = g.engineers.trial;
+    let blocked = 0, last = g.player.pos.clone();
+    for (const pt of trial.points) {
+      w.col.nearby(pt,near);
+      if (near.some(c => c.sphere(pt,5,v)>0)) blocked++;
+      const d = pt.clone().sub(last), len = d.length(), sample = last.clone();
+      if (w.col.raycast(last,d.normalize(),len,{ dynamics:false })) blocked++;
+      for(let k=0;k<2*len;k++){
+        sample.lerpVectors(last,pt,k/(2*len));
+        w.col.nearby(sample,near);
+        const y=sample.y;
+        for(const off of [-.5,.25]) {
+          sample.y=y+off;
+          if (near.some(c=>c.sphere(sample,.42,v)>0)) blocked++;
+        }
+      }
+      last.copy(pt);
+      g.player.pos.copy(pt);
+      g.engineers.update(1/60,.2);
+    }
+    routes.push(trial.finished && g.prefs.trialBests[arena]?.splits.length===8 && blocked===0);
+  }
+  g.arena = 'town';
+  __fresh('endless');
+  const h = w.houses[32], count = w.col.statics.length;
+  w.damageHouse(h,new THREE.Vector3(h.x,4,h.z),null,3);
+  const crack = w.marks.mesh.count > 0;
+  w.collapseHouse(h); w.update(.01);
+  const rubble = w.debris.all.some(x=>x.count>0) && w.col.statics.length === count-h.cols.length;
+  w.resetDestruction();
+  const intact = !h.dead && !w.marks.mesh.count && w.col.statics.length === count && w.debris.all.every(x=>!x.count);
+
+  const gun = g.engineers.cannons[0];
+  g.player.pos.copy(gun.pos);
+  const mounted = g.cannon.toggleMount();
+  let aligned = false;
+  const tracer = g.vfx.cannonShot;
+  g.vfx.cannonShot = (a,b) => { aligned = b.clone().sub(a).normalize().dot(g.cam.forward) > .999; };
+  g.cam.yaw = 0.4; g.cam.pitch = .32; g.cam.computeAxes();
+  g.cannon.fireManual(); g.vfx.cannonShot = tracer;
+  g.cannon.dismount();
+
+  g.playerClass = 'gunslinger';
+  __fresh('training');
+  g.input.mouse.l = g.input.mouse.lPressed = true;
+  g.step(1/60); g.input.endFrame();
+  const pistol = g.player.pistols.ammo === 11 && g.player.slashT < 0;
+  g.input.mouse.l = false;
+  const before = [g.elapsed,g.player.pos.toArray(),g.engineers.trial.time];
+  g.locked = false; g.step(.44);
+  const paused = before[0] === g.elapsed && before[2] === g.engineers.trial.time && g.player.pos.equals(v.fromArray(before[1]));
+  g.locked = true;
+  g.playerClass = 'balanced';
+  return { courses:routes.length===4 && routes.every(Boolean), crack, rubble, intact, mounted, aligned, pistol, paused };
+})()`);
+const fieldOk = Object.values(field).every(Boolean);
+failed ||= !fieldOk;
+console.log(`${fieldOk ? 'PASS' : 'FAIL'} live field           ${JSON.stringify(field)}`);
+
+const lighting = await run(`(() => {
+  const g = window.game, w = g.world;
+  const original = { ...g.prefs };
+  const results = [];
+  __fresh('training');
+  for(const [weather,quality,aa,scale] of [['storm',2,'smaa',.8],['dawn',1,'off',.8],['moon',0,'smaa',.65],['dusk',2,'fxaa',1]]) {
+    g.prefs.aa = aa; g.prefs.scale = scale;
+    g.prefs.ao = weather==='storm' ? 'gtao' : weather==='dawn' ? 'off' : 'ssao';
+    g.setQuality(quality,false);
+    w.applyAtmosphere(weather);
+    const r = __frames(2);
+    results.push({
+      weather, lum:r.minAvg,
+      gtao: g.post.air.uniforms.horizonAO.value === (weather==='storm') &&
+        (weather!=='storm' || g.post.air.gtao.gtaoMap===g.post.air.uniforms.tAmbient.value),
+      finite:r.minAvg>.035 && r.maxBlack<.3,
+      rain:w.weatherFX.rain.visible===(weather==='storm'),
+      smaa:g.post.smaa.enabled===(quality>0 && aa==='smaa'),
+      fxaa:g.post.fxaa.enabled===(aa==='fxaa'||(quality===0 && aa==='smaa')),
+      scaled:g.post.composer.readBuffer.width===g.renderer.domElement.width,
+      valid:g.renderer.getContext().getError()===0
+    });
+  }
+  Object.assign(g.prefs,original);
+  g.setQuality(original.quality,false);
+  w.applyAtmosphere('dusk');
+  return results;
+})()`);
+const lightingOk = lighting.every(r=>r.gtao && r.finite && r.rain && r.smaa && r.fxaa && r.scaled && r.valid);
+failed ||= !lightingOk;
+console.log(`${lightingOk ? 'PASS' : 'FAIL'} lighting             ${JSON.stringify(lighting)}`);
+
+const marksman = await run(`(async () => {
+  const g=window.game, click=id=>document.getElementById(id).click();
+  g.returnToMenu();
+  click('openplay');
+  document.querySelector('[data-mode=training]').click();
+  const drill=g.drill;
+  const option=!document.getElementById('range-options').classList.contains('hidden');
+  await drill.start(false);
+  drill.frame(2);
+  const budget=g.renderer.info.render.calls<=40 && g.renderer.info.render.triangles<=20000;
+  const idle=drill.round.left===30 && drill.active;
+  const ui=document.getElementById('range-ui');
+  const aim=(x,y)=>ui.dispatchEvent(new PointerEvent('pointerdown',{clientX:x,clientY:y,button:0,cancelable:true}));
+  for(let i=0;i<3;i++){
+    const pos=drill.plate.position.clone().project(drill.camera);
+    aim((1+pos.x)*innerWidth/2,(1-pos.y)*innerHeight/2);
+    drill.frame(.21);
+  }
+  aim(8,8);
+  const desktop=drill.round.hits===3 && drill.round.score===450 && drill.round.accuracy===75;
+  // Exercise controller coordinates and the select event without requesting
+  // device access. A real session still needs an immersive hardware test.
+  const {controller}=drill.controllers[0];
+  const backup=drill.session;
+  drill.session={visibilityState:'visible'};
+  controller.visible=true;
+  controller.position.set(-.23,-.18,0);
+  controller.updateMatrix();
+  const origin=controller.getWorldPosition(new THREE.Vector3());
+  controller.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,-1),drill.plate.position.clone().sub(origin).normalize());
+  controller.updateMatrix();
+  controller.dispatchEvent({type:'selectstart'});
+  drill.session=backup;
+  controller.visible=false;
+  const simulatedRay=drill.round.hits===4;
+  drill.frame(31);
+  const completed=drill.round.state==='complete' && g.prefs.rangeBest===600;
+  click('range-retry');
+  const retry=drill.round.state==='ready' && drill.round.score===0;
+  click('range-exit');
+  const back=!drill.active && !g.renderer.xr.enabled && !document.getElementById('deploy').classList.contains('hidden');
+  click('closedeploy');
+  click('opencust');
+  click('cust-face');
+  g.step(1/60);
+  const wardrobe=g.post.worldPass.scene===g.wardrobe.scene && g.cam.camera.view.enabled;
+  click('closecust');
+  const clean=g.player.model.root.parent===g.scene && !g.cam.camera.view.enabled && g.post.worldPass.scene===g.scene;
+  g.mode='campaign';
+  return {option, budget, idle, desktop, simulatedRay, completed, retry, back, wardrobe, clean};
+})()`);
+const marksmanOk=Object.values(marksman).every(Boolean);
+failed ||= !marksmanOk;
+console.log(`${marksmanOk?'PASS':'FAIL'} marksman + wardrobe  ${JSON.stringify(marksman)}`);
+
 if (shotDir) {
   await run(`(() => { const g = window.game; g.mode = 'campaign'; g.returnToMenu(); g.step(1/60); g.post.render(g.elapsed); })()`);
   await snap('title');
@@ -363,6 +650,14 @@ if (shotDir) {
   await snap('deploy-campaign');
   await run(`(() => { document.querySelector('#modes button[data-mode="endless"]').click(); })()`);
   await snap('deploy-endless');
+  await run(`(async () => {
+    const g=game;
+    document.querySelector('#modes button[data-mode="training"]').click();
+    await g.drill.start(false);
+    g.drill.frame(.01);
+  })()`);
+  await snap('marksman-trial');
+  await run(`game.drill.exit()`);
   await run(`(() => { document.getElementById('closedeploy').click(); document.getElementById('openstory').click(); })()`);
   await snap('storybook');
   await run(`(() => { document.getElementById('closestory').click(); document.getElementById('openmp').click(); })()`);

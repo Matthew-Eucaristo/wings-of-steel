@@ -2,8 +2,8 @@ import * as THREE from 'three';
 
 export type CombatStyle = 'blades' | 'pistols' | 'siege';
 export type CorpsFaction = 'survey' | 'anti_personnel' | 'garrison';
-export type GameMode = 'campaign' | 'endless' | 'training' | 'titan_playable';
-export type ArenaId = 'town' | 'forest' | 'ramparts';
+export type GameMode = 'campaign' | 'endless' | 'training' | 'network';
+export type ArenaId = 'town' | 'forest' | 'ramparts' | 'aqueduct';
 export type WeatherId = 'dusk' | 'storm' | 'dawn' | 'moon';
 export type TitanArchetype = 'normal' | 'sprinter' | 'crawler' | 'abnormal' | 'tank' | 'armored' | 'beast' | 'warhammer' | 'founder';
 export type LimbZone = 'leftLeg' | 'rightLeg' | 'leftArm' | 'rightArm' | 'eyes' | 'torso' | 'nape';
@@ -21,7 +21,10 @@ export interface RagdollState {
   active: boolean;
   t: number;
   hipVel: THREE.Vector3;
-  rotVel: THREE.Vector3;
+  axis: THREE.Vector3;
+  angle: number;
+  angularSpeed: number;
+  restHeight: number;
   limbVels: number[];
   settled: boolean;
 }
@@ -71,4 +74,5 @@ export interface KeyBinds {
   hookMode: string;
   viewToggle: string;
   help: string;
+  retryTrial: string;
 }

@@ -1,9 +1,12 @@
+import { Cape } from './entities/cloth.js';
+import { portrait, crown, lockOfHair, collarAndMantle, pauldron } from './entities/portrait.js';
+import { buildScout, adjustDetail, disposeDetail } from './entities/distance.js';
+import { makePistol } from './arms.js';
 import * as THREE from 'three';
 import { capeTexture } from './textures.js';
 import { clamp, damp, lerp, mergeStaticMeshes } from './util.js';
 
-const _v = new THREE.Vector3();
-const _w = new THREE.Vector3();
+
 
 export const APPEARANCE_PRESETS = {
   skinTones: [
@@ -58,6 +61,7 @@ export const APPEARANCE_PRESETS = {
   ],
   capeStyles: [
     { id: 'survey', label: 'Survey Cloak', tint: '#ffffff' },
+    { id: 'sunrise', label: 'Beacon Keeper', tint: '#ae5a20', unlockKey: 'cloak:sunrise' },
     { id: 'crimson', label: 'Garrison Red', tint: '#d45a4a', unlockKey: 'cloak:crimson' },
     { id: 'obsidian', label: 'Night Ops', tint: '#42474f', unlockKey: 'cloak:obsidian' },
     { id: 'ivory', label: 'Honor Ivory', tint: '#f4efe4', unlockKey: 'cloak:ivory' },
@@ -171,13 +175,14 @@ function getBaseMats() {
   BASE_MATS = {
     strap: new THREE.MeshStandardMaterial({ color: '#281b12', roughness: 0.56 }),
     darkMetal: new THREE.MeshStandardMaterial({ color: '#2b3036', roughness: 0.34, metalness: 0.86 }),
+    sparkle: new THREE.MeshBasicMaterial({ color: '#fffffa', toneMapped: false }),
     eyeWhite: new THREE.MeshStandardMaterial({ color: '#f7f5f0', roughness: 0.16 }),
     pupil: new THREE.MeshStandardMaterial({ color: '#0d1014', roughness: 0.1 }),
     spear: new THREE.MeshStandardMaterial({ color: '#34302c', emissive: '#ff5a28', emissiveIntensity: 0.65, roughness: 0.42, metalness: 0.65 }),
     glass: new THREE.MeshStandardMaterial({ color: '#3e627a', roughness: 0.12, metalness: 0.85, transparent: true, opacity: 0.82 }),
     scar: new THREE.MeshStandardMaterial({ color: '#9e4a42', roughness: 0.78 }),
     shirt: new THREE.MeshStandardMaterial({ color: '#e6e0d2', roughness: 0.84 }),
-    lips: new THREE.MeshStandardMaterial({ color: '#b47468', roughness: 0.65 }),
+    lips: new THREE.MeshStandardMaterial({ color: '#773f3a', roughness: 0.65 }),
   };
   return BASE_MATS;
 }
@@ -194,7 +199,9 @@ export class PlayerModel {
     this.pantsMat = new THREE.MeshStandardMaterial({ color: '#ebe5d8', roughness: 0.84 });
     this.bootsMat = new THREE.MeshStandardMaterial({ color: '#3a2518', roughness: 0.48 });
     this.skirtMat = new THREE.MeshStandardMaterial({ color: '#4a3020', roughness: 0.65, side: THREE.DoubleSide });
-    this.hairMat = new THREE.MeshStandardMaterial({ color: '#181512', roughness: 0.62 });
+    this.hairMat = new THREE.MeshStandardMaterial({ color: '#181512', roughness: 0.67 });
+    this.sheenMat = new THREE.MeshStandardMaterial({ roughness: .57 });
+    this.browMat = new THREE.MeshStandardMaterial({ roughness: .71 });
     this.scarfMat = new THREE.MeshStandardMaterial({ color: '#b82924', roughness: 0.85 });
     this.capeMat = new THREE.MeshStandardMaterial({ map: capeTexture(), side: THREE.DoubleSide, roughness: 0.88 });
     this.metalMat = new THREE.MeshStandardMaterial({ color: '#b4bcc4', roughness: 0.24, metalness: 0.92 });
@@ -206,7 +213,7 @@ export class PlayerModel {
     this.ownedGeos = [];
     this.ownedMats = [
       this.skinMat, this.irisMat, this.jacketMat, this.pantsMat, this.bootsMat, this.skirtMat,
-      this.hairMat, this.scarfMat, this.capeMat, this.metalMat, this.sheathMat, this.trimMat,
+      this.hairMat, this.browMat, this.sheenMat, this.scarfMat, this.capeMat, this.metalMat, this.sheathMat, this.trimMat,
       this.crestMat, this.bladeMat,
     ];
 
@@ -286,47 +293,12 @@ export class PlayerModel {
     const neck = G(spine, 0, 0.51, 0);
     this.neck = neck;
     mk(new THREE.CylinderGeometry(0.044, 0.056, 0.11, 12), this.skinMat, neck, 0, 0.042, 0);
-    const scarfRing = mk(new THREE.TorusGeometry(0.082, 0.028, 8, 18), this.scarfMat, neck, 0, 0.02, 0.008);
-    scarfRing.rotation.x = Math.PI / 2;
-    const scarfDrape = mk(new THREE.BoxGeometry(0.066, 0.16, 0.02), this.scarfMat, neck, 0.02, -0.07, 0.096);
-    scarfDrape.rotation.set(-0.2, 0.08, -0.06);
-    const scarfTail = mk(new THREE.BoxGeometry(0.058, 0.2, 0.02), this.scarfMat, neck, -0.035, -0.085, -0.095);
-    scarfTail.rotation.set(0.3, 0, -0.12);
-
+    collarAndMantle(this,spine,neck,mk,M);
     const head = G(neck, 0, 0.095, 0.006);
     this.head = head;
     const headMesh = mk(headLatheGeo(), this.skinMat, head, 0, 0, 0);
     headMesh.scale.set(0.95, 1.0, 1.02);
-    const nose = mk(new THREE.ConeGeometry(0.013, 0.038, 6), this.skinMat, head, 0, 0.076, 0.096);
-    nose.rotation.x = Math.PI / 2 - 0.38;
-    nose.scale.set(0.7, 1, 0.8);
-    const mouth = mk(new THREE.BoxGeometry(0.046, 0.0075, 0.009), M.lips, head, 0, 0.042, 0.084);
-    this.mouthMesh = mouth;
-
-    this.brows = [];
-    this.lids = [];
-    for (const sx of [-1, 1]) {
-      const ear = mk(new THREE.SphereGeometry(0.02, 8, 6), this.skinMat, head, sx * 0.09, 0.088, -0.008);
-      ear.scale.set(0.34, 1.15, 0.65);
-
-      const eyeW = mk(new THREE.SphereGeometry(0.021, 10, 8), M.eyeWhite, head, sx * 0.036, 0.094, 0.078);
-      eyeW.scale.set(1.18, 0.78, 0.45);
-      const iris = mk(new THREE.SphereGeometry(0.0135, 10, 8), this.irisMat, head, sx * 0.036, 0.093, 0.0865);
-      iris.scale.set(1.0, 1.05, 0.4);
-      const pupil = mk(new THREE.SphereGeometry(0.0068, 8, 6), M.pupil, head, sx * 0.036, 0.093, 0.0905);
-      pupil.scale.set(1, 1.1, 0.35);
-      const glint = mk(new THREE.SphereGeometry(0.0032, 6, 6), M.eyeWhite, head, sx * 0.036 + 0.004, 0.097, 0.0922);
-      glint.castShadow = false;
-
-      const lid = mk(new THREE.SphereGeometry(0.023, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.48), this.skinMat, head, sx * 0.036, 0.095, 0.078);
-      lid.scale.set(1.24, 0.82, 0.5);
-      lid.rotation.x = -0.38;
-      this.lids.push(lid);
-
-      const brow = mk(new THREE.BoxGeometry(0.042, 0.0095, 0.011), this.hairMat, head, sx * 0.037, 0.117, 0.087);
-      brow.rotation.z = -sx * 0.12;
-      this.brows.push(brow);
-    }
+    portrait(this,head,mk,G,M);
 
     this.accGroups = {};
     const gScar = G(head);
@@ -337,16 +309,16 @@ export class PlayerModel {
     const gGog = G(head);
     mk(new THREE.CylinderGeometry(0.098, 0.098, 0.022, 18, 1, true), M.strap, gGog, 0, 0.144, -0.002).scale.set(0.95, 1, 1.0);
     for (const sx of [-1, 1]) {
-      const rim = mk(new THREE.TorusGeometry(0.026, 0.0055, 8, 16), this.trimMat, gGog, sx * 0.035, 0.146, 0.088);
+      const rim = mk(new THREE.TorusGeometry(0.026, 0.0055, 8, 16), this.trimMat, gGog, sx * 0.035, 0.146, 0.113);
       rim.rotation.y = sx * 0.18;
-      const lens = mk(new THREE.CircleGeometry(0.023, 14), M.glass, gGog, sx * 0.035, 0.146, 0.09);
+      const lens = mk(new THREE.CircleGeometry(0.023, 14), M.glass, gGog, sx * 0.035, 0.146, 0.114);
       lens.rotation.y = sx * 0.18;
     }
     this.accGroups.goggles = gGog;
 
     const gPatch = G(head);
-    const patch = mk(new THREE.SphereGeometry(0.022, 10, 8), M.strap, gPatch, -0.034, 0.094, 0.085);
-    patch.scale.set(1.12, 0.84, 0.42);
+    const patch = mk(new THREE.SphereGeometry(0.022, 10, 8), M.strap, gPatch, -0.037, 0.094, 0.095);
+    patch.scale.set(1.27, 0.94, 0.52);patch.rotation.y=-.39;
     const pStrap = mk(new THREE.TorusGeometry(0.096, 0.004, 6, 20), M.strap, gPatch, 0, 0.106, 0);
     pStrap.rotation.set(Math.PI / 2 + 0.16, 0.18, 0);
     this.accGroups.eyepatch = gPatch;
@@ -362,26 +334,25 @@ export class PlayerModel {
     this.accGroups.visor = gVisor;
 
     this.hairGroups = {};
-    const hCrown = mk(new THREE.SphereGeometry(0.104, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.58), this.hairMat, head, 0, 0.118, -0.008);
-    hCrown.rotation.x = -0.34;
-    hCrown.scale.set(0.96, 1.04, 1.04);
-    const hNape = mk(new THREE.SphereGeometry(0.092, 14, 10), this.hairMat, head, 0, 0.075, -0.048);
-    hNape.scale.set(0.95, 0.9, 0.72);
-
-    const addStrand = (parent, x, y, z, rx, ry, rz, w = 0.032, len = 0.085, th = 0.016) => {
-      const g = new THREE.BoxGeometry(w, len, th);
-      g.translate(0, -len * 0.45, 0);
-      const m = mk(g, this.hairMat, parent, x, y, z);
-      m.rotation.set(rx, ry, rz);
+    crown(this,head,mk);
+    const addStrand = (parent, x, y, z, rx, ry, rz, w = 0.032, len = 0.085, th = 0.016, bend=1, shine=false) => {
+      const g = lockOfHair(w,len,th,bend);
+      const m = mk(g, shine ? this.sheenMat : this.hairMat, parent, x, y, z);
+      m.rotation.set(rx, ry, rz,'YXZ');
       return m;
     };
 
     const gScout = G(head);
-    addStrand(gScout, -0.038, 0.168, 0.072, -0.22, -0.18, -0.14, 0.042, 0.068, 0.02);
-    addStrand(gScout, 0.01, 0.172, 0.076, -0.2, 0.05, 0.12, 0.046, 0.074, 0.02);
-    addStrand(gScout, 0.052, 0.164, 0.064, -0.18, 0.35, 0.16, 0.038, 0.066, 0.018);
-    addStrand(gScout, -0.08, 0.142, 0.036, -0.06, -0.6, -0.08, 0.028, 0.085, 0.018);
-    addStrand(gScout, 0.08, 0.142, 0.036, -0.06, 0.6, 0.08, 0.028, 0.085, 0.018);
+    for(let i=-4;i<=4;i++) {
+      const a=i*.292;
+      const x=.084*Math.sin(a), z=.088*Math.cos(a)+.002;
+      const len=.074+(i===-4||i===4?.037:0)+.017*Math.sin(i*4.2+1.7);
+      addStrand(gScout,x,.182-.016*Math.abs(i/4),z,-.114,a,i>1?.16:-.28,.037,len,.025,i>1?1:-.74,i===-3||i===1);
+    }
+    for(let i=0;i<9;i++){
+      const a=i*2.399;
+      addStrand(gScout,.061*Math.sin(a),.201+.007*Math.cos(i*5),.052*Math.cos(a)-.009,-.68,a,.49,.044,.076,.025,.95,i%3===0);
+    }
     this.hairGroups.scout = gScout;
 
     const gLevi = G(head);
@@ -434,12 +405,13 @@ export class PlayerModel {
     addStrand(gGar, -0.02, 0.132, -0.105, 0.28, 0, -0.14, 0.022, 0.14, 0.008);
     this.hairGroups.garrison = gGar;
 
-    this.sh = []; this.el = []; this.hand = []; this.blades = []; this.bladeSteel = [];
+    this.sh = []; this.el = []; this.hand = []; this.blades = []; this.bladeSteel = []; this.firearms = [];
     for (const sx of [-1, 1]) {
       const sh = G(spine, sx * 0.215, 0.425, 0);
       mk(new THREE.SphereGeometry(0.058, 10, 8), this.jacketMat, sh, 0, 0, 0);
       mk(taperedLimbGeo(0.28, 0.054, 0.048, 0.044, 10), this.jacketMat, sh, 0, 0, 0);
       const el = G(sh, 0, -0.275, 0);
+      pauldron(this,sh,el,null,mk,M,sx);
       mk(taperedLimbGeo(0.26, 0.044, 0.041, 0.036, 10), this.jacketMat, el, 0, 0, 0);
       mk(new THREE.CylinderGeometry(0.045, 0.042, 0.068, 10), M.strap, el, 0, -0.21, 0);
       const hd = G(el, 0, -0.26, 0);
@@ -460,6 +432,11 @@ export class PlayerModel {
         groove.rotation.x = 0.35;
       }
       bl.rotation.set(Math.PI / 2 - 0.1, sx * 0.08, 0);
+      const gun = makePistol(hd);
+      gun.rotation.y = Math.PI;
+      gun.position.y = -.025;
+      gun.scale.setScalar(.82);
+      this.firearms.push(gun);
       this.sh.push(sh); this.el.push(el); this.hand.push(hd); this.blades.push(bl);
     }
 
@@ -474,6 +451,7 @@ export class PlayerModel {
       mk(taperedLimbGeo(0.41, 0.058, 0.052, 0.044, 10), this.bootsMat, kn, 0, -0.03, 0);
       mk(new THREE.BoxGeometry(0.092, 0.068, 0.215), this.bootsMat, kn, 0, -0.425, 0.048);
       mk(new THREE.BoxGeometry(0.096, 0.02, 0.225), M.strap, kn, 0, -0.462, 0.048);
+      pauldron(this,null,null,kn,mk,M,sx);
       this.th.push(th); this.kn.push(kn);
     }
 
@@ -488,7 +466,7 @@ export class PlayerModel {
     this.spearAnim = 0;
     this.flareAnim = 0;
     this.applyAppearance({ ...DEFAULT_APPEARANCE, ...appearance });
-    const keep = new Set([...this.lids, ...this.brows, this.mouthMesh, ...this.bladeSteel, ...this.spearMeshes]);
+    const keep = new Set([...this.lids, ...this.brows, this.mouthMesh, ...this.bladeSteel, ...this.firearms, ...this.spearMeshes]);
     for (const m of mergeStaticMeshes(root, keep, !this.lightweight)) this.ownedGeos.push(m.geometry);
   }
 
@@ -498,6 +476,8 @@ export class PlayerModel {
     this.skinMat.color.set(A.skinTone);
     this.irisMat.color.set(A.eyeColor);
     this.hairMat.color.set(A.hairColor);
+    this.sheenMat.color.copy(this.hairMat.color).lerp(new THREE.Color(0xbe9b84), .033);
+    this.browMat.color.copy(this.hairMat.color).multiplyScalar(.54);
     this.scarfMat.color.set(A.scarfColor);
     this.jacketMat.color.set(A.jacketColor);
     this.bladeMat.emissive.set(A.bladeAura);
@@ -518,7 +498,7 @@ export class PlayerModel {
     const exprAngle = { focused: 0.14, fierce: 0.28, stoic: 0.03, confident: -0.06 }[A.expression] ?? 0.14;
     for (let i = 0; i < 2; i++) {
       const sx = i === 0 ? -1 : 1;
-      this.brows[i].rotation.z = -sx * exprAngle;
+      this.brows[i].rotation.z = sx * exprAngle;
       this.brows[i].position.y = A.expression === 'fierce' ? 0.1135 : 0.117;
     }
     this.mouthMesh.scale.set(A.expression === 'confident' ? 1.18 : A.expression === 'fierce' ? 1.1 : 0.92, A.expression === 'fierce' ? 1.45 : 1.0, 1);
@@ -528,8 +508,12 @@ export class PlayerModel {
 
     const preset = APPEARANCE_PRESETS.capeStyles.find((c) => c.id === A.capeStyle) || APPEARANCE_PRESETS.capeStyles[0];
     this.noCape = A.capeStyle === 'none';
-    this.capeMat.color.set(preset.tint);
+    this.capeMat.map = capeTexture(preset.id, cr.id);
     if (this.cape) this.cape.visible = this.root.visible && !this.hideCape && !this.noCape;
+    if (this.lightweight) {
+      disposeDetail(this.distanceMesh);
+      this.distanceMesh = buildScout(this);
+    }
   }
 
   triggerReloadAnim() { this.reloadAnim = 0.38; }
@@ -537,100 +521,21 @@ export class PlayerModel {
   triggerFlareAnim() { this.flareAnim = 0.42; }
 
   buildCape() {
-    const C = this.lightweight ? 4 : 6;
-    const R = this.lightweight ? 6 : 9;
-    this.capeC = C; this.capeR = R;
-    const W = 0.62, L = 1.04;
-    this.capeRest = { dx: (W / (C - 1)) * 0.78, dy: L / (R - 1) };
-    this.cp = []; this.cpp = [];
-    for (let r = 0; r < R; r++) {
-      for (let c = 0; c < C; c++) {
-        const p = new THREE.Vector3((c / (C - 1) - 0.5) * W * 0.82, -r * this.capeRest.dy, Math.sin(c * 2.4) * 0.045 * (0.3 + r / R) - (r / (R - 1)) * 0.05);
-        this.cp.push(p.clone()); this.cpp.push(p.clone());
-      }
-    }
-    const g = new THREE.PlaneGeometry(W, L, C - 1, R - 1);
-    this.capeGeo = g;
-    this.ownedGeos.push(g);
-    this.cape = new THREE.Mesh(g, this.capeMat);
+    this.fabric = new Cape(this.lightweight);
+    this.capeGeo = this.fabric.geometry;
+    this.ownedGeos.push(this.capeGeo);
+    this.cape = new THREE.Mesh(this.capeGeo, this.capeMat);
     this.cape.castShadow = !this.lightweight;
     this.cape.frustumCulled = false;
     this.scene.add(this.cape);
     this.capeInit = false;
   }
 
-  anchorPoint(c, out) {
-    const W = 0.45;
-    return out.set((c / (this.capeC - 1) - 0.5) * W, 0.5, -0.155).applyMatrix4(this.spine.matrixWorld);
-  }
-
-  updateCape(dt, vel) {
-    if (this.noCape || this.hideCape) {
-      this.cape.visible = false;
-      return;
-    }
-    this.cape.visible = this.root.visible;
-    const C = this.capeC, R = this.capeR;
-    if (this.capeInit && this.anchorPoint(0, _v) && _v.distanceToSquared(this.cp[0]) > 16) this.capeInit = false;
-    if (!this.capeInit) {
-      for (let r = 0; r < R; r++) {
-        for (let c = 0; c < C; c++) {
-          this.anchorPoint(c, _v);
-          const i = r * C + c;
-          this.cp[i].copy(_v);
-          this.cp[i].y -= r * this.capeRest.dy;
-          this.cp[i].z += Math.sin(c * 2.4) * 0.045 * (0.3 + r / R) - (r / (R - 1)) * 0.05;
-          this.cpp[i].copy(this.cp[i]);
-        }
-      }
-      this.capeInit = true;
-    }
-    if (dt <= 0) return;
-    const steps = this.lightweight ? 2 : 3;
-    const iters = this.lightweight ? 2 : 4;
-    const h = Math.min(dt, 0.05) / steps;
-    const t = this.animTime;
-    for (let s = 0; s < steps; s++) {
-      for (let i = C; i < C * R; i++) {
-        const p = this.cp[i], pp = this.cpp[i];
-        const vx = (p.x - pp.x) * 0.985, vy = (p.y - pp.y) * 0.985, vz = (p.z - pp.z) * 0.985;
-        pp.copy(p);
-        const flutter = Math.sin(t * 13 + i * 0.7) * 0.42 + Math.sin(t * 5.1 + i * 1.3) * 0.22;
-        const ax = -vel.x * 1.6 + flutter, ay = -9.8 - vel.y * 1.6, az = -vel.z * 1.6 + flutter;
-        p.x += vx + ax * h * h * 4; p.y += vy + ay * h * h * 4; p.z += vz + az * h * h * 4;
-      }
-      for (let c = 0; c < C; c++) { this.anchorPoint(c, this.cp[c]); this.cpp[c].copy(this.cp[c]); }
-      for (let it = 0; it < iters; it++) {
-        for (let r = 0; r < R; r++) {
-          for (let c = 0; c < C; c++) {
-            const i = r * C + c;
-            if (c < C - 1) this.solve(i, i + 1, this.capeRest.dx, r === 0);
-            if (r < R - 1) this.solve(i, i + C, this.capeRest.dy, r === 0);
-          }
-        }
-        this.spine.getWorldPosition(_w);
-        _w.y += 0.15;
-        for (let i = C; i < C * R; i++) {
-          const p = this.cp[i];
-          _v.subVectors(p, _w);
-          const d = _v.length();
-          if (d < 0.26 && d > 1e-6) p.addScaledVector(_v.divideScalar(d), 0.26 - d);
-        }
-      }
-    }
-    const pos = this.capeGeo.attributes.position;
-    for (let i = 0; i < C * R; i++) pos.setXYZ(i, this.cp[i].x, this.cp[i].y, this.cp[i].z);
-    pos.needsUpdate = true;
-    this.capeGeo.computeVertexNormals();
-  }
-
-  solve(a, b, rest, pinA) {
-    const pa = this.cp[a], pb = this.cp[b];
-    _v.subVectors(pb, pa);
-    const d = _v.length() || 1e-6;
-    const diff = (d - rest) / d;
-    if (pinA) pb.addScaledVector(_v, -diff);
-    else { pa.addScaledVector(_v, diff * 0.5); pb.addScaledVector(_v, -diff * 0.5); }
+  updateCape(dt, vel, showcase) {
+    this.cape.visible = this.root.visible && !this.noCape && !this.hideCape;
+    if (!this.cape.visible) { this.capeInit = false; return; }
+    this.fabric.update(this.spine.matrixWorld, dt, this.animTime, vel, !this.capeInit, showcase);
+    this.capeInit = true;
   }
 
   bladeTip(i, out) { return out.set(0, 0.98, 0).applyMatrix4(this.blades[i].matrixWorld); }
@@ -657,12 +562,12 @@ export class PlayerModel {
     } else this.spinAngle = 0;
 
     this.blinkT -= dt;
-    let lidRot = -0.35;
+    let opening = 1;
     if (this.blinkT < 0) {
       if (this.blinkT < -0.13) this.blinkT = 2.6 + Math.random() * 3.4;
-      else lidRot = -0.35 + Math.sin((-this.blinkT / 0.13) * Math.PI) * 1.15;
+      else opening = 1 - .96 * Math.sin((-this.blinkT / 0.13) * Math.PI);
     }
-    for (let i = 0; i < 2; i++) this.lids[i].rotation.x = lidRot;
+    for (let i = 0; i < 2; i++) this.lids[i].scale.y = opening;
 
     const D = (o, prop, v, k = 14) => { o[prop] = damp(o[prop], v, k, dt); };
     this.runPhase += dt * (st.wall ? Math.max(st.speed, 6) * 1.25 : st.grounded ? st.speed * 1.25 : 0);
@@ -673,7 +578,8 @@ export class PlayerModel {
     this.wasAir = !st.grounded; this.prevVy = st.vel ? st.vel.y : 0;
     const lk = (this.landK = damp(this.landK || 0, 0, 4.5, dt));
     for (let i = 0; i < 2; i++) {
-      const sw = Math.sin(ph + i * Math.PI);
+      const sore = (st.injuries?.legs || 0) * (i ? .08 : .47);
+      const sw = Math.sin(ph + i * Math.PI) * (1-sore);
       const airTh = st.hooked ? -0.25 - i * 0.35 : -0.6 + i * 0.25;
       const airKn = st.hooked ? 0.5 + i * 0.4 : 1.1 - i * 0.2;
       D(this.th[i].rotation, 'x', lerp(-sw * 0.9 * run, airTh, air) - lk * (1.0 + i * 0.25));
@@ -731,6 +637,19 @@ export class PlayerModel {
       } else if (st.grabbed) {
         sx = Math.sin(this.animTime * 20 + i) * 0.8 - 1.5; sz = sg * 0.8;
       }
+      const pistol = !!st.pistols;
+      this.firearms[i].visible = pistol;
+      this.blades[i].visible = !pistol;
+      if (pistol && !st.grabbed) {
+        const kick = (st.pistols.side === sg ? 1 : 0)*Math.pow(st.pistols.fireCd/.16,3);
+        const load = Math.sin(Math.PI*clamp(st.pistols.reloadT/(st.pistols.reloadTime || .72),0,1));
+        sx = -1.23 - kick*.25 + load*.45 - st.pitch*.68;
+        sz = sg*(.15+load*.42);
+        ex = -.36-load;
+        hx = 1.57+load*.37;
+      }
+      const arm = st.injuries?.[i ? 'right' : 'left'] || 0;
+      if (sl < 0 && !st.grabbed) { sx += arm*.22; ex -= arm*.38; }
       D(this.sh[i].rotation, 'x', sx, sl >= 0 ? 42 : 14);
       D(this.sh[i].rotation, 'z', sz, sl >= 0 ? 42 : 14);
       D(this.el[i].rotation, 'x', ex, 20);
@@ -744,15 +663,22 @@ export class PlayerModel {
     }
     for (const bl of this.blades) bl.scale.y = damp(bl.scale.y, st.fp ? 0.54 : 1, 12, dt);
     this.bladeMat.emissiveIntensity = damp(this.bladeMat.emissiveIntensity, st.speed > 26 || st.spin || sl >= 0 ? 0.85 : 0.12, 8, dt);
-    D(this.spine.rotation, 'x', lerp(run * 0.35, st.hooked ? 0.15 : 0.35, air) + lk * 0.5);
+    D(this.spine.rotation, 'x', lerp(run * 0.35, st.hooked ? 0.15 : 0.35, air) + lk * 0.5 + .24*(st.injuries?.chest || 0));
     D(this.spine.rotation, 'y', sl >= 0 ? Math.sin(sl * Math.PI) * 0.78 : 0, 24);
     this.head.visible = !st.fp;
+    const idle = (1-run)*(1-air)*Number(sl<0 && !st.fp && !st.grabbed);
+    D(this.head.rotation, 'y', Math.sin(this.animTime*1.23)*.048*idle, 5);
+    D(this.spine.rotation, 'z', Math.sin(this.animTime*1.94)*.01*idle, 5);
+    this.spine.position.y = .08+.003*Math.sin(this.animTime*3.1)*idle;
     const flick = (st.invuln || 0) > 0 && Math.floor(st.invuln * 14) % 2 === 1;
     this.root.visible = !this._hidden && !flick;
     D(this.head.rotation, 'x', -this.spine.rotation.x * 0.6);
     this.pelvis.position.y = 0.02 + (st.grounded ? Math.abs(Math.cos(ph)) * 0.04 * run : 0) - lk * 0.34;
     r.updateMatrixWorld(true);
-    this.updateCape(dt, st.vel);
+    if (st.camera && this.lightweight) {
+      adjustDetail(this, this.pelvis, st.camera, st.quality, 1.8, 6.5, !!st.pistols || st.fp);
+    }
+    this.updateCape(dt, st.vel, st.showcase);
   }
 
   setVisible(v) {
@@ -762,6 +688,7 @@ export class PlayerModel {
   }
 
   dispose() {
+    disposeDetail(this.distanceMesh);
     this.scene.remove(this.root);
     this.scene.remove(this.cape);
     for (const g of this.ownedGeos) g.dispose();

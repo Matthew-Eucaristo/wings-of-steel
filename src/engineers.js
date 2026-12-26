@@ -1,4 +1,7 @@
+import { engineer, animateEngineer, reinforceWagon } from './entities/crew.js';
 import * as THREE from 'three';
+import { SignalTowers } from './signals.js';
+import { TimeTrial, clockTime } from './trials.js';
 import { clamp, damp } from './util.js';
 
 const _v = new THREE.Vector3();
@@ -9,48 +12,15 @@ let ENG_MATS = null;
 function getEngMats() {
   if (ENG_MATS) return ENG_MATS;
   ENG_MATS = {
-    coat: new THREE.MeshStandardMaterial({ color: '#8f3a2c', roughness: 0.78 }),
-    pants: new THREE.MeshStandardMaterial({ color: '#d8d0c0', roughness: 0.85 }),
-    skin: new THREE.MeshStandardMaterial({ color: '#e4be9e', roughness: 0.65 }),
-    helm: new THREE.MeshStandardMaterial({ color: '#c8a252', roughness: 0.35, metalness: 0.72 }),
     iron: new THREE.MeshStandardMaterial({ color: '#34383d', roughness: 0.4, metalness: 0.82 }),
     wood: new THREE.MeshStandardMaterial({ color: '#5e4228', roughness: 0.88 }),
     charge: new THREE.MeshStandardMaterial({ color: '#a84224', emissive: '#ff7a30', emissiveIntensity: 0.35, roughness: 0.6 }),
     beacon: new THREE.MeshBasicMaterial({ color: '#ffd97a', transparent: true, opacity: 0.65, side: THREE.DoubleSide, depthWrite: false }),
+    ringGoal: new THREE.MeshBasicMaterial({ color: '#ffbd44', toneMapped:false }),
     ringIdle: new THREE.MeshBasicMaterial({ color: '#5be4ff', transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false }),
     ringCleared: new THREE.MeshBasicMaterial({ color: '#6dff9e', transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false }),
   };
   return ENG_MATS;
-}
-
-function buildEngineerFigure() {
-  const M = getEngMats();
-  const root = new THREE.Group();
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.42, 4, 8), M.coat);
-  torso.position.y = 0.95;
-  torso.castShadow = true;
-  root.add(torso);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), M.skin);
-  head.position.y = 1.44;
-  root.add(head);
-  const helm = new THREE.Mesh(new THREE.SphereGeometry(0.165, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), M.helm);
-  helm.position.y = 1.47;
-  root.add(helm);
-  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.22, 0.03, 12), M.helm);
-  brim.position.y = 1.45;
-  root.add(brim);
-  const legs = [];
-  for (const sx of [-1, 1]) {
-    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.38, 3, 6), M.pants);
-    leg.position.set(sx * 0.11, 0.36, 0);
-    root.add(leg);
-    legs.push(leg);
-  }
-  const tool = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.55, 0.08), M.iron);
-  tool.position.set(0.24, 0.92, 0.16);
-  tool.rotation.x = 0.5;
-  root.add(tool);
-  return { root, legs, tool };
 }
 
 export class Engineers {
@@ -103,12 +73,14 @@ export class Engineers {
 
     const offsets = [[-2.7, 1.8], [2.7, 1.8], [-2.5, -2.0], [2.5, -2.0]];
     for (let i = 0; i < 4; i++) {
-      const fig = buildEngineerFigure();
+      const fig = engineer(i);
       fig.ox = offsets[i][0];
       fig.oz = offsets[i][1];
+      fig.root.position.set(fig.ox,0,fig.oz);
       wagon.add(fig.root);
       this.squad.push(fig);
     }
+    reinforceWagon(wagon,this.wheels);
     this.group.add(wagon);
   }
 
@@ -130,13 +102,14 @@ export class Engineers {
       barrel.position.y = 0.98;
       barrel.castShadow = true;
       root.add(barrel);
-      const gunner = buildEngineerFigure();
+      const gunner = engineer(i,true);
       gunner.root.position.set(-1.1, 0, -0.9);
       root.add(gunner.root);
       this.group.add(root);
       this.cannons.push({
         root,
         barrel,
+        gunner,
         pos: mount.clone(),
         cd: 1.5 + i * 1.1,
         recoil: 0,
@@ -153,37 +126,33 @@ export class Engineers {
       r.mesh.geometry.dispose();
     }
     this.rings.length = 0;
+    this.trial = null;
   }
 
   spawnTrainingCourse() {
     this.clearRings();
     const M = getEngMats();
-    const waypoints = [
-      [0, 26, -18],
-      [22, 30, 18],
-      [38, 24, 62],
-      [14, 34, 108],
-      [-22, 28, 146],
-      [-36, 24, 96],
-      [-18, 32, 42],
-      [0, 48, 4],
-    ];
-    for (let i = 0; i < waypoints.length; i++) {
-      const [x, y, z] = waypoints[i];
-      const mesh = new THREE.Mesh(new THREE.TorusGeometry(4.4, 0.3, 8, 28), M.ringIdle);
-      mesh.position.set(x, y, z);
-      if (i < waypoints.length - 1) {
-        const nx = waypoints[i + 1];
-        mesh.lookAt(nx[0], nx[1], nx[2]);
-      }
+    const g = this.game;
+    const trial = this.trial = new TimeTrial(g.arena,g.world,g.prefs);
+    for (const [i,pos] of trial.points.entries()) {
+      const mesh = new THREE.Mesh(new THREE.TorusGeometry(4.65, .17, 8, 56), i===0 ? M.ringGoal : M.ringIdle);
+      mesh.position.copy(pos);
+      mesh.lookAt(i === 0 ? g.world.getArenaSpawn(g.arena) : trial.points[i-1]);
       this.group.add(mesh);
-      this.rings.push({ pos: new THREE.Vector3(x, y, z), mesh, cleared: false });
+      this.rings.push({ pos, mesh, cleared: false });
     }
     this.ringsCleared = 0;
   }
 
   reset(mode = 'campaign') {
     this.mode = mode;
+    if(mode==='signals'){
+      this.towers ??= new SignalTowers(this.group);
+      this.towers.reset();
+      this.towers.updateLights(0);
+    }
+    this.signals=mode==='signals'?this.towers:null;
+    if(this.towers)this.towers.group.visible=!!this.signals;
     this.convoyPos = new THREE.Vector3(0, 0, 52);
     this.convoyTargetZ = 348;
     this.convoyHP = 100;
@@ -192,18 +161,30 @@ export class Engineers {
     this.pinned = false;
     this.moraleT = 0;
     this.alarmCD = 0;
-    this.walkT = 0;
+    this.walkT = this.steamT = 0;
+    for (const fig of this.squad) {
+      fig.work=fig.crouch=fig.run=0;
+      animateEngineer(fig,0,0,0,false,false);
+    }
+    for(const w of this.wheels)w.rotation.x=0;
     this.ringsCleared = 0;
     this.wagon.visible = mode === 'campaign';
     this.wagon.position.copy(this.convoyPos);
     for (const c of this.cannons) {
-      c.root.visible = mode !== 'training';
+      c.barrel.rotation.x = 0;
+      c.root.visible = mode !== 'training' && mode !== 'network' && this.game.arena !== 'aqueduct';
       c.cd = 2 + Math.random() * 2.5;
       c.volleyTarget = null;
     }
     if (mode === 'training') this.spawnTrainingCourse();
     else this.clearRings();
-    this.game.world.setSealProgress(0);
+    this.game.world.setSealProgress(this.signals ? 1 : 0);
+  }
+
+  get atGate() { return this.convoyPos.z >= this.convoyTargetZ - .01; }
+  get objectiveComplete() {
+    if (this.signals) return this.signals.done;
+    return this.mode !== 'campaign' || this.atGate && this.convoyHP > 0 && this.sealProgress >= 1;
   }
 
   get activeConvoy() {
@@ -224,7 +205,7 @@ export class Engineers {
     let assigned = 0;
     for (let i = 0; i < this.cannons.length; i++) {
       const c = this.cannons[i];
-      if (c.pos.distanceTo(target.root.position) < 290) {
+      if (c.root.visible && c !== this.game.cannon.mounted && c.pos.distanceTo(target.root.position) < 290) {
         c.volleyTarget = target;
         c.volleyDelay = 0.38 + assigned * 0.16;
         assigned++;
@@ -240,9 +221,10 @@ export class Engineers {
       this.convoyHP = Math.min(100, this.convoyHP + 8);
       const p = this.game.player;
       p.gas = Math.min(100, p.gas + 25);
-      p.blade = Math.min(100, p.blade + 25);
+      if (p.combatStyle === 'pistols') p.pistols.reserveMags = Math.min(8,p.pistols.reserveMags+1);
+      else p.blade = Math.min(100, p.blade + 25);
       p.hp = Math.min(100, p.hp + 15);
-      this.game.hud.radio('ENGINEER CORPS: Avenue clear! Field supplies dropped (+Gas / +Blades).');
+      this.game.hud.radio('ENGINEER CORPS: Avenue clear! Gas and weapons resupplied.');
     }
   }
 
@@ -284,30 +266,42 @@ export class Engineers {
     }
   }
 
-  update(dt) {
+  update(dt, realDt = dt) {
     const g = this.game, p = g.player;
+    if (this.mode === 'network') return;
+    if(this.signals){
+      this.signals.update(g);
+      return;
+    }
     this.moraleT = Math.max(0, this.moraleT - dt);
     this.alarmCD = Math.max(0, this.alarmCD - dt);
 
     if (this.mode === 'training') {
-      for (let i = 0; i < this.rings.length; i++) {
-        const r = this.rings[i];
-        r.mesh.rotation.z += dt * 0.8;
-        if (!r.cleared && p.pos.distanceTo(r.pos) < 5.5) {
-          r.cleared = true;
-          r.mesh.material = getEngMats().ringCleared;
-          this.ringsCleared++;
-          p.gas = Math.min(100, p.gas + 35);
-          g.audio.hookHit(r.pos, false);
-          g.vfx.impactRing(r.pos, p.vel, 5.5, 0x5be4ff, 0.25);
-          g.hud.toast(`RING ${this.ringsCleared}/${this.rings.length}<br><span style="font-size:17px">${Math.round(p.speed)} m/s</span>`, 0.9);
-          if (this.ringsCleared === this.rings.length) {
-            g.hud.radio('INSTRUCTOR: All aerial rings cleared! Outstanding momentum control.');
-            setTimeout(() => {
-              if (this.mode === 'training') this.spawnTrainingCourse();
-            }, 1500);
-          }
-        }
+      if (p.dead) return;
+      const course=this.trial;
+      if (course.finished) {
+        course.resetIn -= realDt;
+        if (course.resetIn <= 0) this.spawnTrainingCourse();
+        return;
+      }
+      const ring = this.rings[course.index];
+      ring.mesh.scale.setScalar(1+.035*Math.sin(g.elapsed*4));
+      if (!course.advance(p.pos, realDt)) return;
+      ring.cleared = true;
+      ring.mesh.material = getEngMats().ringCleared;
+      this.ringsCleared = course.index;
+      p.gas = Math.min(100, p.gas + 35);
+      g.audio.hookHit(ring.pos, false);
+      g.vfx.impactRing(ring.pos, p.vel, 5.5, 0xffd67a, 0.25);
+      if (course.finished) {
+        course.save(g.prefs);
+        g.audio.samples?.play('bell',null,1.4);
+        g.hud.toast(course.medal+' · '+clockTime(course.time)+(course.improved ? '<br><span style="font-size:17px">NEW PERSONAL BEST</span>' : ''), 3);
+      } else {
+        this.rings[course.index].mesh.material = getEngMats().ringGoal;
+        const d=course.difference;
+        const split=course.index===1 ? 'GO' : d==null ? Math.round(p.speed)+' m/s' : (d>0?'+':'')+d.toFixed(2)+'s';
+        g.hud.pop(ring.pos,split,'small');
       }
       return;
     }
@@ -316,6 +310,9 @@ export class Engineers {
       const c = this.cannons[i];
       c.recoil = damp(c.recoil, 0, 8, dt);
       c.barrel.position.z = -c.recoil;
+      if (!c.root.visible) continue;
+      animateEngineer(c.gunner,dt,g.elapsed,0,false,false,c.recoil);
+      if (g.cannon.mounted === c) continue;
       if (c.volleyTarget) {
         if (!c.volleyTarget.alive) {
           c.volleyTarget = null;
@@ -368,7 +365,9 @@ export class Engineers {
     const wasPinned = this.pinned;
     this.pinned = threatCount > 0;
     if (this.pinned && !wasPinned) g.audio.alarm();
-    const boost = this.moraleT > 0 ? 1.65 : 1.0;
+    const clear = g._waveDone && g.wave >= g.maxWave;
+    const escort = p.pos.distanceToSquared(this.convoyPos) < 32*32;
+    const boost = (this.moraleT > 0 ? 1.65 : 1.0) * (escort ? 1.28 : 1);
 
     if (this.pinned) {
       this.convoyHP = Math.max(0, this.convoyHP - Math.min(3.2, threatCount * 1.05) * dt);
@@ -382,16 +381,24 @@ export class Engineers {
       }
     } else {
       this.convoyHP = Math.min(100, this.convoyHP + 2.2 * dt);
-      const atGate = this.convoyPos.z >= this.convoyTargetZ - 0.5;
-      if (!atGate) {
-        const moveSpd = 6.2 * boost;
+      if (!this.atGate) {
+        const moveSpd = (clear ? 17 : 6.2) * boost;
         this.convoyPos.z = Math.min(this.convoyTargetZ, this.convoyPos.z + moveSpd * dt);
-        this.walkT += dt * moveSpd * 2.2;
-        for (const w of this.wheels) w.rotation.x += dt * moveSpd * 1.4;
+        if (this.atGate) {
+          g.hud.radio('We’re at the gate. Cover the engineers while they seal the breach!');
+          document.getElementById('obj').textContent = 'Protect the gate. Stay within 32 m to speed up repairs.';
+        }
+        this.walkT += dt * Math.min(17,moveSpd*2.2);
+        this.steamT=(this.steamT||0)-dt;
+        if (this.steamT<=0 && p.pos.distanceToSquared(this.convoyPos)<180*180) {
+          this.steamT=.21;
+          g.vfx.steam(_v.copy(this.convoyPos).add(_v2.set(0,3.75,-2.3)),.72,2);
+        }
+        for (const w of this.wheels) w.rotation.x += dt * moveSpd / .68;
       } else {
         this.walkT += dt * 5 * boost;
-        const waveCap = Math.min(1, g.wave / g.maxWave);
-        const rate = 0.032 * boost;
+        const waveCap = clear ? 1 : Math.min(.94, g.wave / g.maxWave);
+        const rate = (clear ? .21 : .032) * boost;
         this.sealProgress = Math.min(waveCap, this.sealProgress + rate * dt);
         g.world.setSealProgress(this.sealProgress);
         if (Math.random() < dt * 6) {
@@ -406,11 +413,7 @@ export class Engineers {
     this.convoyRing.material.color.setHex(this.pinned ? 0xff4d3a : this.moraleT > 0 ? 0x6dffb3 : 0xffd97a);
     for (let i = 0; i < this.squad.length; i++) {
       const f = this.squad[i];
-      const sw = this.pinned ? 0 : Math.sin(this.walkT + i * 1.6) * 0.55;
-      f.legs[0].rotation.x = sw;
-      f.legs[1].rotation.x = -sw;
-      f.tool.rotation.x = 0.5 + (this.convoyPos.z >= this.convoyTargetZ - 1 && !this.pinned ? Math.sin(g.elapsed * 9 + i) * 0.65 : 0);
-      f.root.position.set(f.ox, 0, f.oz);
+      animateEngineer(f,dt,g.elapsed,this.walkT,this.pinned,this.atGate);
     }
 
     if (p.pos.distanceTo(this.convoyPos) < 9.5 && !p.dead) {

@@ -81,6 +81,24 @@ export const STORY_CHAPTERS = [
     loreQuote: '“Dedicate your momentum. Lock the gate.”',
     loreBody: 'With the Engineer Convoy millimeters from locking the final timber-and-stone tier across the South Gate, the remaining Titans converged in a desperate surge. Capt. Reno, Sgt. Mira, and Cpl. Dax locked formation at your flank for one last run down the burning avenue of Halvard District.',
   },
+  {
+    id: 'ch6',
+    num: 'VI',
+    title: 'The Light We Owe',
+    arena: 'aqueduct',
+    weather: 'dawn',
+    waves: 3,
+    convoy: false,
+    signals: true,
+    boss: 'armored',
+    mix: { sprinter: 0.18, crawler: 0.1 },
+    subtitle: 'Light the three towers and clear a path for the refugees.',
+    unlockReward: { type: 'cloak', id: 'sunrise', label: 'Beacon Keeper’s Cloak' },
+    loreTitle: 'A Coat on the Bridge',
+    loreDate: '17th of Autumn, 05:12',
+    loreQuote: '“I told her to pack light. She took my good coat.”',
+    loreBody: 'The last cart through the gate carried a ledger with thirty names still uncrossed. Veya spotted her sister’s name halfway down the page. She climbed the old waterworks to watch for a column of lanterns. In the fog she could see only one. Three signal towers once guided the canal boats home. With a fast pilot and a little fuel, their lamps could mark the way across the high bridge.',
+  },
 ];
 
 export const BOSS_TYPES = ['armored', 'beast', 'warhammer', 'founder'];
@@ -93,7 +111,9 @@ export function waveDifficulty(mode, chapterIdx, wave, maxWave) {
 export function buildWavePlan(mode, chapterIdx, wave, maxWave, rnd = Math.random) {
   const d = waveDifficulty(mode, chapterIdx, wave, maxWave);
   const ch = mode === 'campaign' ? STORY_CHAPTERS[chapterIdx] : null;
-  const count = Math.round(Math.min(18, 5 + d * 1.6 + (wave - 1)));
+  // A relay gives the squad a moving objective. Keep the bridge clear enough
+  // to regroup on the next tower, even on the final boss wave.
+  const count = ch?.signals ? 5 + wave * 2 : Math.round(Math.min(18, 5 + d * 1.6 + (wave - 1)));
   const weights = {
     normal: 1,
     sprinter: 0.15 + d * 0.05,
@@ -118,7 +138,7 @@ export function buildWavePlan(mode, chapterIdx, wave, maxWave, rnd = Math.random
   return {
     types,
     boss,
-    aliveCap: Math.round(Math.min(10, 4 + d * 1.1)),
+    aliveCap: ch?.signals ? 4 + wave : Math.round(Math.min(10, 4 + d * 1.1)),
     groupGap: Math.max(2.2, 4.2 - d * 0.35),
   };
 }
@@ -135,6 +155,7 @@ export const ARENAS = [
   { id: 'town', name: 'Halvard Inner District', desc: 'Dense half-timbered avenues, clocktower & destructible rooftops.' },
   { id: 'forest', name: 'Forest of Giant Trees', desc: '90m towering redwoods built for high-altitude pendulum swings.' },
   { id: 'ramparts', name: 'South Gate Ramparts', desc: 'Open wall breach, cannon bastions & heavy siege sightlines.' },
+  { id: 'aqueduct', name: 'The Lost Aqueduct', desc: 'Beyond the wall. Dive through the arches or run along the spillway.' },
 ];
 
 export const WEATHERS = [
@@ -145,6 +166,7 @@ export const WEATHERS = [
 ];
 
 export const UNLOCK_RULES = {
+  'cloak:sunrise': { req: 'Complete Chapter VI', check: (p) => p.chaptersCleared.includes('ch6') },
   'cloak:crimson': { req: 'Complete Chapter I (or 8 total kills)', check: (p) => p.chaptersCleared.includes('ch1') || p.totalKills >= 8 },
   'cloak:obsidian': { req: 'Reach 15 total Titan kills', check: (p) => p.totalKills >= 15 },
   'cloak:ivory': { req: 'Reach a 4× kill streak', check: (p) => p.bestStreak >= 4 },

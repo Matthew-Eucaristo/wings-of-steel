@@ -1,3 +1,7 @@
+import { Crossing } from './entities/crossing.js';
+import { confine } from './field.js';
+import { findClearSpot } from './trials.js';
+import { STORY_CHAPTERS } from './progression.js';
 import { WALL_R } from './world.js';
 import * as THREE from 'three';
 import { Titan } from './titan.js';
@@ -11,10 +15,20 @@ const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3
 const BREACH_T = 4.6, END_T = 14.4;
 const CUTS = [3.7, 8.2, 11.4];
 const CAPS = [
-  [0.4, 3.4, 'HALVARD DISTRICT', 'A century behind the walls. A century of borrowed peace.'],
-  [5.0, 7.9, 'THE SOUTH GATE', '…until the sky split open.'],
-  [8.5, 11.1, 'BREACH DETECTED', 'Titans are pouring through. Escort the Engineer Convoy to seal the gate.'],
-  [11.7, 14.1, 'WINGS OF STEEL', 'Three wings at your flank. Draw blades and hold the line.'],
+  [0.3, 3.55, 'HALVARD DISTRICT', 'That bell used to call us home for supper.', 'home'],
+  [4.96, 7.86, 'THE SOUTH GATE', 'Tonight, it means the south gate’s gone.', 'gate'],
+  [8.34, 11.23, 'BREACH DETECTED', 'Get those engineers through the square!', 'engineers'],
+  [11.57, 14.22, 'WINGS OF STEEL', 'Blades out! Hold the line!', 'blades'],
+];
+
+const APPROACH = [
+  [.22,3.42,'AN HOUR AFTER THE SEAL','They sealed the gate an hour ago.','sealed'],
+  [3.82,7.29,'SIGNAL WARDEN VEYA','My sister’s still out there with the refugees.','family'],
+  [7.75,11.34,'THE LIGHT WE OWE','Light the three towers. Show them the way home.','torches'],
+];
+const CROSSING = [
+  [.24,3.53,'THE HIGH BRIDGE','Look! They’re crossing! All of them!','crossing'],
+  [3.93,8.1,'VEYA','There’s my sister. She’s carrying my coat.','sister'],
 ];
 
 function makeSteps(g) {
@@ -46,8 +60,10 @@ function makeSteps(g) {
       check: (s) => s.gasT > 0.4 || s.dashed,
     },
     {
-      title: 'Sever the Nape',
-      hint: 'Target acquired! Close in until <b class="r">[LMB] EXECUTE</b> appears, then slash at high speed.',
+      title: g.player.combatStyle === 'pistols' ? 'Hit the Nape' : 'Sever the Nape',
+      hint: g.player.combatStyle === 'pistols'
+        ? `Swing behind the target. Hold <kbd>LMB</kbd> to fire at the nape and tap <kbd>${k('reloadBlade')}</kbd> to reload.`
+        : 'Target acquired! Close in until <b class="r">[LMB] EXECUTE</b> appears, then slash at high speed.',
       enter: (st) => st.spawnTutorialTitan(),
       check: (s, p, gm) => gm.kills >= 1,
     },
@@ -62,11 +78,12 @@ export class Story {
     this.steps = [];
     this.el = { bars: $('bars'), cap: $('cap'), fade: $('fade'), skip: $('skip'), tut: $('tut') };
   }
-  get active() { return this.phase === 'intro'; }
-  allowWaves() { return this.phase === 'play'; }
+  get active() { return this.phase === 'intro' || this.phase === 'approach' || this.phase === 'crossing'; }
+  allowWaves() { return this.phase === 'play' && this.game.mode !== 'network'; }
 
   reset(phase = 'title') {
     const g = this.game;
+    this.game.audio.samples?.stopVoice();
     this.removeColossus();
     if (this.introTitans) {
       for (const ti of this.introTitans) {
@@ -76,6 +93,8 @@ export class Story {
       }
       this.introTitans = [];
     }
+    this.practiceTarget = null;
+    if(this.crossing)this.crossing.group.visible=false;
     this.phase = phase;
     this.t = 0; this.breached = false; this.colGone = false; this.cap = null;
     this.step = -1; this.doneT = 0; this.s = null; this.endYaw = undefined;
@@ -97,11 +116,12 @@ export class Story {
     $('title').classList.add('hidden');
     $('deploy').classList.add('hidden');
     if (mode === 'campaign' && withCutscene) {
-      this.startIntro();
+      if(g.engineers.signals)this.startApproach();
+      else this.startIntro();
     } else if (mode === 'training') {
       g.beginPlay(true);
       this.toPlay(true);
-      g.hud.radio('PROVING GROUNDS: Swing through the aerial rings and practice nape executions.');
+      g.hud.radio('Fly through the gold gate to start a timed run. Sparring targets are available below.');
     } else if (withTutorial) {
       g.beginPlay(true);
       this.startTutorial();
@@ -111,13 +131,113 @@ export class Story {
     }
   }
 
+  startApproach() {
+    const g=this.game;
+    this.phase='approach';
+    this.t=0;
+    this.el.bars.classList.add('on');
+    this.el.skip.classList.remove('hidden');
+    g.audio.samples?.play('bell',null,1.6);
+    g.cam.override=(cam)=>{
+      const t=this.t;
+      const k=ease(clamp(t/3.6,0,1));
+      if(t<3.6){
+        cam.position.set(13+19*k,42+17*k,439+k*19);
+        cam.lookAt(-3,29,384);
+        g.cam.fovOverride=52;
+      }else if(t<7.55){
+        const u=ease((t-3.6)/3.95);
+        cam.position.set(-31+28*u,9+18*u,523+16*u);
+        cam.lookAt(-8+11*u,25,580);
+        g.cam.fovOverride=55;
+      }else{
+        const u=ease(clamp((t-7.55)/4,0,1));
+        cam.position.set(-140+15*u,70+3*u,492+19*u);
+        cam.lookAt(-111+7*u,61+u,490);
+        g.cam.fovOverride=50;
+      }
+    };
+  }
+
+  startCrossing() {
+    const g=this.game;
+    this.phase='crossing';
+    this.t=0;
+    this.cap=null;
+    // Victory is recorded before the cut. Freeze combat during the crossing.
+    g.started=false;
+    g.cam.trauma=g.cam.execT=g.cam.hitJoltT=0;
+    this.crossing??=new Crossing(g.scene);
+    this.crossing.group.visible=true;
+    this.crossing.update(0);
+    this.el.bars.classList.add('on');
+    this.el.skip.classList.remove('hidden');
+    g.cam.override=(cam)=>{
+      const t=this.t;
+      const x=1.68*t;
+      if(t<3.7){
+        const u=ease(t/3.7);
+        cam.position.set(x+5,54-6*u,562+8*u);
+        cam.lookAt(x-8,43.6,578);
+        g.cam.fovOverride=56;
+      }else{
+        const u=ease(clamp((t-3.7)/4.7,0,1));
+        cam.position.set(x+2.7+u*1.89,43.52+.93*u,579.22+.65*u);
+        cam.lookAt(x-.51-u*.73,43.05+u*.21,578);
+        g.cam.fovOverride=43+u*7;
+      }
+    };
+  }
+
+  captions(cuts, captions){
+    const t=this.t;
+    let fade=Math.max(0,1-t/.62);
+    for(const cut of cuts)fade=Math.max(fade,1-Math.abs(t-cut)/.19);
+    this.el.fade.style.opacity=clamp(fade,0,1);
+    const cap=captions.find(([a,b])=>t>=a && t<=b);
+    if(cap!==this.cap){
+      this.cap=cap;
+      if(cap){
+        this.game.audio.samples?.say(cap[4],true);
+        this.el.cap.innerHTML='<h3>'+cap[2]+'</h3><p>'+cap[3]+'</p>';
+      }
+      this.el.cap.style.transitionDuration=cap ? '.32s':'.10s';
+      this.el.cap.classList.toggle('show',!!cap);
+    }
+  }
+
+  updateWaterworks(rdt){
+    const g=this.game, inp=g.input;
+    const end=this.phase==='crossing';
+    this.t+=rdt;
+    if(end)this.crossing.update(this.t);
+    g.engineers.signals.updateLights(g.elapsed);
+    this.captions(end?[3.7]:[3.6,7.55],end?CROSSING:APPROACH);
+    const skip=this.t>.4 && (inp.pressed('Space')||inp.pressed('Enter')||inp.mouse.lPressed);
+    if(!skip && this.t<(end?8.42:11.61))return;
+    this.reset('play');
+    if(end){
+      g.started=true;
+      g.showVictory();
+    } else {
+      g.beginPlay(this.wantTutorial);
+      if(this.wantTutorial)this.startTutorial();
+      else this.toPlay(false);
+    }
+  }
+
   startIntro() {
     const g = this.game;
+    g.audio.samples?.play('bell', null, 2.4);
     this.phase = 'intro'; this.t = 0; this.breached = false; this.introTitans = [];
+    this.game.audio.samples?.stopVoice();
     this.removeColossus(); this.colGone = false;
     g.world.breachPlug.visible = true;
     g.squad.reset(true);
     this.el.bars.classList.add('on'); this.el.skip.classList.remove('hidden');
+    this.endYaw = Math.atan2(-g.player.pos.x, WALL_R - g.player.pos.z);
+    g.cam.yaw = this.endYaw;
+    g.cam.computeAxes();
     g.cam.override = (cam) => this.shot(cam);
   }
 
@@ -127,38 +247,41 @@ export class Story {
     let fov = 54;
     if (t < CUTS[0]) {
       const k = seg(0, CUTS[0]);
-      cam.position.lerpVectors(V([76, 92, 30]), V([38, 72, 155]), k);
-      cam.lookAt(0, 28, 380);
+      // Let the bell and the pennants carry the opening line before revealing the district.
+      cam.position.lerpVectors(V([13, 37, -14]), V([37, 52, -43]), k);
+      cam.lookAt(-2 - 13*k, 36 - 6*k, 2 + 16*k);
+      fov = 52 + k*4;
     } else if (t < CUTS[1]) {
       const k = seg(CUTS[0], CUTS[1]);
-      cam.position.lerpVectors(V([-24, 15, 294]), V([-15, 13, 312]), k);
-      cam.lookAt(_a.set(0, lerp(28, 38, k), 380));
-      fov = 60;
+      cam.position.lerpVectors(V([-14, 9.5, 269]), V([-9, 11, 294]), k);
+      cam.lookAt(_a.set(-3, lerp(37, 50, k), 395));
+      fov = 58;
     } else if (t < CUTS[2]) {
       const k = seg(CUTS[1], CUTS[2]);
       const ti = this.introTitans[0];
-      cam.position.lerpVectors(V([22, 4.5, 314]), V([13, 5.2, 326]), k);
+      cam.position.lerpVectors(V([13, 3.7, 312]), V([3.2, 4.2, 324]), k);
       if (ti) ti.head.getWorldPosition(_a); else _a.set(0, 12, 355);
+      _a.y -= 2.7;
       cam.lookAt(_a);
-      fov = 56;
+      fov = 48;
     } else {
       const k = seg(CUTS[2], END_T - 0.15);
       const f = _b.set(Math.sin(this.endYaw), 0, Math.cos(this.endYaw));
       const r = _c.set(-f.z, 0, f.x);
-      const th = k * Math.PI * 0.92;
-      const rad = lerp(5.2, 0.35, k * k);
       cam.position.copy(p.pos)
-        .addScaledVector(f, Math.cos(th) * rad)
-        .addScaledVector(r, Math.sin(th) * rad * (1 - k));
-      cam.position.y += lerp(0.55, 0.72, k);
-      cam.lookAt(_a.copy(p.pos).addScaledVector(f, lerp(1, 24, k * k)).add({ x: 0, y: lerp(0.55, 0.72, k), z: 0 }));
-      fov = lerp(50, g.cam.baseFov, k);
+        .addScaledVector(f, lerp(-3.4, -1.3, k))
+        .addScaledVector(r, lerp(.94, .48, k));
+      cam.position.y += lerp(.01, .69, k);
+      _a.copy(p.pos).addScaledVector(f, lerp(.58, 12, k*k)).addScaledVector(r,.81);
+      _a.y += lerp(.41, 2.25, k);
+      cam.lookAt(_a);
+      fov = lerp(45, g.cam.baseFov, k*k);
     }
     g.cam.fovOverride = fov;
   }
 
   spawnColossus() {
-    const c = new Titan(this.game, new THREE.Vector3(0, 0, WALL_R + 24), { height: 90, passive: true, tone: '#7d4438' });
+    const c = new Titan(this.game, new THREE.Vector3(0, 0, WALL_R + 24), { height: 90, passive: true, tone: '#7d4438', seed: 88109, instant: true });
     c.heading = c.wanderH = Math.PI; c.root.rotation.y = Math.PI;
     c.setState('wander'); c.body.position.y = 0;
     this.colossus = c;
@@ -188,6 +311,7 @@ export class Story {
 
   endIntro() {
     const g = this.game;
+    this.game.audio.samples?.stopVoice();
     this.removeColossus();
     for (const ti of this.introTitans) { const i = g.titans.indexOf(ti); if (i >= 0) g.titans.splice(i, 1); ti.dispose(); }
     this.introTitans = [];
@@ -232,15 +356,25 @@ export class Story {
   spawnTutorialTitan() {
     const g = this.game, p = g.player;
     const f = g.cam.forwardFlat;
-    const pos = new THREE.Vector3(p.pos.x + f.x * 48, 0, p.pos.z + f.z * 48);
-    const ti = new Titan(g, pos, { height: 9.5, instant: true });
-    ti.heading = Math.atan2(p.pos.x - pos.x, p.pos.z - pos.z);
+    const desired = new THREE.Vector3(p.pos.x + f.x * 48, 0, p.pos.z + f.z * 48);
+    confine(desired,g.arena,44);
+    const pos = findClearSpot(g.world,desired.setY(4.5),4.2,true,g.arena).setY(0);
+    const ti = new Titan(g, pos, { height: 9.5, instant: true, passive: true });
+    ti.heading = ti.wanderH = Math.atan2(pos.x - p.pos.x, pos.z - p.pos.z);
+    ti.root.rotation.y = ti.heading;
+    ti.updateHitboxes();
+    this.practiceTarget = ti;
     g.titans.push(ti);
     g.audio.roar(pos, 9.5, 0.9);
   }
 
   retireTutorial() {
     const g = this.game;
+    if (this.practiceTarget?.alive) {
+      const i = g.titans.indexOf(this.practiceTarget);
+      if (i >= 0) { this.practiceTarget.dispose(); g.titans.splice(i,1); }
+    }
+    this.practiceTarget = null;
     g.prefs.fieldTutorial = false;
     savePrefs(g.prefs);
   }
@@ -249,7 +383,7 @@ export class Story {
     const g = this.game;
     this.retireTutorial();
     this.el.tut.classList.add('hidden');
-    g.hud.toast('OPERATION LIVE<br><span style="font-size:17px">Escort the Engineer Convoy to seal the South Gate!</span>', 2.4);
+    g.hud.toast('OPERATION LIVE<br><span>' + STORY_CHAPTERS[g.chapterIdx].subtitle + '</span>', 2.4);
     this.toPlay(false);
   }
 
@@ -257,17 +391,35 @@ export class Story {
     const g = this.game;
     this.phase = 'play';
     this.el.tut.classList.add('hidden');
-    g.squad.reset(g.mode !== 'training');
+    g.squad.reset(g.mode !== 'training' && g.mode !== 'network');
     g.waveT = quick ? 1.5 : 2.8;
-    if (g.mode === 'training') {
-      $('wave').textContent = 'PROVING GROUNDS';
-      $('obj').textContent = 'Fly through aerial rings and practice executions on sparring Titans.';
+    if (g.mode === 'network') return;
+    if(g.engineers.signals) {
+      const pos=g.player.pos;
+      const tower=g.engineers.signals.points[0];
+      g.cam.yaw=Math.atan2(tower.x-pos.x,tower.z-pos.z);
+      g.cam.pitch=Math.atan2(tower.y-pos.y-4,Math.hypot(tower.x-pos.x,tower.z-pos.z));
+      g.cam.computeAxes();
+      $('wave').textContent=STORY_CHAPTERS[g.chapterIdx].title.toUpperCase();
+      $('obj').textContent=g.engineers.signals.objective;
+    } else if (g.mode === 'training') {
+      const firstGate=g.engineers.trial.points[0];
+      g.cam.yaw=Math.atan2(firstGate.x-g.player.pos.x,firstGate.z-g.player.pos.z);
+      g.cam.pitch=Math.atan2(firstGate.y-g.player.pos.y,Math.hypot(firstGate.z-g.player.pos.z,firstGate.x-g.player.pos.x));
+      g.cam.computeAxes();
+      $('wave').textContent = g.engineers.trial.route.name.toUpperCase();
+      $('obj').textContent = 'Follow the gold gates or practice strikes on sparring Titans.';
     } else if (g.mode === 'endless') {
       $('wave').textContent = g.wave ? `WAVE ${g.wave}` : 'ENDLESS DEFENSE';
-      $('obj').textContent = 'Defend Halvard District against escalating Titan waves.';
+      if (g.arena === 'aqueduct') {
+        g.cam.yaw = .36;
+        g.cam.pitch = -.11;
+        g.cam.computeAxes();
+      }
+      $('obj').textContent = g.arena === 'aqueduct' ? 'Defend the aqueduct against incoming waves.' : 'Defend Halvard District against escalating Titan waves.';
     } else {
-      $('wave').textContent = g.wave ? `PHASE ${g.wave} / ${g.maxWave}` : 'OPERATION SOUTH GATE';
-      $('obj').textContent = 'Escort the Engineer Convoy until the South Gate is sealed.';
+      $('wave').textContent = g.wave ? `PHASE ${g.wave} / ${g.maxWave}` : STORY_CHAPTERS[g.chapterIdx].title.toUpperCase();
+      $('obj').textContent = g.engineers.mode === 'campaign' ? 'Escort the Engineer Convoy until the South Gate is sealed.' : STORY_CHAPTERS[g.chapterIdx].subtitle;
     }
   }
 
@@ -275,16 +427,29 @@ export class Story {
 
   update(rdt) {
     const g = this.game, inp = g.input;
+    if(this.phase==='crossing'||this.phase==='approach')return this.updateWaterworks(rdt);
     if (this.phase === 'intro') {
       this.t += rdt;
       const t = this.t;
-      if (this.endYaw === undefined) { const p = g.player.pos; this.endYaw = Math.atan2(-p.x, 380 - p.z); }
       if (!this.breached && t >= BREACH_T) this.breach();
       if (!this.colossus && !this.colGone && t >= CUTS[0] && t < CUTS[1]) this.spawnColossus();
       const c = this.colossus;
       if (c) {
         c.heading = c.wanderH = Math.PI;
-        c.update(rdt); c.root.position.set(0, 0, WALL_R + 24); c.speed = 0;
+        // Anticipate the impact, follow through into the opening, recover.
+        // Animate directly so navigation cannot steer the actor off its mark.
+        const wind = ease(clamp((t-CUTS[0])/.56,0,1));
+        const hit = ease(clamp((t-BREACH_T+.37)/.41,0,1));
+        const recoil = ease(clamp((t-BREACH_T-.18)/1.68,0,1));
+        const reach = hit*(1-recoil);
+        c.root.position.z = WALL_R + 24 - reach*5;
+        c.aimArm(1,_a.set(lerp(-22,-4,hit), 77+wind*14-hit*47, 399 - hit*32), 1-.87*recoil, true);
+        c.aimArm(0,_a.set(24,56,380), .63 - recoil*.54,true);
+        c.animate(rdt, -.12*wind+.51*hit-.32*recoil);
+        c.head.rotation.x += .17-.33*reach;
+        c.head.rotation.y = -.1+.23*reach;
+        c.jaw.position.y = c.jawY0 - c.jawDrop * Math.sin(recoil*Math.PI);
+        c.updateHitboxes();
         if (this.breached && Math.random() < rdt * 24) {
           c.head.getWorldPosition(_a);
           g.vfx.steam(_a.add(_b.set((Math.random() - 0.5) * 14, (Math.random() - 0.3) * 10, (Math.random() - 0.5) * 8)), 8.5, 2.8);
@@ -294,15 +459,7 @@ export class Story {
       if (this.breached && t < CUTS[2] && Math.random() < rdt * 32) {
         g.vfx.steam(_a.set((Math.random() - 0.5) * 32, Math.random() * 44, 372 + Math.random() * 12), 6.5, 2.8);
       }
-      let fade = t < 0.7 ? 1 - t / 0.7 : 0;
-      for (const cut of CUTS) fade = Math.max(fade, 1 - Math.abs(t - cut) / 0.2);
-      this.el.fade.style.opacity = clamp(fade, 0, 1);
-      const cap = CAPS.find((cc) => t >= cc[0] && t <= cc[1]);
-      if (cap !== this.cap) {
-        this.cap = cap;
-        if (cap) this.el.cap.innerHTML = `<h3>${cap[2]}</h3><p>${cap[3]}</p>`;
-        this.el.cap.classList.toggle('show', !!cap);
-      }
+      this.captions(CUTS,CAPS);
       const skip = t > 0.5 && (inp.pressed('Space') || inp.pressed('Enter') || inp.mouse.lPressed);
       if (t >= END_T || skip) this.endIntro();
       return;

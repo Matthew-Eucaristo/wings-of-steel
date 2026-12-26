@@ -1,3 +1,4 @@
+import { Arms } from './arms.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -6,22 +7,16 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 
-const SanitizeShader = {
-  uniforms: { tDiffuse: { value: null } },
-  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
-  fragmentShader: `
-    uniform sampler2D tDiffuse;
-    varying vec2 vUv;
-    float clean(float x){ return (x >= 0.0 && x <= 32.0) ? x : (x > 32.0 ? 32.0 : 0.0); }
-    void main(){
-      vec4 c = texture2D(tDiffuse, vUv);
-      gl_FragColor = vec4(clean(c.r), clean(c.g), clean(c.b), 1.0);
-    }`,
-};
+import { AtmospherePass } from './atmosphere.js';
+import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
+
+const clampTime = (time,last) => Math.max(0, Math.min(.05, time-(last??time)));
 
 const GradeShader = {
   uniforms: {
     tDiffuse: { value: null },
+    uMotion: { value: 1 },
+    uGrain: { value: 1 },
     uTime: { value: 0 },
     uSpeed: { value: 0 },
     uHurt: { value: 0 },
@@ -34,7 +29,7 @@ const GradeShader = {
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
   fragmentShader: `
     uniform sampler2D tDiffuse;
-    uniform float uTime, uSpeed, uHurt, uFlash, uImpact, uBlood, uMood;
+    uniform float uGrain, uMotion, uTime, uSpeed, uHurt, uFlash, uImpact, uBlood, uMood;
     uniform vec2 uRes;
     varying vec2 vUv;
     float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -47,10 +42,10 @@ const GradeShader = {
       vec2 c = uv - 0.5;
       float r = length(c);
       float edgeMask = smoothstep(0.14, 0.72, r);
-      float blur = (uSpeed * 0.017 + uImpact * 0.017) * edgeMask;
-      float ca = (0.0007 + uSpeed * 0.0018 + uHurt * 0.004 + uImpact * 0.005) * r;
+      float blur = (uSpeed * 0.017 + uImpact * 0.017) * edgeMask * uMotion;
+      float ca = (0.0007 + uSpeed * 0.0018 + uHurt * 0.004 + uImpact * 0.005) * r * uMotion;
       vec3 col;
-      if (uSpeed > 0.02 || uHurt > 0.02 || uImpact > 0.02) {
+      if (uMotion > 0. && (uSpeed > 0.02 || uHurt > 0.02 || uImpact > 0.02)) {
         vec3 s0 = safeSample(uv);
         vec3 s1 = safeSample(uv - c * (blur * 0.35));
         vec3 s2 = safeSample(uv - c * (blur * 0.70));
@@ -70,7 +65,7 @@ const GradeShader = {
       col = clamp(col, vec3(0.0), vec3(1.0));
       float contrast = 0.28 + uImpact * 0.16;
       col = col * col * (3.0 - 2.0 * col) * contrast + col * (1.0 - contrast);
-      if (uImpact > 0.01 || uSpeed > 0.38) {
+      if (uMotion > 0. && (uImpact > 0.01 || uSpeed > 0.38)) {
         float ang = atan(c.y, c.x);
         float rays = abs(sin(ang * 44.0 + floor(uTime * 24.0) * 1.7));
         float lineMask = smoothstep(0.91, 0.994, rays) * smoothstep(0.32, 0.78, r);
@@ -83,19 +78,42 @@ const GradeShader = {
       }
       col *= 1.0 - smoothstep(0.56, 1.04, r) * 0.28;
       col += vec3(1.0, 0.93, 0.84) * (uFlash * 0.3);
-      col += (hash(uv * uRes + fract(uTime) * 100.0) - 0.5) * 0.016;
+      col += (hash(uv * uRes + fract(uTime) * 100.0) - 0.5) * 0.013 * uGrain;
       gl_FragColor = vec4(clamp(col, vec3(0.0), vec3(1.0)), 1.0);
     }`,
 };
 
+// In r170 RenderPass clears depth on the previously bound framebuffer.
+// Bind our actual destination before clearing so this also works when
+// intermediate post effects are switched off.
+class EquipmentPass extends RenderPass {
+  render(renderer, write, read, dt, mask) {
+    renderer.setRenderTarget(this.renderToScreen ? null : read);
+    super.render(renderer, write, read, dt, mask);
+  }
+}
+
 export class Post {
-  constructor(renderer, scene, camera) {
+  constructor(renderer, scene, camera, world) {
     this.renderer = renderer;
-    this.maxPR = 1.5;
+    this.maxPR = renderer.getPixelRatio();
     this.composer = new EffectComposer(renderer);
-    this.composer.addPass(new RenderPass(scene, camera));
-    this.sanitize = new ShaderPass(SanitizeShader);
-    this.composer.addPass(this.sanitize);
+    this.composer.setPixelRatio(1);
+    this.worldPass = new RenderPass(scene, camera);
+    this.composer.addPass(this.worldPass);
+    for (const rt of [this.composer.renderTarget1, this.composer.renderTarget2]) {
+      rt.depthTexture = new THREE.DepthTexture(rt.width, rt.height, THREE.UnsignedIntType);
+    }
+    this.air = new AtmospherePass(camera, world);
+    this.composer.addPass(this.air);
+    // Composite first-person equipment after depth-based fog and AO. Its own
+    // camera keeps hands clear of walls and stable across gameplay FOV changes.
+    this.world = world;
+    this.arms = new Arms(world);
+    this.view = new EquipmentPass(this.arms.scene,this.arms.camera);
+    this.view.clear = false;
+    this.view.clearDepth = true;
+    this.composer.addPass(this.view);
     this.bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.24, 0.5, 1.05);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
@@ -103,21 +121,51 @@ export class Post {
     this.composer.addPass(this.grade);
     this.fxaa = new ShaderPass(FXAAShader);
     this.composer.addPass(this.fxaa);
+    this.smaa = new SMAAPass(1, 1);
+    this.composer.addPass(this.smaa);
+    this.smaa.enabled = false;
     this.u = this.grade.uniforms;
     this.resize();
   }
+  configure(prefs, quality) {
+    const { aa, ao, mist, bloom, motion, grain } = prefs;
+    this.air.enabled = quality > 0 && !this.world.gameRef?.cam?.customizing;
+    this.air.uniforms.ambient.value = ao !== 'off' ? [0, .7, 1][quality] : 0;
+    this.air.uniforms.horizonAO.value = quality>0 && ao==='gtao';
+    this.air.reflections = quality > 0 && prefs.reflections;
+    this.air.uniforms.volume.value = quality > 0 && mist;
+    this.bloom.enabled = quality > 0 && bloom;
+    this.fxaa.enabled = aa === 'fxaa' || (aa === 'smaa' && quality === 0);
+    this.smaa.enabled = aa === 'smaa' && quality > 0;
+    this.u.uMotion.value = motion && !prefs.comfort ? 1 : 0;
+    this.u.uGrain.value = grain ? 1 : 0;
+  }
   resize() {
-    const pr = Math.min(devicePixelRatio, this.maxPR || 1.5);
-    this.composer.setPixelRatio(pr);
-    this.composer.setSize(innerWidth, innerHeight);
+    const pr = this.maxPR;
+    this.arms.camera.aspect = innerWidth / innerHeight;
+    this.arms.camera.updateProjectionMatrix();
+
     const w = Math.max(1, Math.floor(innerWidth * pr));
     const h = Math.max(1, Math.floor(innerHeight * pr));
+    // The composer uses physical pixels. Fractional dimensions such as
+    // 1365 × 0.65 would otherwise resize the depth texture on each frame.
+    this.composer.setSize(w, h);
     this.bloom.resolution.set(w, h);
     this.u.uRes.value.set(w, h);
     this.fxaa.material.uniforms.resolution.value.set(1 / w, 1 / h);
   }
   render(t) {
     this.u.uTime.value = t;
-    this.composer.render();
+    const g=this.world.gameRef;
+    const fp=g.cam.isFP();
+    const root=g.player.model.root;
+    const visible=root.visible;
+    this.view.enabled=fp && !g.cannon.mounted;
+    if (this.view.enabled) this.arms.update(g,clampTime(t,this.lastTime));
+    this.lastTime=t;
+    if (fp) root.visible=false;
+    this.renderer.info.reset();
+    try { this.composer.render(); }
+    finally { root.visible=visible; }
   }
 }

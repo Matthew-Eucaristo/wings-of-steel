@@ -1,6 +1,13 @@
+import { clearStrike, WINDUP } from './combat/evade.ts';
+import { Chase, resolveStructures } from './navigation.js';
+import { confine } from './field.js';
+import { batchSentinel } from './entities/articulation.js';
+import { buildSentinel, adjustDetail, disposeDetail } from './entities/distance.js';
 import * as THREE from 'three';
+import { kit } from './entities/armor.js';
 import { Capsule } from './collision.js';
 import { clamp, damp, lerp, rand, randSign, mulberry32, angleDiff, mergeStaticMeshes } from './util.js';
+import { napeHealth, napeArmor, BOSS_HIT_CAP } from './combat/vitals.js';
 import { skinTextures } from './textures.js';
 import { BOSS_TYPES } from './progression.js';
 import { createLimbStatus, createRagdollState, initTitanRagdoll, stepTitanRagdoll, applyLocationalInjury, regenLimbStatus } from './combat/anatomy.ts';
@@ -15,7 +22,7 @@ function getSharedMats() {
     eye: new THREE.MeshStandardMaterial({ color: '#efe8da', roughness: 0.12 }),
     abnEye: new THREE.MeshStandardMaterial({ color: '#ff9068', emissive: '#ff3b14', emissiveIntensity: 0.95, roughness: 0.2 }),
     socket: new THREE.MeshStandardMaterial({ color: '#241311', roughness: 0.92 }),
-    gum: new THREE.MeshStandardMaterial({ color: '#5e1611', roughness: 0.55 }),
+    gum: new THREE.MeshStandardMaterial({ color: '#311014', roughness: 0.55 }),
     wound: new THREE.MeshStandardMaterial({ color: '#7a0b08', emissive: '#a81810', emissiveIntensity: 0.55, roughness: 0.35 }),
     rock: new THREE.MeshStandardMaterial({ color: '#746b60', roughness: 0.95 }),
     iris: ['#3a2a1a', '#2c3a30', '#4a3a22'].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.1 })),
@@ -33,7 +40,7 @@ const _q = new THREE.Quaternion();
 const DOWN = new THREE.Vector3(0, -1, 0);
 
 export const TITAN_NAMES = { sprinter: 'Sprinter', normal: 'Standard', abnormal: 'Abnormal', tank: 'Brute', armored: 'Armored', crawler: 'Stalker', beast: 'Siege Hurler', warhammer: 'Forge Sentinel', founder: 'Sovereign' };
-export const BOSS_HIT_CAP = 0.4;
+export { BOSS_HIT_CAP };
 
 const SKIN_TONES = ['#b09a8e', '#a89184', '#9c877d', '#b8a59a', '#8e7a70', '#ab968b', '#a2938b'];
 
@@ -75,7 +82,7 @@ function skinMaterial(tone) {
 
 function limbGeo(len, r0, r1, bulge = 0.15, bulgeAt = 0.3, seg = 14, bulge2 = 0, bulge2At = 0.72) {
   const pts = [];
-  const N = 22;
+  const N = 14;
   pts.push(new THREE.Vector2(0.001, 0.02 * len));
   for (let i = 0; i <= N; i++) {
     const t = i / N;
@@ -110,9 +117,9 @@ export class Titan {
     this.heading = Math.random() * Math.PI * 2;
     this.walkPhase = 0;
     this.speed = 0;
-    this.napeHP = this.type === 'founder' ? 920 : isBoss ? 680 : isTank ? 560 : isCrawler ? 140 : isSprinter ? 160 : this.type === 'abnormal' ? 280 : 250;
+    this.napeHP = napeHealth(this.type);
     this.hp = this.napeHP;
-    this.maxArmor = isArmored ? 620 : this.type === 'warhammer' ? 420 : 0;
+    this.maxArmor = napeArmor(this.type);
     this.armor = this.maxArmor;
     this.limbs = createLimbStatus();
     this.ragdoll = createRagdollState();
@@ -133,7 +140,7 @@ export class Titan {
     this.guardT = 0;
     this.leapVel = new THREE.Vector3();
     this.leapAir = false;
-    this.stuckT = 0; this.detour = 0; this.detourDir = 1;
+    this.stuckT = 0; this.chase=new Chase();
     this.steamT = 0;
     this.deadT = 0;
     this.footPrev = [0, 0];
@@ -227,7 +234,7 @@ export class Titan {
     napeScar.visible = false;
     this.napeScar = napeScar;
     keepSet.add(napeScar);
-    if (isBoss) {
+    if (this.maxArmor > 0) {
       const np = mk(new THREE.BoxGeometry(1.15, 1.05, 0.46), S.armor, neck);
       np.position.set(0, 0.42, -0.46);
       np.rotation.x = 0.18;
@@ -263,6 +270,7 @@ export class Titan {
       }
       const pupil = mk(new THREE.SphereGeometry(0.024 * hs, 6, 6), S.dark, head); pupil.scale.set(1, 1, 0.4); pupil.position.set(sx * 0.28 * hs + look, 0.6 * hs, 0.765 * hs);
       const lid = mk(new THREE.SphereGeometry(0.12 * hs, 10, 6, 0, Math.PI * 2, 0, Math.PI * (0.42 + this.r() * 0.08)), mat, head); lid.position.copy(eye.position); lid.rotation.x = 0.38;
+      keepSet.add(lid);
       (this.lids ||= []).push(lid);
     }
     const grinW = lerp(0.62, 0.95, P.grin);
@@ -275,14 +283,14 @@ export class Titan {
       for (const row of [0, 1]) {
         const th = (0.115 + this.r() * 0.02) * hs * (0.7 + sideFalloff * 0.3);
         const tooth = mk(new THREE.BoxGeometry(0.072 * hs, th, 0.05 * hs), S.teeth, head);
-        const rad = 0.68 * hs;
-        const yC = row === 0 ? 0.31 * hs + th / 2 : 0.31 * hs - th / 2;
-        tooth.position.set(Math.sin(a) * rad, yC, Math.cos(a) * rad + 0.045 * hs);
+        const rad = 0.756 * hs;
+        const yC = row === 0 ? 0.21 * hs + th / 2 : 0.195 * hs - th / 2;
+        tooth.position.set(Math.sin(a) * rad * 0.82, yC, Math.cos(a) * rad + 0.05 * hs);
         tooth.rotation.y = a;
         tooth.rotation.x = row === 0 ? 0.05 : -0.05;
       }
     }
-    if (P.hair > 0.32) {
+    if (P.hair > 0.32 && !this.isBoss) {
       const cap = mk(new THREE.SphereGeometry(0.84 * hs, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), isBoss ? S.armor : hairM, head);
       cap.scale.set(0.92, 1.05, 1.02); cap.position.set(0, 0.66 * hs, -0.07 * hs); cap.rotation.x = -0.34;
       for (let i = 0; i < 9; i++) {
@@ -340,6 +348,17 @@ export class Titan {
     mergeStaticMeshes(root, keepSet);
     const shadowMats = new Set([mat, S.armor, S.rock, hairM]);
     root.traverse((o) => { if (o.isMesh) o.castShadow = shadowMats.has(o.material); });
+    kit(this);
+    this.batches=batchSentinel(this,keepSet);
+    this.distanceMesh = buildSentinel(this);
+  }
+
+  selectDetail(camera, quality) {
+    const pin = this.heldRock?.visible || this.armCut[0] > 0 || this.armCut[1] > 0 || this.deadT > 0;
+    adjustDetail(this, this.body, camera, quality, this.height, 3.65, pin);
+    if (this.distanceMesh.visible) {
+      this.distanceMesh.material.emissive.setRGB(this.warnGlow * .8 + this.hitFlash, this.hitFlash * .32, .025 * this.hitFlash);
+    }
   }
 
   makeHitboxes() {
@@ -385,9 +404,18 @@ export class Titan {
     this.state = s;
     this.stateT = 0;
     this.didStrike = false;
+    this.evaded = false;
     this.whooshed = false;
     this.nearMissed = false;
     if (this.heldRock) this.heldRock.visible = false;
+  }
+
+  finishAttack(cooldown) {
+    this.cooldown = cooldown;
+    if (this.evaded) {
+      this.guardT = 0;
+      this.stagger(this.isBoss ? 1.15 : 1.85);
+    } else this.setState('chase');
   }
 
   aimArm(i, target, w, ik = false) {
@@ -459,6 +487,7 @@ export class Titan {
       if (this.isBoss) dmg = Math.min(dmg, Math.round(this.napeHP * BOSS_HIT_CAP));
       if (dmg >= this.hp) {
         if (this.napeScar) this.napeScar.visible = true;
+        this.hp = 0;
         this.die(dir);
         return { result: 'kill', dealt: dmg };
       }
@@ -512,13 +541,13 @@ export class Titan {
   }
 
   threatInfo() {
-    if (!this.alive) return null;
+    if (!this.alive || this.evaded) return null;
     const t = this.stateT;
-    if (this.state === 'swipe') return { kind: 'swipe', windup: Math.min(1, t / (0.95 * 0.48)), active: t > 0.95 * 0.48 && t < 0.95 * 0.82 };
-    if (this.state === 'slam') return { kind: 'slam', windup: Math.min(1, t / (1.15 * 0.82)), active: t > 1.15 * 0.78 && t < 1.15 * 0.9 };
+    if (this.state === 'swipe') return { kind: 'swipe', windup: Math.min(1, t / WINDUP.swipe), active: t > WINDUP.swipe && t < 0.95 * 0.82 };
+    if (this.state === 'slam') return { kind: 'slam', windup: Math.min(1, t / WINDUP.slam), active: t > 1.15 * 0.78 && t < 1.15 * 0.9 };
     if (this.state === 'throw') return { kind: 'throw', windup: Math.min(1, t / (1.25 * 0.76)), active: false };
-    if (this.state === 'reach') return { kind: 'grab', windup: Math.min(1, t / (1.45 * 0.42)), active: t > 1.45 * 0.42 && t < 1.45 * 0.84 };
-    if (this.state === 'leap') return { kind: 'leap', windup: Math.min(1, t / 0.45), active: t >= 0.45 };
+    if (this.state === 'reach') return { kind: 'grab', windup: Math.min(1, t / WINDUP.reach), active: t > WINDUP.reach && t < 1.45 * 0.84 };
+    if (this.state === 'leap') return { kind: 'leap', windup: Math.min(1, t / WINDUP.leap), active: t >= WINDUP.leap };
     if (this.lunge > 0) return { kind: 'lunge', windup: 1, active: true };
     return null;
   }
@@ -527,7 +556,6 @@ export class Titan {
     this.alive = false;
     this.squadMarked = false;
     this.setState('dead');
-    this.fallDir = dir && dir.lengthSq() > 1e-4 ? Math.atan2(dir.x, dir.z) : this.root.rotation.y;
     initTitanRagdoll(this, dir);
     if (this.game.player.grabbedBy === this) this.game.player.releaseGrab(this);
   }
@@ -576,6 +604,14 @@ export class Titan {
       }
     }
 
+    if (this.huntId !== undefined && this.alive) {
+      this.speed = 0;
+      this.heading = 0;
+      this.animate(dt,0);
+      this.updateHitboxes();
+      return;
+    }
+    if (!this.alive) { this.updateDead(dt); return; }
     if (this.regen > 0) this.regen -= dt;
     else {
       this.hp = Math.min(this.napeHP, this.hp + dt * (this.state === 'flee' ? 42 : this.isBoss ? 5 : 16));
@@ -621,9 +657,6 @@ export class Titan {
         g.vfx.debris(pos, 8, 8);
         g.vfx.dust(pos, s * 3, 14);
       }
-    } else if (this.state === 'dead') {
-      this.updateDead(dt);
-      return;
     } else if (this.state === 'kneel') {
       this.legCut -= dt;
       if (this.legCut <= 0) this.setState('chase');
@@ -665,7 +698,7 @@ export class Titan {
         const hp = this.handPos(side, this._hand);
         _v.set(Math.sin(this.heading), 0, Math.cos(this.heading));
         g.world.destroyNear(hp, 2.2 * s, 95, _v);
-        if (!p.dead && p.invuln <= 0 && hp.distanceTo(p.pos) < 1.55 * s + 0.8) {
+        if (!p.dead && p.invuln <= 0 && hp.distanceTo(p.pos) < 1.55 * s + 0.8 && !this.evaded && clearStrike(g.world.col, this, p)) {
           const committed = ((p.slashT > 0.05 && p.slashT < 0.95) || p.spin > 0) && p.vel.length() > 14;
           if (!committed) {
             this.didStrike = true;
@@ -680,7 +713,7 @@ export class Titan {
           }
         }
       }
-      if (t >= 1) { this.setState('chase'); this.cooldown = rand(1.1, 2.2); }
+      if (t >= 1) this.finishAttack(rand(1.1, 2.2));
     } else if (this.state === 'leap') {
       wantHeading = Math.atan2(toPlayer.x, toPlayer.z);
       if (this.stateT < 0.45) {
@@ -699,9 +732,15 @@ export class Titan {
         }
         this.leapVel.y -= 28 * dt;
         pos.addScaledVector(this.leapVel, dt);
+        if(resolveStructures(this,dt,true)){
+          this.leapVel.x*=.18;
+          this.leapVel.z*=.18;
+          this.leapVel.y=Math.min(0,this.leapVel.y);
+        }
+        confine(pos,g.arena,24);
         this.body.position.y = 0;
         lean = 0.72;
-        if (!p.dead && p.invuln <= 0 && !this.didStrike && pos.distanceTo(p.pos) < 2.2 * s + 1.2) {
+        if (!p.dead && p.invuln <= 0 && !this.didStrike && pos.distanceTo(p.pos) < 2.2 * s + 1.2 && !this.evaded && clearStrike(g.world.col, this, p)) {
           const committed = ((p.slashT > 0.05 && p.slashT < 0.95) || p.spin > 0) && p.vel.length() > 14;
           if (!committed) {
             this.didStrike = true;
@@ -719,9 +758,8 @@ export class Titan {
           g.vfx.dust(pos, 4.5 * s, 16);
           g.audio.fall(pos, this.height * 0.7);
           g.world.destroyNear(pos, 3.2 * s, 110, this.leapVel);
-          this.setState('chase');
+          this.finishAttack(1.4);
           this.leapCD = rand(5.5, 9.0);
-          this.cooldown = 1.4;
         }
       }
     } else if (this.state === 'slam') {
@@ -746,12 +784,12 @@ export class Titan {
         g.audio.fall(impactPt, this.height);
         g.cam.shake(clamp(1 - impactPt.distanceTo(p.pos) / 85, 0.15, 0.85));
         g.world.destroyNear(impactPt, 4.2 * s);
-        if (!p.dead && p.invuln <= 0 && p.pos.distanceTo(impactPt) < 8.5 * s && p.pos.y < 6.5 * s) {
+        if (!p.dead && p.invuln <= 0 && p.pos.distanceTo(impactPt) < 8.5 * s && p.pos.y < 6.5 * s && !this.evaded && clearStrike(g.world.col, this, p, impactPt) && clearStrike(g.world.col, this, p)) {
           _v2.subVectors(p.pos, impactPt).setY(0.85).normalize();
           p.knockback(_v2, 19, 16);
         }
       }
-      if (t >= 1) { this.setState('chase'); this.cooldown = rand(1.8, 3.0); }
+      if (t >= 1) this.finishAttack(rand(1.8, 3.0));
     } else if (this.state === 'throw') {
       const dur = 1.25;
       const t = this.stateT / dur;
@@ -770,7 +808,7 @@ export class Titan {
         if (!this.didStrike && this.armCut[1] <= 1.2) {
           this.didStrike = true;
           const launchPt = this.handPos(1, this._hand);
-          g.spawnBoulder?.(launchPt, chasePos, 1.05 * s);
+          g.spawnBoulder?.(launchPt, chasePos, 1.05 * s, this);
           g.audio.boulderThrow(launchPt);
         }
       }
@@ -796,7 +834,7 @@ export class Titan {
         }
         if (this.armCut[i] <= 1.2 && t > 0.42 && t < 0.84 && !p.grabbedBy && p.invuln <= 0 && !p.dead) {
           const hp = this.handPos(i, this._hand);
-          if (hp.distanceTo(p.pos) < 1.1 * s + 0.55) {
+          if (hp.distanceTo(p.pos) < 1.1 * s + 0.55 && !this.evaded && clearStrike(g.world.col, this, p)) {
             const speed = p.vel.length();
             const committed = ((p.slashT > 0.05 && p.slashT < 0.95) || p.spin > 0) && speed > 10;
             if (committed) {
@@ -810,10 +848,10 @@ export class Titan {
             } else { p.grab(this); this.setState('grab'); }
           }
         }
-        if (t >= 1) { this.setState('chase'); this.cooldown = rand(1.4, 2.8); }
+        if (t >= 1) this.finishAttack(rand(1.4, 2.8));
       } else {
         if (this.state !== 'chase') this.setState('chase');
-        wantHeading = Math.atan2(toT.x, toT.z);
+        wantHeading = this.chase.aim(g.world.navigation,pos,chasePos,dt,this);
         const baseSpd = isCrawler ? 11.2 : isSprinter ? 9.8 : abn ? 8.2 : isBoss ? 4.4 : isTank ? 2.2 : 3.3;
         targetSpeed = baseSpd * Math.sqrt(s) * (chasingPlayer && distH < reach * 1.25 ? 0.38 : 1);
         lean = isCrawler ? 0.82 : isSprinter ? 0.48 : abn ? 0.55 : isBoss ? 0.22 : 0.08;
@@ -824,7 +862,7 @@ export class Titan {
         for (let k = 0; k < 2; k++) if (p.hooks[k].state === 'attached' && p.hooks[k].owner === this) hookedIn = true;
         this.hookedT = hookedIn ? (this.hookedT || 0) + dt : 0;
         const tokenFree = g.activeAttackers() < 2;
-        if (this.hookedT > 2.2 && tokenFree && this.armCut[0] + this.armCut[1] < 2.4 && !attackCommitted && playerDistH < reach * 1.6) {
+        if (this.hookedT > 2.2 && clearStrike(g.world.col, this, p) && tokenFree && this.armCut[0] + this.armCut[1] < 2.4 && !attackCommitted && playerDistH < reach * 1.6) {
           this.hookedT = 0;
           const local = this.root.worldToLocal(_v.copy(p.pos));
           this.grabSide = local.x > 0 ? 1 : 0;
@@ -837,7 +875,7 @@ export class Titan {
         } else if (tokenFree && (isTank || isBoss || (abn && Math.random() < 0.25)) && this.throwCD <= 0 && distH > 38 && distH < 145 && this.armCut[1] <= 1.2) {
           this.setState('throw');
           g.audio.roar(pos, this.height, 0.65);
-        } else if (tokenFree && !p.dead && playerDistH < reach * 1.18 && pyRel < this.height * 1.02 && pyRel > -2 && this.cooldown <= 0 && !attackCommitted) {
+        } else if (tokenFree && !p.dead && playerDistH < reach * 1.18 && pyRel < this.height * 1.02 && pyRel > -2 && this.cooldown <= 0 && !attackCommitted && clearStrike(g.world.col, this, p)) {
           const local = this.root.worldToLocal(_v.copy(p.pos));
           this.grabSide = local.x > 0 ? 1 : 0;
           if (this.armCut[this.grabSide] > 1.2) this.grabSide = 1 - this.grabSide;
@@ -874,10 +912,9 @@ export class Titan {
           g.audio.whoosh(pos, s * 1.4);
         }
       }
-      if (this.detour > 0) { this.detour -= dt; wantHeading += this.detourDir * 1.2; }
     }
     if (this.lunge > 0) {
-      this.lunge -= dt;
+      this.lunge = Math.max(0,this.lunge-dt);
       targetSpeed = isBoss ? 17 : 20;
       lean = isBoss ? 0.6 : 0.85;
     }
@@ -885,6 +922,10 @@ export class Titan {
     const dh = Math.atan2(Math.sin(wantHeading - this.heading), Math.cos(wantHeading - this.heading));
     this.heading += clamp(dh, -turnRate * dt, turnRate * dt);
     if (this.state === 'kneel' || this.state === 'emerge' || this.state === 'grab' || this.state === 'slam' || this.state === 'throw' || this.state === 'leap') targetSpeed = 0;
+    if(this.state==='chase' && !this.lunge){
+      // Let a heavy fighter plant its feet before entering a sharp turn.
+      targetSpeed*=.14+.86*Math.max(0,Math.cos(dh));
+    }
     this.speed = damp(this.speed, targetSpeed, 3.2, dt);
     const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
     const bx = pos.x, bz = pos.z;
@@ -896,7 +937,10 @@ export class Titan {
     const moved = Math.hypot(pos.x - bx, pos.z - bz);
     if (this.speed > 0.5 && moved < this.speed * dt * 0.3) {
       this.stuckT += dt;
-      if (this.stuckT > 1.2) { this.detour = 2.5; this.detourDir = randSign(); this.stuckT = 0; }
+      if (this.stuckT > .66) {
+        this.chase.revision=-1;
+        this.stuckT=0;
+      }
     } else this.stuckT = Math.max(0, this.stuckT - dt);
     this.root.rotation.y = this.heading;
     this.animate(dt, lean);
@@ -911,28 +955,7 @@ export class Titan {
   avoid(dt) {
     const pos = this.root.position;
     const rad = 1.2 * this.s;
-    const crushScale = this.type === 'armored' || this.type === 'tank' ? 1.45 : 1.05;
-    for (let i = 0; i < this.game.world.obstacles.length; i++) {
-      const o = this.game.world.obstacles[i];
-      if (o.dead) continue;
-      const dx = pos.x - o.x, dz = pos.z - o.z;
-      const rr = o.r + rad;
-      const d2 = dx * dx + dz * dz;
-      if (d2 >= rr * rr) continue;
-      if (o.house && !o.house.dead && o.h < this.height * crushScale && d2 < rr * rr * 0.68) {
-        const push = _v.set(Math.sin(this.heading), 0, Math.cos(this.heading));
-        const power = (this.type === 'armored' || this.lunge > 0 ? 220 : 85) * dt * 4;
-        if (this.game.world.damageHouse(o.house, pos, push, power)) {
-          this.game.onHouseDown(o.house, pos);
-        }
-        continue;
-      }
-      if (d2 > 1e-6) {
-        const d = Math.sqrt(d2);
-        pos.x += (dx / d) * (rr - d) * Math.min(1, dt * 8);
-        pos.z += (dz / d) * (rr - d) * Math.min(1, dt * 8);
-      }
-    }
+    resolveStructures(this,dt);
     for (let i = 0; i < this.game.titans.length; i++) {
       const t = this.game.titans[i];
       if (t === this || !t.alive) continue;
@@ -945,8 +968,7 @@ export class Titan {
         pos.z += (dz / d) * (rr - d) * 0.5 * Math.min(1, dt * 6);
       }
     }
-    const R = Math.hypot(pos.x, pos.z);
-    if (R > 362) { pos.x *= 362 / R; pos.z *= 362 / R; }
+    confine(pos, this.game.arena, 24);
   }
 
   animate(dt, lean) {
@@ -961,6 +983,9 @@ export class Titan {
       if (d < 100) this.game.audio.step(this.root.position, this.height);
     }
     const amp = clamp(this.speed / (1.7 * s), 0, 1.4);
+    const idle = Math.max(0,1-amp);
+    const breath = Math.sin(this.game.elapsed*1.7 + this.seed*.13)*idle;
+    const carriage = this.type === 'crawler' ? .6 : this.type === 'tank' ? .33 : .215;
     const kneel = this.state === 'kneel' ? clamp(this.stateT * 3, 0, 1) * (this.legCut > 0.5 ? 1 : clamp(this.legCut * 2, 0, 1)) : 0;
     this.kneelW = damp(this.kneelW || 0, kneel, 6, dt);
     const k = this.kneelW;
@@ -970,10 +995,14 @@ export class Titan {
       this.thighs[i].rotation.set(lerp(-sw * 0.45 * amp, -1.45, k), 0, sg * 0.03);
       this.knees[i].rotation.x = lerp(Math.max(0, Math.sin(ph + (i ? Math.PI : 0) + 1.2)) * 0.9 * amp + 0.05, 1.55, k);
       this.ankles[i].rotation.x = lerp(-0.1 * amp * sw, -0.3, k);
-      const swing = abn ? Math.sin(ph * 2 + i * 2) * 1.25 * amp - 0.35 : sw * 0.3 * amp;
+      const swing = abn ? Math.sin(ph * 2 + i * 2) * .87 * amp - .42 :
+        sw * .51 * amp + .045*breath + .055*Math.sin(ph*2+i*2);
       const cut = this.armCut[i] > 1.2;
-      this.shoulders[i].rotation.set(swing - (abn ? 0.55 : 0) + k * -0.7, 0, (i ? -1 : 1) * (0.12 + (abn ? 0.45 : 0) + k * 0.2));
-      this.elbows[i].rotation.set(-0.25 - (abn ? 0.55 : 0) - (cut ? -0.3 : 0), 0, 0);
+      this.shoulders[i].rotation.set(swing - (abn ? .42 : 0) - k*.7,
+        -sg*(.11+.026*breath), -sg*(carriage+.032*breath+(abn ? .26 : 0)+k*.2));
+      this.wrists[i].rotation.z=sg*(.08+.07*breath);
+      this.wrists[i].rotation.x=.17+Math.cos(ph+i*Math.PI)*.12*amp;
+      this.elbows[i].rotation.set(-.28 - (abn ? .55 : 0) + (cut ? .26 : 0) - Math.max(0,-sw)*amp*.19,sg*.13,sg*.08);
     }
     if (this.blind > 0 && this.armCut[0] <= 1.2) {
       this.shoulders[0].rotation.set(-2.25, 0.35, 0.45);
@@ -996,7 +1025,6 @@ export class Titan {
       this.hips.position.y += Math.sin(br * 1.7) * 0.06 * idleW;
     }
     const p = this.game.player;
-    this.head.updateMatrixWorld(true);
     const hl = this.neck.worldToLocal(_v.copy(p.pos));
     const yaw = clamp(Math.atan2(hl.x, hl.z), -1.1, 1.1);
     const pitch = clamp(-Math.atan2(hl.y - 0.8, Math.hypot(hl.x, hl.z)), -0.7, 0.5);
@@ -1050,7 +1078,6 @@ export class Titan {
     stepTitanRagdoll(this, dt);
     const dead = clamp((t - 1.5) / 6, 0, 1);
     this.mat.userData.u.uDead.value = dead;
-    this.root.updateMatrixWorld(true);
     if (t > 1.2) {
       this.steamT -= dt;
       if (this.steamT <= 0) {
@@ -1066,12 +1093,15 @@ export class Titan {
     if (t > 6.5) {
       const shrink = clamp((t - 6.5) / 5.5, 0, 1);
       this.body.scale.setScalar(this.s * (1 - shrink * 0.5));
-      this.body.position.y = -shrink * 2 * s;
+      this.body.position.y = lerp(this.ragdoll.restHeight, -2*s, shrink);
     }
+    this.updateHitboxes();
     if (t > 12) this.remove = true;
   }
 
   dispose() {
+    disposeDetail(this.distanceMesh);
+    for(const batch of this.batches)batch.skeleton.dispose();
     this.game.scene.remove(this.root);
     this.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
     this.mat.dispose();

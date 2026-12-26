@@ -48,7 +48,7 @@ export function tryLandingRoll(player: any, impactSpeed: number): boolean {
   if (_v.lengthSq() < 1) _v.copy(g.cam.forwardFlat);
   _v.normalize();
   pk.rollDir.copy(_v);
-  const rollBoost = clamp(impactSpeed * 0.48, 8, 19);
+  const rollBoost = Math.max(Math.hypot(player.vel.x, player.vel.z)*0.92, clamp(impactSpeed * 0.48, 8, 19));
   player.vel.x = _v.x * rollBoost;
   player.vel.z = _v.z * rollBoost;
   g.vfx.dust(player.pos, 2.2, 8);

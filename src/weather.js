@@ -1,0 +1,170 @@
+import { shelterGLSL } from './shelter.js';
+import { asset } from './assets.js';
+import * as THREE from 'three';
+import { mulberry32 } from './util.js';
+
+// Preserve the physical sun and PMREM lighting. A panorama replaces the
+// separate billboard clouds and is blended across the longitude seam.
+export function paintSky(world) {
+  // The PMREM prepass has already compiled the original Sky material.
+  // Give the live sky a distinct program, then invalidate its shader cache.
+  const sky = world.sky.material;
+  sky.needsUpdate = true;
+  const map = new THREE.TextureLoader().load(asset('sky.webp'), () => {
+    sky.uniforms.cloudMix.value = 1;
+  });
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
+  sky.uniforms.cloudMap = { value: map };
+  sky.uniforms.cloudMix = { value: 0 };
+  sky.uniforms.storm = world.wet;
+  sky.uniforms.skyTime = world.uniformsTime;
+  sky.fragmentShader =
+    `
+    uniform sampler2D cloudMap;
+    uniform float storm, skyTime, cloudMix;
+    ` +
+    sky.fragmentShader.replace(
+      'gl_FragColor = vec4( retColor, 1.0 );',
+      `
+      float u = fract(uv.x + .16 + skyTime * (.00038 + storm*.001));
+      float v = .516 + (.5 - uv.y) * 1.34;
+      vec3 clouds = texture2D(cloudMap,vec2(u,v)).rgb;
+      float seam = smoothstep(.436,.5,abs(u-.5));
+      clouds = mix(clouds,texture2D(cloudMap,vec2(1.-u,v)).rgb,seam*.5);
+      float haze = 1.-smoothstep(.02,.3,direction.y);
+      vec3 dusk = clouds * (1.16 + .28 * haze);
+      vec3 rain = vec3(.5,.64,.79) * (.08 + .44 * dot(clouds, vec3(.3,.6,.1)));
+      vec3 skyColor = mix(dusk,rain,storm);
+      float blend = cloudMix * (1.-smoothstep(.85,1.,direction.y)) * (1.-.6*smoothstep(.957,1.,cosTheta));
+      gl_FragColor = vec4(mix(retColor,skyColor,blend * .87),1.);
+    `,
+    );
+}
+
+function precipitation(random, time) {
+  const count = 4600;
+  const positions = new Float32Array(count * 6);
+  for (let i = 0; i < count; i++) {
+    const x = random() * 56,
+      y = random() * 36,
+      z = random() * 56;
+    positions.set([x, y, z, x, y, z], i * 6);
+  }
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { time, uShelter: { value: null } },
+    transparent: true,
+    depthWrite: false,
+    vertexShader: `
+      uniform float time;
+      ${shelterGLSL}
+      varying float alpha;
+      void main() {
+        float end = float(gl_VertexID % 2);
+        vec3 wind = vec3(3.6+sin(time*.8),-27.,1.7);
+        vec3 halfBox = vec3(28.,18.,28.);
+        vec3 d = mod(position+vec3(time*3.6,time*wind.y,time*1.7)-cameraPosition+halfBox,2.*halfBox)-halfBox;
+        alpha = (.14 + .14 * end) * (1.-smoothstep(10.,27.,length(d))) * smoothstep(.5,2.,length(d));
+        vec3 q = cameraPosition + d + wind * (end*.029);
+        float roof = textureLod(uShelter,shelterUV(q.xz),0.).g*127.5;
+        alpha *= smoothstep(roof-.2,roof+.3,q.y);
+        gl_Position = projectionMatrix*viewMatrix*vec4(q,1.);
+      }`,
+    fragmentShader: `varying float alpha; void main(){gl_FragColor=vec4(.63,.8,1.,alpha);}`,
+  });
+  const rain = new THREE.LineSegments(geom, mat);
+  rain.frustumCulled = false;
+  return rain;
+}
+
+// Place blades on a wrapping grid in world space. Only the outer edge
+// recycles, under a smooth height fade, with no per-frame instance uploads.
+function meadow(random, time, wet) {
+  const g = new THREE.InstancedBufferGeometry();
+  // A tuft is a bent centre blade plus four leaner leaves. World-space
+  // wrapping gives a fixed memory cost regardless of the playable area.
+  const blades = [
+    -0.037, 0, 0, 0.037, 0, 0, 0.014, 0.62, 0.035, -0.014, 0.62, 0.035, 0, 1, 0.145, -0.095, 0, 0.02, -0.01, 0,
+    0.02, -0.27, 0.78, 0.09, 0.01, 0, -0.06, 0.09, 0, -0.06, 0.24, 0.67, -0.15, 0.02, 0, -0.09, 0.02, 0, -0.01,
+    0.13, 0.82, -0.32, -0.035, 0, 0.01, -0.035, 0, 0.085, -0.087, 0.69, 0.24,
+  ];
+  g.setAttribute('position', new THREE.Float32BufferAttribute(blades, 3));
+  g.setIndex([0, 1, 2, 0, 2, 3, 3, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
+  const count = 36000,
+    seeds = new Float32Array(count * 4);
+  for (let i = 0; i < count; i++)
+    seeds.set([random() * 76, random() * 76, random() * 6.28, 0.15 + random() * 0.48], i * 4);
+  g.setAttribute('seed', new THREE.InstancedBufferAttribute(seeds, 4));
+  g.instanceCount = count;
+  const mat = new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    uniforms: { time, wet, uShelter: { value: null }, light: { value: new THREE.Color() } },
+    vertexShader: `
+      ${shelterGLSL}
+      attribute vec4 seed;
+      uniform float time, wet;
+      uniform vec3 light;
+      varying vec3 tint;
+      void main() {
+        vec2 delta = mod(seed.xy-cameraPosition.xz+38.,76.)-38.;
+        vec2 xz = delta+cameraPosition.xz;
+        float r = length(xz);
+        bool outer = distance(xz,vec2(0.,604.)) < 230. && xz.y>401.;
+        bool pool = (abs(xz.y-578.)<11. && abs(xz.x)<42.) || (abs(xz.x+112.)<9. && abs(xz.y-668.)<51.) || length(xz-vec2(64.,701.))<42.;
+        if((!outer && (r<213. || r>375. || (xz.y>0. && abs(xz.x)<14.))) || (outer && pool)){
+          gl_Position=vec4(2.,2.,2.,1.);
+          return;
+        }
+        vec2 shade = textureLod(uShelter,shelterUV(xz),0.).rg;
+        vec2 aq = xz - vec2(0.,604.);
+        float road = min(abs(length(aq)-115.),min(abs(aq.y+31.),abs(aq.x-5.+sin(aq.y*.03)*9.)));
+        float wear = outer ? smoothstep(1.65,5.1,road) : 1.;
+        float gust = sin(xz.x*.35)*cos(xz.y*.62);
+        if(shade.g>.01 || wear<.01){
+          gl_Position=vec4(2.,2.,2.,1.);
+          return;
+        }
+        float h = seed.w * (1.-smoothstep(21.,37.,length(delta))) * (.83+.5*gust);
+        vec3 p = position;
+        p.xz *= seed.w*1.44;
+        p.xz = mat2(cos(seed.z),sin(seed.z),-sin(seed.z),cos(seed.z))*p.xz;
+        p.x += p.y*p.y*.12*(.36+wet+sin(time*2.5+xz.x*.64+xz.y*.41));
+        p.y *= h * wear;
+        float slope = mix(.55,1.,smoothstep(-209.,-178.,xz.y));
+        vec3 tip = mix(vec3(.097,.35,.032),vec3(.22,.44,.08),seed.w+gust*.43);
+        tint = mix(vec3(.032,.089,.012),tip,position.y)*light*vec3(.85,1.18,1.)*slope*(.69+gust*.2+seed.w*.3);
+        tint *= 1.-.76*shade.r;
+        gl_Position=projectionMatrix*viewMatrix*vec4(p+vec3(xz.x,0.,xz.y),1.);
+      }`,
+    fragmentShader: `varying vec3 tint; void main(){gl_FragColor=vec4(tint,1.);}`,
+  });
+  const grass = new THREE.Mesh(g, mat);
+  grass.frustumCulled = false;
+  return grass;
+}
+
+export class Weather {
+  constructor(world) {
+    const random = mulberry32(4511);
+    this.rain = precipitation(random, world.uniformsTime);
+    this.fill = new THREE.Color();
+    this.grass = meadow(random, world.uniformsTime, world.wet);
+    for (const mesh of [this.rain, this.grass]) mesh.material.uniforms.uShelter.value = world.shelter.texture;
+    world.scene.add(this.rain, this.grass);
+    this.rain.visible = this.grass.visible = false;
+  }
+  update(world, game) {
+    if (!game) return;
+    const p = game.cam.camera.position;
+    const density = [0.25, 0.62, 1][game.quality];
+    this.rain.visible = world.atmosphere === 'storm' && !game.cam.customizing;
+    this.rain.geometry.setDrawRange(0, 2 * Math.floor(4600 * density));
+    this.grass.visible = game.prefs.foliage && Math.hypot(p.x, p.z) > 172 && p.y < 42;
+    this.grass.geometry.instanceCount = Math.floor(36000 * density);
+    const light = this.grass.material.uniforms.light.value;
+    light.copy(world.sun.color).multiplyScalar(world.sun.intensity * 0.18);
+    light.add(this.fill.copy(world.hemi.color).multiplyScalar(0.36));
+  }
+}

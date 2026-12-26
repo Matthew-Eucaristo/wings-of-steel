@@ -126,7 +126,7 @@ export class Squad {
     g.audio.flareLaunch();
     g.audio.squadAck();
 
-    let tgt = p.lock?.alive ? p.lock : null;
+    let tgt = p.grabbedBy?.alive ? p.grabbedBy : p.lock?.alive ? p.lock : null;
     if (!tgt && p.aim?.collider?.owner?.alive) tgt = p.aim.collider.owner;
     if (!tgt) {
       const camDir = g.cam.forward;
@@ -165,17 +165,20 @@ export class Squad {
       this.focusTarget = null;
       this.focusT = 0;
       this.rallyT = 9.0;
+      g.audio.samples?.say('rally');
       this.cmdCD = 15;
       g.vfx.signalFlare(p.pos, 'green');
       p.gas = Math.min(100, p.gas + 38);
-      p.blade = Math.min(100, p.blade + 35);
+      if (p.combatStyle === 'pistols') p.pistols.reserveMags = Math.min(8,p.pistols.reserveMags + 2);
+      else p.blade = Math.min(100, p.blade + 35);
       p.hp = Math.min(100, p.hp + 20);
+      p.treat();
       if (p.spears < p.classDef.spears + p.mods.maxSpearBonus) p.spears++;
       if (g.engineers) {
         g.engineers.moraleT = 8.0;
         g.engineers.convoyHP = Math.min(100, g.engineers.convoyHP + 15);
       }
-      g.hud.radio('SGT. MIRA: Regrouping on your six! Gas, blades & spear resupplied.');
+      g.hud.radio('SGT. MIRA: Regrouping on your six! Gas, weapons & spears resupplied.');
     }
     return true;
   }
@@ -318,7 +321,7 @@ export class Squad {
       return;
     }
 
-    const activeMode = g.mode !== 'training' || g.titans.length > 0;
+    const activeMode = g.mode !== 'training' && g.mode !== 'network';
     this.cmdCD = Math.max(0, this.cmdCD - dt);
     this.rallyT = Math.max(0, this.rallyT - dt);
     if (this.focusTarget) {
@@ -442,6 +445,7 @@ export class Squad {
       m.quat.slerp(_q, 1 - Math.exp(-9 * dt));
 
       m.model.update(dt, m.pos, m.quat, {
+        camera: g.cam.camera, quality: g.prefs.quality,
         grounded: false,
         speed: spd,
         vel: m.vel,

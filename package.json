@@ -8,15 +8,22 @@
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0 --port 4173",
     "typecheck": "tsc --noEmit",
-    "verify": "node scripts/verify.mjs"
+    "verify": "node scripts/verify.mjs",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "portable": "npm run build && node scripts/portable.mjs",
+    "relay": "node server/relay.mjs"
   },
   "dependencies": {
-    "three": "^0.170.0"
+    "@fontsource/cinzel": "^6.0.0",
+    "@fontsource/rajdhani": "^6.0.0",
+    "lucide": "^1.96.0",
+    "three": "^0.170.0",
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@types/three": "^0.170.0",
     "typescript": "^5.8.3",
-    "vite": "^6.4.5"
+    "vite": "^6.4.6"
   },
   "allowScripts": {
     "esbuild@0.25.12": true

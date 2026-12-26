@@ -1,0 +1,114 @@
+// Three recreates its WebGL state on a restored context. CPU-backed meshes
+// and textures are uploaded again lazily, while PMREM must be baked again.
+function notice(title, message, retry = true) {
+  document.getElementById('error-title').textContent = title;
+  document.getElementById('error-message').textContent = message;
+  document.getElementById('retry-load').classList.toggle('hidden', !retry);
+  const dialog = document.getElementById('render-error');
+  if (!dialog.open) dialog.showModal();
+}
+
+// WebGL objects cannot be deleted from a different context. Release the old
+// renderer listeners while it is still lost. Three will allocate new backing
+// storage for these same JS objects the first time it renders them again.
+function releaseStorage(game) {
+  const { post, world } = game;
+  const ao = post.air.gtao;
+  const targets = [
+    post.composer.renderTarget1,
+    post.composer.renderTarget2,
+    post.smaa.edgesRT,
+    post.smaa.weightsRT,
+    post.bloom.renderTargetBright,
+    ...post.bloom.renderTargetsVertical,
+    ...post.bloom.renderTargetsHorizontal,
+    ao?.gtaoRenderTarget,
+    ao?.pdRenderTarget,
+    ao?.normalRenderTarget,
+    world.envRT,
+  ];
+  for (const target of targets) target?.dispose();
+  world.sun.shadow.dispose();
+  world.sun.shadow.map = world.sun.shadow.mapPass = null;
+  const geometries = new Set(),
+    materials = new Set(),
+    textures = new Set();
+  const include = (m) => {
+    if (m) materials.add(m);
+  };
+  for (const scene of [game.scene, post.arms.scene, game.drill.scene, game.wardrobe?.scene]) {
+    scene?.traverse((object) => {
+      if (object.geometry) geometries.add(object.geometry);
+      if (Array.isArray(object.material)) object.material.forEach(include);
+      else include(object.material);
+      if (object.isInstancedMesh) object.dispose();
+      if (object.skeleton?.boneTexture) textures.add(object.skeleton.boneTexture);
+    });
+  }
+  for (const geometry of geometries) geometry.dispose();
+  for (const material of materials) {
+    for (const value of Object.values(material)) if (value?.isTexture) textures.add(value);
+    material.dispose();
+  }
+  for (const texture of textures) texture.dispose();
+}
+
+export function launch(Game) {
+  const canvas = document.getElementById('c');
+  document.getElementById('retry-load').onclick = () => location.reload();
+  const loading = document.getElementById('loading');
+  let game, timer;
+  try {
+    game = new Game();
+    window.game = game;
+  } catch (err) {
+    loading.textContent = '';
+    const reason = /webgl|context/i.test(String(err))
+      ? 'This game needs WebGL 2. Enable graphics acceleration in your desktop browser, restart it and try again.'
+      : 'The game could not finish loading. Reload the page to try again. Your saved progress is kept on this device.';
+    notice('Could not start', reason);
+    console.error(err);
+    return;
+  }
+  canvas.addEventListener('webglcontextlost', (event) => {
+    event.preventDefault();
+    game.contextLost = true;
+    game.unlock();
+    if (game.drill.session) game.drill.exit();
+    game.audio.ctx?.suspend().catch(() => {});
+    notice('Graphics interrupted', 'Reconnecting to the graphics device. The game is paused.', false);
+    releaseStorage(game);
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      notice(
+        'Connection interrupted',
+        'The graphics device is still unavailable. Reload to restart the game. This ends the current session.',
+      );
+    }, 8000);
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    clearTimeout(timer);
+    try {
+      game.world.bakeEnvironment();
+      game.post.air.uniforms.tSun.value = null;
+      game.post.air.uniforms.tAmbient.value = null;
+      const map = game.scene.environment;
+      game.post.arms.scene.environment = map;
+      if (game.drill.scene) game.drill.scene.environment = map;
+      if (game.wardrobe) game.wardrobe.scene.environment = map;
+      game.renderer.setSize(innerWidth, innerHeight);
+      game.cam.resize();
+      game.post.resize();
+      game.clock.getDelta();
+      game.contextLost = false;
+      game.audio.ctx?.resume().catch(() => {});
+      document.getElementById('render-error').close();
+    } catch (e) {
+      console.error(e);
+      notice(
+        'Restart required',
+        'Unable to restore graphics. Reload the game to continue from your last saved progress.',
+      );
+    }
+  });
+}

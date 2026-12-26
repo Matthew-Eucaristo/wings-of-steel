@@ -1,3 +1,12 @@
+import { launch } from './recovery.js';
+import { Wardrobe } from './wardrobe.js';
+import { PrecisionRange } from './range.js';
+import { sector, reinforcementSite } from './field.js';
+import { upgradesFor } from './combat/upgrades.js';
+import { course, findClearSpot } from './trials.js';
+import { bindPointer } from './controls.js';
+import { defaults, bindGraphics } from './graphics.js';
+import { bindMenu } from './menu.js';
 import * as THREE from 'three';
 import { World } from './world.js';
 import { Player } from './player.js';
@@ -15,6 +24,7 @@ import { createRayHit } from './collision.js';
 import { STORY_CHAPTERS, ARENAS, WEATHERS, BOSS_TYPES, defaultProgress, isChapterUnlocked, isCosmeticUnlocked, unlockHint, buildWavePlan, suggestedChapter } from './progression.js';
 import { MultiplayerClient } from './net/multiplayer.js';
 import { ShifterAbilities } from './entities/shifters.ts';
+import { canCounter, reflect } from './combat/counters.ts';
 import { CannonController } from './combat/cannonControl.ts';
 import { clamp, damp, lerp, rand, easeOutQuart, loadPrefs, savePrefs, DEFAULT_BINDS, BIND_LABELS, formatKey } from './util.js';
 
@@ -22,20 +32,9 @@ const _v = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
 const _boulderHit = createRayHit();
 
-const UPGRADE_POOL = [
-  { id: 'blade', title: 'Ultrahard Steel', desc: 'Blade durability +30% & slash damage +15%', apply: (p) => { p.mods.bladeSaver *= 0.72; p.mods.damageBonus *= 1.15; } },
-  { id: 'turbine', title: 'Dual Vector Turbine', desc: 'Momentum boost & air turn agility +18%', apply: (p) => { p.mods.thrustBonus *= 1.18; } },
-  { id: 'hook', title: 'High-Torque Winch', desc: 'Cable speed +28% & grapple range +25m', apply: (p) => { p.mods.hookSpeedBonus *= 1.28; p.mods.hookRangeBonus += 25; } },
-  { id: 'spear', title: 'Ordnance Rack', desc: '+2 Thunder Spear capacity & full restock', apply: (p) => { p.mods.maxSpearBonus += 2; p.spears = p.maxSpears; } },
-  { id: 'valve', title: 'Pressure Regulator', desc: 'Gas consumption -25% & +1 spare canister', apply: (p) => { p.mods.gasSaver *= 0.75; p.gasCylinders = Math.min(6, p.gasCylinders + 1); p.gas = 100; } },
-  { id: 'spin', title: 'Spiral Mastery', desc: 'Spiral Slash charge rate +45%', apply: (p) => { p.mods.spinRateBonus *= 1.45; } },
-  { id: 'medic', title: 'Field Medic Kit', desc: 'Full heal now & vitals recover 2× faster', apply: (p) => { p.mods.regenBonus *= 2; p.hp = 100; } },
-  { id: 'reach', title: 'Lunge Harness', desc: 'Nape execution lock-on range +8m', apply: (p) => { p.mods.execRangeBonus += 8; } },
-];
-
 const DEATH_TIPS = {
   eaten: (k) => `When grabbed, mash LMB / ${k('reel')} fast — or mark the titan with ${k('command')} so your squad cuts you free.`,
-  swat: () => 'Titan limbs glow orange right before they strike. Boost sideways or climb above their reach, then dive on the nape.',
+  swat: (k) => `Tap ${k('boost')} + ${k('left')} or ${k('right')} on EVADE to slip past a strike. Rally with ${k('command')} away from a target to treat injuries.`,
   crash: (k) => `Air-brake with ${k('back')} + ${k('boost')} before walls. Tap ${k('reel')} right as you hit a wall to wall-kick away unharmed.`,
   convoy: (k) => `Titans within 20m pin the convoy. Mark the closest one with ${k('command')} — squad and cannons focus it while you go for the nape.`,
   district: (k) => `Bring titans down before they wade through the houses. Mark big ones with ${k('command')} for artillery support.`,
@@ -58,23 +57,37 @@ class Input {
         this.rebinding(e.code);
         return;
       }
+      if (!game.locked && !game.story?.active) return;
       if (['Space', 'Tab', 'KeyQ', 'KeyE'].includes(e.code)) e.preventDefault();
       if (!this.keys.has(e.code)) this.edge.add(e.code);
       this.keys.add(e.code);
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
-    addEventListener('blur', () => { this.keys.clear(); this.mouse.l = this.mouse.r = false; });
     addEventListener('mousedown', (e) => {
       if (!game.locked) return;
-      if (e.button === 0) { this.mouse.l = true; this.mouse.lPressed = true; }
+      if (e.button === 0) { this.buttonDown = this.mouse.l = true; this.mouse.lPressed = true; }
       if (e.button === 2) this.mouse.r = true;
     });
-    addEventListener('mouseup', (e) => { if (e.button === 0) this.mouse.l = false; if (e.button === 2) this.mouse.r = false; });
-    addEventListener('contextmenu', (e) => e.preventDefault());
+    addEventListener('mouseup', (e) => { if (e.button === 0) this.buttonDown = this.mouse.l = false; if (e.button === 2) this.mouse.r = false; });
+    addEventListener('contextmenu', (e) => { if (game.locked) e.preventDefault(); });
     addEventListener('mousemove', (e) => { if (game.locked) { this.mouse.dx += e.movementX; this.mouse.dy += e.movementY; } });
   }
-  pollGamepad() {
-    const p = navigator.getGamepads?.()[0];
+  clear() {
+    this.keys.clear();
+    this.padActions.clear();
+    this.padKeys.clear();
+    this.buttonDown = this.padSlash = this.mouse.l = this.mouse.r = false;
+    this.endFrame();
+  }
+  pollGamepad(dt) {
+    const dx = +this.key('ArrowRight') - +this.key('ArrowLeft');
+    const dy = +this.key('ArrowDown') - +this.key('ArrowUp');
+    this.mouse.dx += dx * 1060 * dt;
+    this.mouse.dy += dy * 860 * dt;
+    let p;
+    try { p = navigator.getGamepads?.()[0]; }
+    catch { return; } // Unavailable if the frame's permissions policy disallows gamepads.
+    if (!p && !this.padActions.size && !this.padKeys.size && !this.padSlash) return;
     const nextK = new Set();
     const nextA = new Set();
     if (p) {
@@ -95,11 +108,15 @@ class Input {
         if (bt[13]?.pressed) { nextA.delete('spear'); nextK.add('Digit2'); }
         if (bt[15]?.pressed) { nextA.delete('command'); nextK.add('Digit3'); }
       }
-      this.mouse.dx += Math.abs(ax[2] || 0) > dead ? ax[2] * 17 : 0;
-      this.mouse.dy += Math.abs(ax[3] || 0) > dead ? ax[3] * 14 : 0;
+      this.mouse.dx += Math.abs(ax[2] || 0) > dead ? ax[2] * 1020 * dt : 0;
+      this.mouse.dy += Math.abs(ax[3] || 0) > dead ? ax[3] * 840 * dt : 0;
       const slash = !!bt[2]?.pressed;
       if (slash && !this.padSlash) this.mouse.lPressed = true;
-      this.mouse.l = slash; this.padSlash = slash;
+      this.mouse.l = !!this.buttonDown || slash;
+      this.padSlash = slash;
+    } else {
+      this.mouse.l = !!this.buttonDown;
+      this.padSlash = false;
     }
     for (const k of nextK) if (!this.padKeys.has(k)) this.edge.add(k);
     for (const a of nextA) if (!this.padActions.has(a)) this.padEdge.add(a);
@@ -126,12 +143,14 @@ class Input {
 class Game {
   constructor() {
     this.prefs = loadPrefs({
+      ...defaults,
       quality: 2,
       sensMult: 1.0,
       fov: 75,
       volume: 0.8,
       musicVol: 0.65,
       sfxVol: 0.9,
+      ambience: 0.65,
       invertY: false,
       music: true,
       shake: true,
@@ -146,14 +165,13 @@ class Game {
       appearance: { ...DEFAULT_APPEARANCE },
       binds: { ...DEFAULT_BINDS },
       progress: defaultProgress(),
-    });
-    this.prefs.appearance = { ...DEFAULT_APPEARANCE, ...(this.prefs.appearance || {}) };
-    this.prefs.progress = { ...defaultProgress(), ...(this.prefs.progress || {}) };
+    }, APPEARANCE_PRESETS);
 
     const canvas = document.getElementById('c');
     const renderer = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }));
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
     renderer.setSize(innerWidth, innerHeight);
+    renderer.info.autoReset = false;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -181,7 +199,7 @@ class Game {
     this.squad = new Squad(this);
     this.squad.reset(false);
     this.hud = new HUD(this);
-    this.post = new Post(renderer, this.scene, this.cam.camera);
+    this.post = new Post(renderer, this.scene, this.cam.camera, this.world);
     this.story = new Story(this);
     this.net = new MultiplayerClient(this);
     this.shifters = new ShifterAbilities(this);
@@ -220,7 +238,13 @@ class Game {
     this.applyAppearance();
     this.updateBestBanner();
 
-    addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); this.cam.resize(); this.post.resize(); });
+    addEventListener('resize', () => {
+      if (renderer.xr.isPresenting) return;
+      renderer.setSize(innerWidth, innerHeight);
+      this.drill?.resize();
+      this.cam.resize();
+      this.post.resize();
+    });
 
     this.syncPause = () => {
       const settingsOpen = !document.getElementById('settings').classList.contains('hidden');
@@ -230,10 +254,7 @@ class Game {
       if (this.hud?.el?.hud) this.hud.el.hud.classList.toggle('dim', !hide || settingsOpen);
       if (!hide && this.hud?.el?.help) this.hud.el.help.classList.add('hidden');
     };
-    document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === canvas; this.syncPause(); });
-    document.addEventListener('pointerlockerror', () => { this.locked = false; this.syncPause(); });
-    const lock = () => { try { const p = canvas.requestPointerLock?.(); if (p && p.catch) p.catch(() => {}); } catch {} };
-    this.lock = lock;
+    const lock = bindPointer(this, canvas);
 
     const deployEl = document.getElementById('deploy');
     const titleEl = document.getElementById('title');
@@ -243,6 +264,7 @@ class Game {
 
     const renderDeployOptions = () => {
       const isCamp = this.mode === 'campaign';
+      document.getElementById('range-options').classList.toggle('hidden', this.mode !== 'training');
       document.getElementById('pane-campaign').classList.toggle('active', isCamp);
       document.getElementById('pane-arena').classList.toggle('active', !isCamp);
       document.querySelectorAll('#modes button').forEach((x) => {
@@ -304,6 +326,7 @@ class Game {
     document.getElementById('openplay').onclick = () => {
       this.audio.init();
       renderDeployOptions();
+      document.querySelectorAll('#classes button').forEach(x=>x.classList.toggle('selected',x.dataset.class===this.playerClass));
       titleEl.classList.add('hidden');
       deployEl.classList.remove('hidden');
     };
@@ -350,7 +373,7 @@ class Game {
         this.weather = ch.weather;
         this.maxWave = ch.waves;
       }
-      this.startSession(this.mode === 'campaign' && !!this.prefs.introCutscene && this.chapterIdx === 0, this.mode === 'campaign' && !!this.prefs.fieldTutorial);
+      this.startSession(this.mode === 'campaign' && !!this.prefs.introCutscene && (this.chapterIdx === 0 || ch.signals), this.mode === 'campaign' && !!this.prefs.fieldTutorial);
       lock();
     };
 
@@ -359,6 +382,8 @@ class Game {
     document.getElementById('cont').onclick = () => {
       this.mode = 'endless';
       this.endless = true;
+      this.won = false;
+      this.engineers.reset('endless');
       document.getElementById('win').classList.add('hidden');
       this.hud.show(true);
       this.story.toPlay(false);
@@ -375,7 +400,7 @@ class Game {
       this.weather = next.weather;
       this.maxWave = next.waves;
       document.getElementById('win').classList.add('hidden');
-      this.startSession(false, false);
+      this.startSession(next.signals && this.prefs.introCutscene, false);
       lock();
     };
     document.getElementById('again').onclick = () => { this.restart(); lock(); };
@@ -391,6 +416,8 @@ class Game {
       if (!settingsOpen && this.started && !this.locked && !this.player.dead && !(this.won && !this.endless)) lock();
     });
 
+    this.drill = new PrecisionRange(this);
+    bindMenu(this);
     this.bindSettingsUI();
     this.bindCustomizeUI();
     document.getElementById('loading').textContent = '';
@@ -461,7 +488,7 @@ class Game {
       this.weather = ch.weather;
       this.maxWave = ch.waves;
       modal.classList.add('hidden');
-      this.startSession(sel === 0 && !!this.prefs.introCutscene, false);
+      this.startSession((sel === 0 || STORY_CHAPTERS[sel].signals) && !!this.prefs.introCutscene, false);
       this.lock();
     };
   }
@@ -475,8 +502,12 @@ class Game {
     const coopBtn = document.getElementById('mp-coop');
     const pvpBtn = document.getElementById('mp-pvp');
     let netMode = 'coop';
+    const weapon = document.getElementById('mp-loadout');
+    const launch = document.getElementById('mp-launch');
+    const connect = document.getElementById('mp-connect');
 
     const syncMode = () => {
+      if (this.net.ws && this.net.netMode !== netMode) this.net.disconnect();
       coopBtn.classList.toggle('toggle-on', netMode === 'coop');
       pvpBtn.classList.toggle('toggle-on', netMode === 'pvp');
     };
@@ -486,6 +517,11 @@ class Game {
     this.net.onStatus = (text, ok, peerCount) => {
       statusEl.textContent = ok ? `${text} · ${peerCount} remote scout${peerCount === 1 ? '' : 's'} online` : text;
       statusEl.classList.toggle('ok', ok);
+      const waiting = !!this.net.ws && !ok;
+      launch.disabled = waiting;
+      launch.textContent = ok ? 'ENTER ROOM' : 'LOCAL SKIRMISH';
+      connect.textContent = ok || waiting ? 'DISCONNECT' : 'CONNECT TO ROOM';
+      urlEl.disabled = roomEl.disabled = callsignEl.disabled = ok || waiting;
     };
 
     document.getElementById('openmp').onclick = () => {
@@ -493,13 +529,19 @@ class Game {
       syncMode();
       modal.classList.remove('hidden');
     };
-    document.getElementById('closemp').onclick = () => modal.classList.add('hidden');
+    document.getElementById('closemp').onclick = () => {
+      this.net.disconnect();
+      modal.classList.add('hidden');
+    };
     document.getElementById('mp-connect').onclick = () => {
+      if (this.net.ws) return this.net.disconnect();
       this.net.connect(urlEl.value.trim(), roomEl.value.trim(), callsignEl.value.trim(), netMode);
     };
     document.getElementById('mp-launch').onclick = () => {
       modal.classList.add('hidden');
-      this.mode = 'endless';
+      this.mode = this.net.connected ? 'network' : 'endless';
+      this.arena = 'town';
+      this.playerClass = weapon.value;
       this.startSession(false, false);
       this.lock();
     };
@@ -548,7 +590,7 @@ class Game {
     addEventListener('pointerup', () => { dragging = false; });
     canvas.addEventListener('wheel', (e) => {
       if (!this.cam.customizing) return;
-      this.cam.wardrobeZoom = clamp(this.cam.wardrobeZoom + e.deltaY * 0.0018, 1.25, 3.25);
+      this.cam.wardrobeZoom = clamp(this.cam.wardrobeZoom + e.deltaY * 0.0018, 1.08, 3.25);
     }, { passive: true });
 
     const buildChips = (containerId, list, prop) => {
@@ -626,9 +668,10 @@ class Game {
       refresh();
       titleEl.classList.add('hidden');
       panel.classList.remove('hidden');
-      this.cam.customizing = true;
+      this.wardrobe ??= new Wardrobe(this);
       this.cam.wardrobeZoom = 2.95;
       this.cam.wardrobeAngle = +rotSlider.value;
+      this.wardrobe.enter();
       fullBtn.classList.add('toggle-on');
       faceBtn.classList.remove('toggle-on');
     };
@@ -637,7 +680,7 @@ class Game {
       savePrefs(this.prefs);
       panel.classList.add('hidden');
       titleEl.classList.remove('hidden');
-      this.cam.customizing = false;
+      this.wardrobe?.leave();
     };
   }
 
@@ -647,6 +690,12 @@ class Game {
     const fovR = document.getElementById('fov-range');
     const volR = document.getElementById('vol-range');
     const musVolR = document.getElementById('musvol-range');
+    const ambience = document.getElementById('ambience');
+    ambience.oninput = () => {
+      this.prefs.ambience = Number(ambience.value) / 100;
+      document.getElementById('ambience-val').textContent = ambience.value + '%';
+      savePrefs(this.prefs);
+    };
     const sfxVolR = document.getElementById('sfxvol-range');
     const invBtn = document.getElementById('invy-btn');
     const musBtn = document.getElementById('music-btn');
@@ -699,12 +748,16 @@ class Game {
       }
     };
 
+    const syncGraphics = bindGraphics(this, savePrefs);
     const syncModal = () => {
+      syncGraphics();
       document.querySelectorAll('#qual-btns button').forEach((b) => b.classList.toggle('selected', +b.dataset.q === this.prefs.quality));
       sensR.value = this.prefs.sensMult;
       document.getElementById('sens-val').textContent = Number(this.prefs.sensMult).toFixed(2) + '×';
       fovR.value = this.prefs.fov;
       document.getElementById('fov-val').textContent = this.prefs.fov + '°';
+      ambience.value = Math.round(this.prefs.ambience * 100);
+      document.getElementById('ambience-val').textContent = ambience.value + '%';
       volR.value = Math.round(this.prefs.volume * 100);
       document.getElementById('vol-val').textContent = Math.round(this.prefs.volume * 100) + '%';
       musVolR.value = Math.round(this.prefs.musicVol * 100);
@@ -731,7 +784,7 @@ class Game {
       this.audio.init();
       syncModal();
       modal.classList.remove('hidden');
-      if (document.pointerLockElement) document.exitPointerLock();
+      this.unlock();
       this.syncPause();
     };
     document.getElementById('opensettings').onclick = open;
@@ -740,7 +793,6 @@ class Game {
     for (const b of document.querySelectorAll('#qual-btns button')) {
       b.onclick = () => {
         this.prefs.quality = +b.dataset.q;
-        this.manualQuality = true;
         this.applyPrefs(true);
         syncModal();
       };
@@ -776,7 +828,7 @@ class Game {
     this.cam.sens = 0.0022 * this.prefs.sensMult;
     this.cam.baseFov = this.prefs.fov;
     this.cam.invertY = !!this.prefs.invertY;
-    this.cam.fp = this.prefs.fpDefault !== false;
+    if (!this.started) this.cam.fp = this.prefs.fpDefault !== false;
     this.audio.musicOn = !!this.prefs.music;
     this.audio.setVolume(this.prefs.volume);
     this.audio.setMusicVolume(this.prefs.musicVol ?? 0.65);
@@ -784,7 +836,7 @@ class Game {
     const fpsEl = document.getElementById('fps');
     if (fpsEl) fpsEl.classList.toggle('hidden', !this.prefs.showFps);
     this.hud?.syncBindHints();
-    this.setQuality(this.prefs.quality, showToast);
+    if (this.prefs.quality !== this.quality) this.setQuality(this.prefs.quality, showToast);
     savePrefs(this.prefs);
   }
 
@@ -794,12 +846,18 @@ class Game {
     if (this.prefs.bestKills > 0) {
       el.textContent = `BEST RECORD · RANK ${this.prefs.bestRank || 'B'} · ${this.prefs.bestKills} TITANS · PHASE ${this.prefs.bestWave}`;
     } else {
-      el.textContent = 'SURVEY CORPS SPECIAL OPERATIONS SQUADRON';
+      el.textContent = 'HALVARD DISTRICT  ·  SURVEY CORPS';
     }
   }
 
+  resetObjective() {
+    const chapter=STORY_CHAPTERS[this.chapterIdx];
+    const mission=chapter?.signals ? 'signals' : chapter?.convoy ? 'campaign' : 'endless';
+    this.engineers.reset(this.mode==='campaign' ? mission : this.mode);
+  }
+
   startSession(withCutscene = false, withTutorial = false) {
-    this.cam.customizing = false;
+    this.wardrobe?.leave();
     document.getElementById('customize').classList.add('hidden');
     document.getElementById('deploy').classList.add('hidden');
     document.getElementById('storybook').classList.add('hidden');
@@ -808,23 +866,29 @@ class Game {
     this.won = false;
     this.stats = { maxSpeed: 0, bestCombo: 0, time: 0 };
     this.world.applyAtmosphere(this.weather || 'dusk');
+    this.started = false;
+    this.hud.show(false);
+    this.story.reset('deploy');
+    this.waveT = 2.4;
     this.clearTransientState();
-    const ch = STORY_CHAPTERS[this.chapterIdx] || STORY_CHAPTERS[0];
-    this.engineers.reset(this.mode === 'campaign' && !ch.convoy ? 'endless' : this.mode);
+    this.resetObjective();
     this.squad.reset(false);
     this.story.begin(this.mode, withCutscene, withTutorial);
+    if (this.net.active) this.net.start();
   }
 
   clearBoulders() {
     for (let i = this.boulders.length - 1; i >= 0; i--) {
       this.boulders[i].m.visible = false;
       if (this.boulders[i].mark) { this.boulders[i].mark.visible = false; this.boulders[i].mark = null; }
+      this.boulders[i].source = null;
       this.boulderPool.push(this.boulders[i]);
     }
     this.boulders.length = 0;
   }
 
-  spawnBoulder(from, targetPos, radius = 1.4) {
+  spawnBoulder(from, targetPos, radius = 1.4, source = null) {
+    this.audio.samples?.say('incoming');
     if (!this.boulderGeo) this.boulderGeo = new THREE.DodecahedronGeometry(1, 1);
     if (!this.boulderMat) this.boulderMat = new THREE.MeshStandardMaterial({ color: '#6e655a', roughness: 0.94 });
     let b = this.boulderPool.pop();
@@ -837,6 +901,8 @@ class Game {
     b.r = radius;
     b.age = 0;
     b.struck = false;
+    b.returned = false;
+    b.source = source;
     b.minDist = Infinity;
     b.pos.copy(from);
     b.m.position.copy(from);
@@ -881,17 +947,41 @@ class Game {
       let hit = false;
       if (stepLen > 0) {
         _v.copy(b.vel).normalize();
-        const rHit = this.world.col.raycast(b.pos, _v, stepLen + b.r * 0.6, { dynamics: false }, _boulderHit);
+        const rHit = this.world.col.raycast(b.pos, _v, stepLen + b.r * 0.6, { dynamics: b.returned, inflate: b.returned ? 1.22 : 0 }, _boulderHit);
         if (rHit) {
           b.pos.copy(rHit.point);
           hit = true;
+          const target = rHit.collider?.owner;
+          if (b.returned && target?.alive) {
+            const part = rHit.collider.part;
+            const critical = part === 'nape' || b.pos.distanceTo(target.nape.c)<target.nape.r+2*b.r;
+            const dmg = critical ? 780 : 365;
+            const result = target.hit(critical ? 'nape' : part,dmg,b.pos,b.vel,rHit.collider.side||0,{heavy:true});
+            if (target.alive) target.stagger(critical?3.2:2.2);
+            this.onStrike(target,result.result,result.armorDmg || result.dealt || dmg,b.pos,'counter');
+          }
         } else {
           b.pos.addScaledVector(_v, stepLen);
         }
       }
       if (b.pos.y <= b.r * 0.6) { b.pos.y = b.r * 0.6; hit = true; }
       const pDist = p.pos.distanceTo(b.pos);
-      if (!p.dead && p.invuln <= 0 && pDist < b.r + 1.4) {
+      if (!hit && !this.cannon.mounted && canCounter(p,b,this.cam.forward)) {
+        reflect(b,this.cam.forward,b.source?.alive ? b.source.nape.c : undefined);
+        b.age = 0;
+        b.rv.multiplyScalar(-1.6);
+        if (b.mark) { b.mark.visible = false; b.mark = null; }
+        p.gas = Math.min(100,p.gas+16);
+        p.useBlade(8);
+        this.vfx.impactRing(b.pos,this.cam.forward,4.2,VFX_COLORS.ARMOR_C,.2);
+        this.vfx.sparks(b.pos,31,VFX_COLORS.SPARK);
+        this.vfx.flash(b.pos,2.5,VFX_COLORS.SPARK);
+        this.audio.steelClash(b.pos);
+        this.triggerImpact(.082,.035,.19,.42,.55);
+        this.cam.hitJolt(.44,.1);
+        this.hud.hitmarker('armor');
+        this.hud.toast('PERFECT PARRY',.85);
+      } else if (!b.returned && !p.dead && p.invuln <= 0 && pDist < b.r + 1.4) {
         _v2.subVectors(p.pos, b.pos).setY(0.5).normalize();
         p.knockback(_v2, 16, 14);
         p.invuln = Math.max(p.invuln, 0.6);
@@ -912,12 +1002,13 @@ class Game {
         this.audio.fall(b.pos, 8);
         this.world.destroyNear(b.pos, b.r * 3.5, 145, b.vel);
         this.cam.shake(clamp(0.75 - b.pos.distanceTo(p.pos) / 90, 0.08, 0.5));
-        if (!b.struck && b.minDist < 9) {
+        if (!b.returned && !b.struck && b.minDist < 9) {
           this.hud.pop(p.pos, 'CLOSE CALL!', 'small');
           p.gas = Math.min(100, p.gas + 5);
         }
         b.m.visible = false;
         if (b.mark) { b.mark.visible = false; b.mark = null; }
+        b.source = null;
         this.boulderPool.push(b);
         this.boulders.splice(i, 1);
       }
@@ -935,6 +1026,9 @@ class Game {
     this.flash = 0;
     this.intensity = 0;
     this.pendingUpgrades = null;
+    this.hud.showUpgrades(null);
+    this.input.clear();
+    this.audio.samples?.stopVoice();
     this.kills = 0;
     this.squadKills = 0;
     this.wave = 0;
@@ -956,6 +1050,7 @@ class Game {
     this.applyAppearance();
     this.cam.yaw = Math.atan2(-this.player.pos.x, -this.player.pos.z);
     this.cam.pitch = -0.05;
+    this.cam.computeAxes();
     this.cam.target.copy(this.player.pos);
     this.cam.killCam = 0;
     this.cam.execT = 0;
@@ -975,7 +1070,7 @@ class Game {
     if (!quiet) {
       const msg = this.mode === 'endless'
         ? 'DEFENSE LIVE<br><span style="font-size:17px">Survey Corps squadron airborne!</span>'
-        : 'OPERATION LIVE<br><span style="font-size:17px">Escort the Engineer Convoy to the South Gate!</span>';
+        : `OPERATION LIVE<br><span style="font-size:17px">${STORY_CHAPTERS[this.chapterIdx].subtitle}</span>`;
       this.hud.toast(msg, 2.2);
     }
     this.syncPause();
@@ -992,28 +1087,35 @@ class Game {
     document.getElementById('dead').classList.add('hidden');
     this.story.reset('play');
     this.clearTransientState();
-    this.engineers.reset(this.mode);
-    this.squad.reset(this.mode !== 'training');
+    this.resetObjective();
+    this.squad.reset(this.mode !== 'training' && !this.net.active);
     this.waveT = 1.6;
     this.story.toPlay(true);
     this.hud.show(true);
+    if (this.net.active) {
+      this.net.start();
+      this.syncPause();
+      return;
+    }
     this.hud.toast(
       this.mode === 'training'
-        ? 'PROVING GROUNDS<br><span style="font-size:17px">Swing through aerial rings &amp; practice nape strikes</span>'
-        : 'ENGAGE<br><span style="font-size:17px">Squadron airborne · Titans inbound from the breach</span>',
+        ? 'PROVING GROUNDS<br><span style="font-size:17px">Cross the gold gate to start the clock</span>'
+        : 'ENGAGE<br><span style="font-size:17px">Squadron airborne</span>',
       1.8,
     );
     this.syncPause();
   }
 
   returnToMenu() {
+    if (this.net.ws) this.net.disconnect();
+    if (this.mode === 'network') this.mode = 'endless';
     this.started = false;
     this.won = false;
     this.stats = { maxSpeed: 0, bestCombo: 0, time: 0 };
     this.waveT = 3;
     this.story.reset('title');
     this.clearTransientState();
-    this.engineers.reset(this.mode);
+    this.engineers.reset('endless');
     this.squad.reset(false);
     document.getElementById('dead').classList.add('hidden');
     document.getElementById('win').classList.add('hidden');
@@ -1031,20 +1133,17 @@ class Game {
     this.hud.show(false);
     this.updateBestBanner();
     document.getElementById('title').classList.remove('hidden');
-    if (document.pointerLockElement) document.exitPointerLock();
+    this.unlock();
     this.syncPause();
   }
 
   spawnTrainingTargets() {
-    const spots = [
-      [-28, 60, 'sprinter', 8.5],
-      [0, 68, 'normal', 13],
-      [28, 86, 'tank', 18],
-      [-18, 96, 'crawler', 7.5],
-      [0, 120, 'armored', 20],
-    ];
-    for (const [x, z, type, h] of spots) {
-      const ti = new Titan(this, new THREE.Vector3(x, 0, z), { type, height: h, passive: true, instant: true });
+    const types = [['sprinter',8.5],['normal',13],['tank',18],['crawler',7.5],['armored',20]];
+    for (const [i, [x,z]] of course(this.arena).targets.entries()) {
+      const [type,h]=types[i];
+      const ground=findClearSpot(this.world,new THREE.Vector3(x,h*.47,z),4.2,true,this.arena);
+      ground.y=0;
+      const ti = new Titan(this, ground, { type, height: h, passive: true, instant: true });
       this.titans.push(ti);
     }
   }
@@ -1052,15 +1151,25 @@ class Game {
   pickFarSpawnPoint() {
     const convoy = this.engineers.activeConvoy ? this.engineers.convoyPos : null;
     const pPos = this.player.pos;
+    const open = point=>reinforcementSite(this.world,this.arena,point,this.titans);
+    if(this.arena==='aqueduct') {
+      const zone=sector(this.arena);
+      for(let i=0;i<25;i++){
+        const a=rand(0,2*Math.PI), r=rand(94,166);
+        const p=open(new THREE.Vector3(zone.x+r*Math.sin(a),0,zone.z+r*Math.cos(a)));
+        if (p.distanceToSquared(pPos)>72*72) return p;
+      }
+      return open(new THREE.Vector3(12,0,zone.z+120));
+    }
     if (this.arena === 'forest') {
       for (let attempt = 0; attempt < 20; attempt++) {
         const a = Math.PI + rand(-1.0, 1.0);
         const r = rand(235, 345);
         const x = Math.sin(a) * r, z = Math.cos(a) * r;
         if (Math.hypot(x - pPos.x, z - pPos.z) < 72) continue;
-        return new THREE.Vector3(x, 0, z);
+        return open(new THREE.Vector3(x, 0, z));
       }
-      return new THREE.Vector3(rand(-90, 90), 0, -240);
+      return open(new THREE.Vector3(rand(-90, 90), 0, -240));
     }
     for (let attempt = 0; attempt < 24; attempt++) {
       const fromBreach = this.arena === 'ramparts' ? Math.random() < 0.78 : Math.random() < 0.48;
@@ -1069,9 +1178,9 @@ class Game {
       const x = Math.sin(a) * r, z = Math.cos(a) * r;
       if (convoy && Math.hypot(x - convoy.x, z - convoy.z) < 135) continue;
       if (Math.hypot(x - pPos.x, z - pPos.z) < 88) continue;
-      return new THREE.Vector3(x, 0, z);
+      return open(new THREE.Vector3(x, 0, z));
     }
-    return new THREE.Vector3(rand(-140, 140), 0, -260);
+    return open(new THREE.Vector3(rand(-140, 140), 0, -260));
   }
 
   spawnWave() {
@@ -1080,6 +1189,12 @@ class Game {
       return;
     }
     this.wave++;
+    const relay = this.engineers.signals;
+    if (relay) {
+      relay.wave = this.wave;
+      document.getElementById('obj').textContent = relay.objective;
+      this.hud.radio('VEYA · Fly over the '+relay.name+' tower. The flash stuns enemies within 92 m and refills your gear.');
+    }
     const plan = (this.wavePlan = buildWavePlan(this.mode, this.chapterIdx, this.wave, this.maxWave));
     this.spawnQueue = plan.boss ? [plan.boss, ...plan.types] : plan.types.slice();
     this.spawnBurst = 0;
@@ -1114,7 +1229,16 @@ class Game {
     this.hud.toast(`<span style="font-size:21px;color:#9effc4">${label}</span>`, 1.7);
     this.audio.comboSting(3);
     this.triggerImpact(0.24, 0.35, 0.45, 1, 0);
-    if (this.mode === 'campaign' && this.wave >= this.maxWave) return;
+    if (this.mode === 'campaign' && this.wave >= this.maxWave) {
+      if (this.engineers.activeConvoy) {
+        const atGate = this.engineers.atGate;
+        document.getElementById('obj').textContent = atGate
+          ? 'Stay close to the wagon to help seal the gate.'
+          : 'Catch up with the engineers. Stay close to speed up the final push.';
+        this.hud.radio(atGate ? 'Last sector clear. Help us raise the barricade!' : 'Avenue clear. Bring the wagon to the gate!');
+      }
+      return;
+    }
     this.engineers.districtHP = Math.min(100, this.engineers.districtHP + 8);
     this.engineers.convoyHP = Math.min(100, this.engineers.convoyHP + 15);
     this.offerUpgrades();
@@ -1122,7 +1246,7 @@ class Game {
 
   offerUpgrades() {
     if (this.mode === 'training') return;
-    const pool = UPGRADE_POOL.slice();
+    const pool = upgradesFor(this.player);
     const picks = [];
     while (picks.length < 3 && pool.length) {
       const idx = Math.floor(Math.random() * pool.length);
@@ -1168,36 +1292,47 @@ class Game {
     this.cam.impactFov = Math.max(this.cam.impactFov, 0.75);
   }
 
-  onSlashHit(t, result, dmg, point) {
+  onStrike(t, result, dmg, point, source = 'blade') {
     const p = this.player;
-    const dir = _v2.copy(p.vel);
+    if (t.huntId !== undefined) this.net.recordStrike(t,result,dmg);
+    const melee = source === 'blade';
+    const dir = melee ? _v2.copy(p.vel) : _v2.subVectors(point,p.pos);
     if (dir.lengthSq() > 1e-4) dir.normalize(); else dir.set(0, 0, 1);
 
     if (result === 'kill') {
       this.kills++;
       p.combo++;
       p.comboT = 7.0;
-      this.vfx.napeKill(point, dir, this.cam.camera.quaternion);
+      this.vfx.napeKill(point, dir, melee ? this.cam.camera.quaternion : null);
       this.audio.flesh(point, true);
       this.hud.pop(point, dmg, 'kill');
       this.hud.hitmarker('kill');
-      const lbl = p.speed > 40 ? 'LIGHTNING EXECUTION!' : p.spin > 0 ? 'SPIRAL SEVER!' : p.combo >= 3 ? 'UNSTOPPABLE!' : 'CLEAN SEVER!';
+      const lbl = source === 'pistol' ? 'PRECISION SHOT!' : source === 'counter' ? 'RETURN TO SENDER!' :
+        source === 'cannon' ? 'DIRECT HIT!' : source === 'spear' ? 'THUNDER STRIKE!' :
+        p.speed > 40 ? 'LIGHTNING EXECUTION!' : p.spin > 0 ? 'SPIRAL SEVER!' : p.combo >= 3 ? 'UNSTOPPABLE!' : 'CLEAN SEVER!';
       this.hud.toast(lbl, 1.15);
       this.hud.combo(p.combo);
       if (p.combo >= 3) this.audio.comboSting(p.combo);
+      if (p.combo === 2) this.audio.samples?.say('hit');
       this.hud.killFeed(`<b>YOU</b> eliminated <em>${t.label}</em>${p.combo >= 2 ? ` · ${p.combo}×` : ''}`);
       this.stats.bestCombo = Math.max(this.stats.bestCombo, p.combo);
-      this.triggerImpact(0.11, 0.008, 0.36, 0.18, 0.85);
-      this.flash = 0.2;
-      if (this.cam.isFP()) this.bloodMist = 0.58;
-      this.cam.shake(0.55);
-      this.cam.hitJolt(0.95, 0.12);
-      this.cam.triggerExecution(point);
+      if (melee) {
+        this.triggerImpact(0.11, 0.008, 0.36, 0.18, 0.85);
+        this.flash = 0.2;
+        if (this.cam.isFP()) this.bloodMist = 0.58;
+        this.cam.shake(0.55);
+        this.cam.hitJolt(0.95, 0.12);
+        this.cam.triggerExecution(point);
+      } else {
+        this.triggerImpact(.046,.13,.16,.58,.45);
+        this.cam.hitJolt(.31,.08);
+      }
       this.engineers.onNearKill(point);
       t.root.updateMatrixWorld();
     } else if (result === 'armor-break') {
       this.vfx.armorShatter(point, dir);
       this.audio.armorShatter(point);
+      this.audio.samples?.say('armor');
       this.hud.pop(point, 'ARMOR BROKEN!', 'kill');
       this.hud.hitmarker('kill');
       this.hud.toast('<span style="font-size:19px;color:#ffe29a">NAPE ARMOR SHATTERED — EXECUTE NOW!</span>', 1.4);
@@ -1220,8 +1355,10 @@ class Game {
       this.audio.flesh(point, false);
       this.hud.pop(point, dmg);
       this.hud.hitmarker('hit');
-      this.triggerImpact(0.075, 0.02, 0.18, 0.38, 0.62);
-      this.cam.hitJolt(0.68, 0.09);
+      if (melee) {
+        this.triggerImpact(0.075, 0.02, 0.18, 0.38, 0.62);
+        this.cam.hitJolt(0.68, 0.09);
+      } else this.triggerImpact(.025,.24,.1,.71,.31);
     } else if (result === 'deflect') {
       this.vfx.sparks(point, 18);
       this.audio.steelClash(point);
@@ -1238,8 +1375,10 @@ class Game {
         this.hud.toast('<span style="font-size:17px;color:#ffd996">Titan crippled — nape exposed!</span>', 1.3);
       }
       this.hud.hitmarker('hit');
-      this.triggerImpact(0.082, 0.018, 0.2, 0.35, 0.68);
-      this.cam.hitJolt(0.72, 0.1);
+      if (melee) {
+        this.triggerImpact(0.082, 0.018, 0.2, 0.35, 0.68);
+        this.cam.hitJolt(0.72, 0.1);
+      } else this.triggerImpact(.018,.38,.09,.8,.26);
     }
   }
 
@@ -1277,8 +1416,17 @@ class Game {
     }
   }
 
-  explode(pos) {
+  explode(pos, source = 'spear') {
+    this.audio.samples?.play('boom', pos, 0.92);
     const R = 19;
+    if (this.net.dueling) {
+      for (const peer of this.net.peers.values()) {
+        const d = peer.pos.distanceTo(pos);
+        if (d>13 || d<.001) continue;
+        _v2.subVectors(peer.pos,pos).divideScalar(d);
+        if (!this.world.col.raycast(pos,_v2,d,{dynamics:false})) this.net.sendPvpHit(peer,_v2,source);
+      }
+    }
     this.vfx.flash(pos, 5.8, VFX_COLORS.KILL_FLASH);
     this.vfx.impactRing(pos, _v.set(0, 1, 0), 11.5, VFX_COLORS.KILL_FLASH, 0.3);
     this.vfx.burst(pos, _v.set(0, 1, 0), 40);
@@ -1295,6 +1443,8 @@ class Game {
       if (this.boulders[i].pos.distanceTo(pos) < R) {
         this.vfx.debris(this.boulders[i].pos, 8, 12);
         this.boulders[i].m.visible = false;
+        if (this.boulders[i].mark) { this.boulders[i].mark.visible = false; this.boulders[i].mark = null; }
+        this.boulders[i].source = null;
         this.boulderPool.push(this.boulders[i]);
         this.boulders.splice(i, 1);
       }
@@ -1308,8 +1458,8 @@ class Game {
       if (bodyD > R) continue;
       const dmg = Math.round(720 * (1 - bodyD / R) + 260);
       const r = t.hit('nape', dmg, t.nape.c.clone(), _v2.set(0, 1, 0), 0, { explosive: true });
-      if (r.result === 'kill' || r.result === 'armor-break') {
-        this.onSlashHit(t, r.result, r.armorDmg || r.dealt || dmg, t.nape.c.clone());
+      if (r.result === 'kill' || r.result === 'armor-break' || t.huntId !== undefined) {
+        this.onStrike(t, r.result, r.armorDmg || r.dealt || dmg, t.nape.c.clone(),source);
       } else {
         t.stagger(3.5);
         this.vfx.bloodSpray(t.nape.c, _v2.set(0, 1, 0), 28, 1.0);
@@ -1332,7 +1482,7 @@ class Game {
   }
 
   onDistrictDamage(amount) {
-    if (this.mode === 'training' || !this.started || !this.story.allowWaves()) return;
+    if (this.mode === 'training' || this.mode === 'network' || !this.started || !this.story.allowWaves()) return;
     this.engineers.districtHP = Math.max(0, this.engineers.districtHP - amount * 0.34);
     if (this.engineers.districtHP <= 0) {
       this.onMissionFail('district');
@@ -1397,7 +1547,7 @@ class Game {
     const msg = {
       eaten: 'Devoured by a Titan.',
       crash: 'Fatal high-velocity structural impact.',
-      swat: 'Overwhelmed by Titan strike.',
+      swat: this.net.dueling ? 'Defeated in an aerial duel.' : 'Overwhelmed by Titan strike.',
       convoy: 'The Engineer Convoy was destroyed before sealing the South Gate.',
       district: 'Halvard District fell under the Titan assault.',
     }[why] || '';
@@ -1414,7 +1564,7 @@ class Game {
       document.getElementById('dead').classList.remove('hidden');
       document.getElementById('paused').classList.add('hidden');
       this.hud.show(false);
-      if (document.pointerLockElement) document.exitPointerLock();
+      this.unlock();
     }, why === 'eaten' ? 400 : 1200);
     if (why === 'eaten') {
       this.vfx.bloodSpray(this.player.pos, _v.set(0, 1, 0), 36, 0.8);
@@ -1436,9 +1586,12 @@ class Game {
   }
 
   victory() {
+    if(!this.engineers.signals)this.audio.samples?.say('clear', true);
     this.won = true;
-    this.engineers.sealProgress = 1;
-    this.world.setSealProgress(1);
+    if (this.engineers.mode === 'campaign') {
+      this.engineers.sealProgress = 1;
+      this.world.setSealProgress(1);
+    }
     const rank = this.computeRank();
     const ch = STORY_CHAPTERS[this.chapterIdx];
     const firstClear = !this.prefs.progress.chaptersCleared.includes(ch.id);
@@ -1448,7 +1601,7 @@ class Game {
     this.recordScore(rank);
     const next = STORY_CHAPTERS[this.chapterIdx + 1];
     document.getElementById('wintitle').textContent = `CHAPTER ${ch.num} CLEARED`;
-    document.getElementById('windesc').textContent = `${ch.title} — ${ch.subtitle}`;
+    document.getElementById('windesc').textContent = this.engineers.signals ? 'All three beacons are alight. The last thirty refugees made it across.' : `${ch.title} — ${ch.subtitle}`;
     document.getElementById('winreward').textContent = firstClear ? `REWARD UNLOCKED · ${ch.unlockReward.label}` : '';
     document.getElementById('nextch').classList.toggle('hidden', !next);
     document.getElementById('nextch').textContent = next ? `NEXT: CH. ${next.num} ${next.title.toUpperCase()}` : '';
@@ -1456,22 +1609,29 @@ class Game {
     document.getElementById('cont').classList.toggle('ghost', !!next);
     document.getElementById('winrank').textContent = rank;
     document.getElementById('winstats').innerHTML = this.statsHTML();
-    document.getElementById('win').classList.remove('hidden');
     this.hud.show(false);
+    if(this.engineers.signals && this.prefs.introCutscene){
+      this.story.startCrossing();
+    } else {
+      this.showVictory();
+    }
+  }
+
+  showVictory() {
+    document.getElementById('win').classList.remove('hidden');
     this.syncPause();
     this.audio.fanfare();
-    if (document.pointerLockElement) document.exitPointerLock();
+    this.unlock();
   }
 
   setQuality(q, showToast = true) {
     this.quality = q;
     this.prefs.quality = q;
-    const pr = [0.7, 1.0, 1.5][q] || 1.0;
-    this.post.maxPR = pr;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, pr));
-    this.post.resize();
-    this.post.bloom.enabled = q > 0;
-    this.world.sun.castShadow = q > 0;
+    this.adaptiveScale = 1;
+    this.updateScale();
+    this.post.configure(this.prefs, q);
+    this.world.sun.castShadow = q > 0 && this.prefs.shadows;
+    this.world.setViewRange(this.prefs.range);
     const ms = q > 1 ? 2048 : 1024, sh = this.world.sun.shadow;
     if (sh.mapSize.x !== ms) {
       sh.mapSize.set(ms, ms);
@@ -1482,19 +1642,44 @@ class Game {
     }
   }
 
+  updateScale() {
+    const cap = [0.7, 1, 1.5][this.quality];
+    const ratio = Math.min(devicePixelRatio, cap) * this.prefs.scale * this.adaptiveScale;
+    if (ratio === this.post.maxPR && ratio === this.renderer.getPixelRatio()) return;
+    this.post.maxPR = ratio;
+    this.renderer.setPixelRatio(ratio);
+    this.post.resize();
+  }
+
   frame() {
     const raw = this.clock.getDelta();
     const rdt = Math.min(raw, 1 / 20);
-    if (this.frozen) return;
-    if (this.started && !this.manualQuality) {
-      this.fpsAvg = lerp(this.fpsAvg || 60, 1 / Math.max(raw, 1e-3), 0.02);
-      this.lowT = this.fpsAvg < 32 ? (this.lowT || 0) + raw : 0;
-      if (this.lowT > 4 && this.quality > 0) { this.setQuality(this.quality - 1, true); this.lowT = 0; this.fpsAvg = 45; }
+    if (this.frozen || this.contextLost) return;
+    if (this.drill.active) { this.drill.frame(raw); return; }
+    if (!this.started && !this.story.active && !this.cam.customizing) {
+      this.audio.update(rdt, false);
+      this.input.endFrame();
+      return;
     }
-    if (this.input.pressed('KeyG')) { this.manualQuality = true; this.setQuality((this.quality + 2) % 3, true); savePrefs(this.prefs); }
-    this.step(rdt);
+    if (this.started && this.locked && this.prefs.dynamicScale && raw > 0) {
+      this.fpsAvg = damp(this.fpsAvg || 60, 1 / raw, 1.8, rdt);
+      this.scaleWait = (this.scaleWait || 0) + rdt;
+      if (this.scaleWait >= 1.8) {
+        const delta = this.fpsAvg < 46 ? -0.1 : this.fpsAvg > 58 ? 0.05 : 0;
+        const scale = clamp(this.adaptiveScale + delta, 0.65, 1);
+        if (scale !== this.adaptiveScale) { this.adaptiveScale = scale; this.updateScale(); }
+        this.scaleWait = 0;
+      }
+    }
+    if (this.locked && this.input.pressed('KeyG')) { this.setQuality((this.quality + 2) % 3, true); savePrefs(this.prefs); }
+    // Limit simulation steps during heavy frames, but only render once.
+    const steps = Math.max(1, Math.ceil(rdt * 60 - 1e-8));
+    for (let i = 0; i < steps; i++) {
+      this.step(rdt / steps, i === steps - 1 ? rdt : 0);
+      this.input.endFrame();
+    }
     this.post.render(this.elapsed);
-    this.input.endFrame();
+    this.hud.performance(raw, this.renderer);
   }
 
   sim(sec, dt = 1 / 60, each, renderEach = false) {
@@ -1508,10 +1693,29 @@ class Game {
     if (!renderEach) this.post.render(this.elapsed);
   }
 
-  step(rdt) {
-    this.elapsed += rdt;
+  step(rdt, displayDt = rdt) {
     const inp = this.input;
-    inp.pollGamepad();
+    if (this.cam.customizing) {
+      this.elapsed += rdt;
+      this.wardrobe.update(rdt);
+      if (displayDt) this.audio.update(displayDt, false);
+      return;
+    }
+    if (this.locked) {
+      inp.pollGamepad(rdt);
+      if (inp.padKeys.has('Escape') && inp.pressed('Escape')) this.unlock();
+    }
+    if(this.won && !this.endless && !this.story.active){
+      // Freeze player, AI, traps and the results behind the victory panel.
+      if(displayDt)this.audio.update(displayDt,false);
+      return;
+    }
+    const paused = this.started && !this.locked && !this.player.dead && !(this.won && !this.endless);
+    if (paused) {
+      if (displayDt) this.audio.update(displayDt, false);
+      return;
+    }
+    this.elapsed += rdt;
     if (this.locked) this.cam.look(inp.mouse.dx, inp.mouse.dy);
 
     if (this.hitstopT > 0) {
@@ -1525,9 +1729,12 @@ class Game {
       this.timeScale = 1.0;
     }
 
-    const paused = this.started && !this.locked && !this.player.dead && !(this.won && !this.endless);
-    const dt = paused ? 0 : rdt * this.timeScale;
+    const dt = rdt * this.timeScale;
 
+    if (this.started && this.mode==='training' && inp.actionPressed('retryTrial')) {
+      this.restart();
+      return;
+    }
     if (inp.actionPressed('help')) document.getElementById('help').classList.toggle('hidden');
     if (inp.actionPressed('interact') && this.started && !this.player.dead) {
       this.cannon.toggleMount();
@@ -1566,20 +1773,22 @@ class Game {
         let alive = 0;
         for (let i = 0; i < this.titans.length; i++) if (this.titans[i].alive) alive++;
         const waves = this.story.allowWaves();
-        if (waves && !this.player.dead) this.updateSpawns(dt, alive);
-        const waveDone = alive === 0 && this.spawnQueue.length === 0;
+        const playing = waves && !this.player.dead && !this.won;
+        const before = this.titans.length;
+        if (playing) this.updateSpawns(dt, alive);
+        // updateSpawns can dequeue the last reinforcement on this same tick.
+        const waveDone = !this.engineers.signals?.pending && alive === 0 && this.spawnQueue.length === 0 && this.titans.length === before;
         if (waveDone && !this._waveDone && this.wave > 0 && !this.player.dead && waves) this.onWaveCleared();
         this._waveDone = waveDone;
         this.stats.time += dt;
         this.stats.maxSpeed = Math.max(this.stats.maxSpeed, this.player.speed);
-        if (waveDone && waves) {
-          if (this.mode === 'campaign' && this.wave >= this.maxWave && !this.won) {
-            this.engineers.sealProgress = Math.min(1, this.engineers.sealProgress + dt * 0.25);
-            this.world.setSealProgress(this.engineers.sealProgress);
-            if (this.engineers.sealProgress >= 0.99) this.victory();
-          } else if (!this.won || this.endless || this.mode === 'training') {
+        if (waveDone && playing) {
+          if (this.mode === 'campaign' && this.wave >= this.maxWave) {
+            if (this.engineers.objectiveComplete) { this.victory(); return; }
+          } else {
             this.waveT -= dt;
             if (this.waveT <= 0) {
+              if (this.pendingUpgrades) this.pickUpgrade(0);
               this.spawnWave();
               this.waveT = this.mode === 'training' ? 2.5 : 4.8;
             }
@@ -1594,14 +1803,18 @@ class Game {
         }
       }
       if (this.started) {
+        this.player.updateSpears(dt);
         if (!this.cannon.mounted) this.player.update(dt);
-        else this.player.animate(dt);
+        else {
+          this.player.updateVitals(dt);
+          this.player.animate(dt);
+        }
         this.cannon.update(dt);
-        this.engineers.update(dt);
+        this.engineers.update(dt, rdt);
         this.squad.update(dt);
         this.shifters.update(dt);
         this.updateBoulders(dt);
-        this.net.update(dt);
+        this.net.update(rdt);
       } else {
         this.player.animate(dt);
       }
@@ -1619,7 +1832,7 @@ class Game {
         if (this._thunderTimer <= 0) { this._thunderTimer = 0; this.audio.thunder(); }
       }
       this.vfx.update(dt, rdt);
-    } else if (!paused && this.hitstopT > 0) {
+    } else if (this.hitstopT > 0) {
       this.vfx.update(0, rdt);
     }
 
@@ -1629,16 +1842,19 @@ class Game {
       this.cam.pitch = 0.06 + Math.sin(this.elapsed * 0.14) * 0.05;
     }
     this.cam.update(dt, rdt);
-    this.world.followShadow(this.player.pos);
+    this.world.followShadow(this.story.active ? this.cam.camera.position : this.player.pos);
 
     let near = 999;
     for (let i = 0; i < this.titans.length; i++) {
       const t = this.titans[i];
+      t.selectDetail(this.cam.camera, this.prefs.quality);
       if (t.alive) near = Math.min(near, t.root.position.distanceTo(this.player.pos));
     }
     this.intensity = damp(this.intensity, clamp(1 - near / 120, 0, 1), 1.2, rdt);
-    this.audio.update(rdt, this.started && !paused);
-    if (this.started) this.hud.update(rdt);
+    if (displayDt) {
+      this.audio.update(displayDt, this.started);
+      if (this.started) this.hud.update(displayDt);
+    }
 
     const u = this.post.u;
     u.uSpeed.value = damp(u.uSpeed.value, clamp((this.player.speed - 16) / 44, 0, 1), 5, rdt);
@@ -1653,4 +1869,5 @@ class Game {
 }
 
 window.THREE = THREE;
-window.game = new Game();
+// Give the menu artwork and loading state a paint before generating the town.
+setTimeout(() => launch(Game), 0);

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, lerp, rand } from '../util.js';
+import { clamp, damp, rand } from '../util.js';
 import type { LimbStatus, RagdollState } from '../types/game.ts';
 
 export function createLimbStatus(): LimbStatus {
@@ -18,7 +18,10 @@ export function createRagdollState(): RagdollState {
     active: false,
     t: 0,
     hipVel: new THREE.Vector3(),
-    rotVel: new THREE.Vector3(),
+    axis: new THREE.Vector3(),
+    angle: 0,
+    angularSpeed: 0,
+    restHeight: 0,
     limbVels: [0, 0, 0, 0, 0, 0],
     settled: false,
   };
@@ -29,61 +32,99 @@ export function initTitanRagdoll(titan: any, impactDir: THREE.Vector3 | null) {
   rd.active = true;
   rd.t = 0;
   rd.settled = false;
-  const dir = impactDir && impactDir.lengthSq() > 1e-4 ? impactDir.clone().normalize() : new THREE.Vector3(Math.sin(titan.heading), 0, Math.cos(titan.heading));
-  const spd = clamp(titan.speed * 0.65 + 4.5, 3.5, 14);
-  rd.hipVel.set(dir.x * spd, 2.4 * titan.s, dir.z * spd);
-  rd.rotVel.set(rand(1.4, 2.5), rand(-1.2, 1.2), rand(-1.3, 1.3));
-  for (let i = 0; i < rd.limbVels.length; i++) rd.limbVels[i] = rand(-3.6, 3.6);
+  // Resolve the kick in the ground plane. A vertical spear or a kill
+  // during a leap must still have a well-defined fall direction.
+  const heading = titan.root.rotation.y;
+  const dir = impactDir && Math.hypot(impactDir.x, impactDir.z) > 1e-4
+    ? Math.atan2(impactDir.x, impactDir.z) : heading;
+  titan.fallDir = dir;
+  const speed = clamp(titan.speed * .58 + 3.4, 3.4, 12);
+  rd.hipVel.set(Math.sin(dir)*speed, titan.leapAir ? titan.leapVel.y : 0, Math.cos(dir)*speed);
+  rd.axis.set(Math.cos(dir-heading), 0, -Math.sin(dir-heading));
+  rd.angle = 0;
+  rd.angularSpeed = 1.04 + speed * .046;
+  rd.restHeight = titan.body.position.y;
+  for (let i = 0; i < rd.limbVels.length; i++) rd.limbVels[i] = rand(-1, 1);
+}
+
+const FALL = Math.PI / 2;
+const jointPos = new THREE.Vector3();
+
+// The hips rotate about the feet in the direction of the impact, then
+// the limbs fold under the body. Find a support plane from the same joint
+// hierarchy used for hits and shadows, including the asymmetric arm poses.
+function groundSupport(titan: any) {
+  const s = titan.s;
+  titan.root.updateMatrixWorld(true);
+  let low = Infinity;
+  function sample(bone: THREE.Object3D, radius: number, offset = 0) {
+    const y = jointPos.set(0,offset,0).applyMatrix4(bone.matrixWorld).y;
+    low = Math.min(low, y-radius*s);
+  }
+  sample(titan.hips,.91*titan.prop.girth);
+  sample(titan.chest,.84*titan.prop.girth);
+  sample(titan.head,.82*titan.prop.head,.55*titan.prop.head);
+  for(let i=0;i<2;i++) {
+    sample(titan.knees[i],.36);
+    sample(titan.ankles[i],.22);
+    sample(titan.elbows[i],.35);
+    if (titan.armCut[i] <= 1.2) sample(titan.wrists[i],.27,-.6);
+  }
+  return titan.body.position.y + titan.root.position.y - low;
 }
 
 export function stepTitanRagdoll(titan: any, dt: number): boolean {
   const rd: RagdollState = titan.ragdoll;
   if (!rd || !rd.active) return false;
+  if (rd.settled || dt <= 0) return true;
   rd.t += dt;
+  const root = titan.root;
   const s = titan.s;
-
-  if (!rd.settled) {
-    rd.hipVel.y -= 24 * dt;
-    titan.root.position.x += rd.hipVel.x * dt;
-    titan.root.position.z += rd.hipVel.z * dt;
-    titan.body.position.y += rd.hipVel.y * dt;
-
-    titan.body.rotation.x = clamp(titan.body.rotation.x + rd.rotVel.x * dt, -1.55, 1.52);
-    titan.body.rotation.z = clamp(titan.body.rotation.z + rd.rotVel.z * dt, -0.95, 0.95);
-    titan.root.rotation.y += rd.rotVel.y * dt * 0.45;
-
-    titan.hips.position.y = lerp(titan.hips.position.y, 1.35, Math.min(1, dt * 3.2));
-    titan.spine.rotation.x = lerp(titan.spine.rotation.x, 0.42, Math.min(1, dt * 3));
-    titan.head.rotation.x = lerp(titan.head.rotation.x, 0.55, Math.min(1, dt * 4));
-    titan.head.rotation.z = clamp(titan.head.rotation.z + rd.limbVels[0] * dt * 0.5, -0.75, 0.75);
-
-    for (let i = 0; i < 2; i++) {
-      titan.shoulders[i].rotation.x = clamp(titan.shoulders[i].rotation.x + rd.limbVels[i + 1] * dt, -2.8, 1.1);
-      titan.elbows[i].rotation.x = clamp(titan.elbows[i].rotation.x + rd.limbVels[i + 3] * dt, -2.2, -0.1);
-      titan.thighs[i].rotation.x = lerp(titan.thighs[i].rotation.x, i === 0 ? -0.9 : -0.4, Math.min(1, dt * 2.8));
-      titan.knees[i].rotation.x = lerp(titan.knees[i].rotation.x, i === 0 ? 1.35 : 0.75, Math.min(1, dt * 2.8));
-    }
-
-    if (titan.body.position.y <= 0 && rd.hipVel.y < 0) {
-      titan.body.position.y = 0;
-      const hitVy = -rd.hipVel.y;
-      if (!titan.landed && hitVy > 3.5) {
-        titan.landed = true;
-        titan.game.onTitanFall(titan);
-      }
-      rd.hipVel.y = hitVy > 4 ? hitVy * 0.18 : 0;
-      rd.hipVel.x *= 0.42;
-      rd.hipVel.z *= 0.42;
-      rd.rotVel.multiplyScalar(0.42);
-      for (let i = 0; i < rd.limbVels.length; i++) rd.limbVels[i] *= 0.4;
-      if (rd.t > 1.3 && rd.hipVel.lengthSq() < 0.35 && Math.abs(titan.body.rotation.x) > 1.15) {
-        rd.settled = true;
-      }
-    }
-    if (rd.t > 2.4 && !titan.landed) {
+  rd.hipVel.y -= 28 * dt;
+  root.position.addScaledVector(rd.hipVel,dt);
+  if (root.position.y <= 0) {
+    root.position.y = 0;
+    rd.hipVel.y = 0;
+  }
+  const drag = Math.exp(-(titan.landed ? 8 : 1.65)*dt);
+  rd.hipVel.x *= drag;
+  rd.hipVel.z *= drag;
+  // Torque of an upright rod about the feet. An impulse starts the fall.
+  rd.angularSpeed += Math.sin(rd.angle) * (4.2 / s) * dt;
+  rd.angle = Math.min(FALL, rd.angle + dt * rd.angularSpeed);
+  titan.body.quaternion.setFromAxisAngle(rd.axis,rd.angle);
+  const lean = rd.axis.x;
+  const flail = Math.sin(rd.angle*2) * Math.exp(-rd.t*.45);
+  titan.hips.position.y = damp(titan.hips.position.y,4.78,4,dt);
+  titan.hips.rotation.y = damp(titan.hips.rotation.y,.075*rd.limbVels[0],5,dt);
+  titan.spine.rotation.x = damp(titan.spine.rotation.x,-.065*lean,5,dt);
+  titan.spine.rotation.y = damp(titan.spine.rotation.y,.13*rd.limbVels[1],5,dt);
+  titan.spine.rotation.z = damp(titan.spine.rotation.z,rd.axis.z*.055,5,dt);
+  titan.chest.rotation.x = damp(titan.chest.rotation.x,.12*lean,4,dt);
+  titan.head.rotation.x = damp(titan.head.rotation.x,-.15*lean,5,dt);
+  titan.head.rotation.z = damp(titan.head.rotation.z,.28*rd.limbVels[0],3.5,dt);
+  for (let i=0;i<2;i++) {
+    const sign = i===0 ? -1 : 1;
+    const sh = titan.shoulders[i].rotation;
+    sh.x = damp(sh.x,.16*lean + rd.limbVels[i+1]*flail,4,dt);
+    sh.z = damp(sh.z,sign*(.62+.19*rd.limbVels[3+i]+flail*.4),5,dt);
+    const el = titan.elbows[i].rotation;
+    el.x = damp(el.x,-.38-.26*rd.limbVels[3+i],5,dt);
+    const thigh = titan.thighs[i].rotation;
+    thigh.x = damp(thigh.x,-.17+.09*rd.limbVels[3+i],5,dt);
+    thigh.z = damp(thigh.z,sign*.11,4,dt);
+    titan.knees[i].rotation.x = damp(titan.knees[i].rotation.x,.32+.18*rd.limbVels[3+i],5,dt);
+  }
+  rd.restHeight = groundSupport(titan);
+  titan.body.position.y = rd.restHeight;
+  if (rd.angle >= FALL && root.position.y === 0) {
+    if (!titan.landed) {
       titan.landed = true;
+      rd.angularSpeed = -.108*rd.angularSpeed;
       titan.game.onTitanFall(titan);
-      rd.settled = true;
+    } else {
+      rd.angularSpeed = 0;
+      if (rd.t > 1.6 && rd.hipVel.lengthSq() < .003) rd.settled = true;
     }
   }
   return true;

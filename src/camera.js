@@ -41,20 +41,8 @@ export class CameraRig {
     this.customizing = false;
     this.wardrobeAngle = 0.28;
     this.wardrobeZoom = 2.45;
-    this.wardrobeFocusY = 0.25;
     this.impactFov = 0;
-    this.wardrobeLights = null;
     this.computeAxes();
-  }
-  ensureWardrobeLights() {
-    if (this.wardrobeLights) return;
-    const g = new THREE.Group();
-    const key = new THREE.PointLight('#ffe8cc', 4.5, 10, 1.5);
-    const rim = new THREE.PointLight('#88beff', 3.2, 10, 1.5);
-    g.add(key, rim);
-    g.visible = false;
-    this.game.scene.add(g);
-    this.wardrobeLights = { group: g, key, rim };
   }
   look(dx, dy) {
     const sy = dx * this.sens;
@@ -65,17 +53,17 @@ export class CameraRig {
     this.swayPitch = clamp(this.swayPitch + sp * 0.45, -0.18, 0.18);
   }
   shake(a) {
-    if (_reducedMotion.matches) return;
-    this.trauma = Math.min(1.15, this.trauma + a * (this.game.prefs.shake ? 1 : 0.25));
+    if (_reducedMotion.matches || !this.game.prefs.shake || this.game.prefs.comfort) return;
+    this.trauma = Math.min(1.15, this.trauma + a);
   }
   hitJolt(amp = 0.75, dur = 0.12) {
-    if (_reducedMotion.matches) amp = 0;
-    if (!this.game.prefs.shake) amp *= 0.25;
+    if (_reducedMotion.matches || !this.game.prefs.shake || this.game.prefs.comfort) return;
     this.hitJoltAmp = Math.max(this.hitJoltAmp, amp);
     this.hitJoltT = Math.max(this.hitJoltT, dur);
     this.hitJoltDur = Math.max(0.05, dur);
   }
   triggerExecution(napePos) {
+    if (this.game.prefs.comfort) return;
     this.execNape.copy(napePos);
     this.execDur = 0.52;
     this.execT = this.execDur;
@@ -97,36 +85,6 @@ export class CameraRig {
     this.computeAxes();
     const cam = this.camera;
 
-    if (this.customizing && !this.game.started) {
-      this.ensureWardrobeLights();
-      const pPos = p.pos;
-      const faceYaw = Math.atan2(this.forwardFlat.x, this.forwardFlat.z);
-      const a = faceYaw + this.wardrobeAngle;
-      const rad = clamp(this.wardrobeZoom, 1.25, 3.3);
-      const faceMode = rad < 1.9;
-      const focusY = pPos.y + (faceMode ? 0.72 : -0.02);
-      const camY = focusY + rad * (faceMode ? 0.04 : 0.1);
-      const camX = pPos.x + Math.sin(a) * rad;
-      const camZ = pPos.z + Math.cos(a) * rad;
-      cam.near = 0.06;
-      cam.position.set(camX, camY, camZ);
-      _t.set(pPos.x, focusY, pPos.z);
-      cam.lookAt(_t);
-      const aspect = innerWidth / Math.max(1, innerHeight);
-      const shiftFrac = aspect > 1.1 ? 0.14 * Math.min(1, aspect / 1.6) : 0;
-      cam.setViewOffset(innerWidth, innerHeight, innerWidth * shiftFrac, 0, innerWidth, innerHeight);
-      this.wardrobeLights.group.visible = true;
-      this.wardrobeLights.key.position.set(pPos.x + Math.sin(a + 0.65) * 2.2, pPos.y + 1.5, pPos.z + Math.cos(a + 0.65) * 2.2);
-      this.wardrobeLights.rim.position.set(pPos.x - Math.sin(a - 0.5) * 2.0, pPos.y + 1.2, pPos.z - Math.cos(a - 0.5) * 2.0);
-      this.fov = damp(this.fov, faceMode ? 38 : 42, 8, rdt);
-      if (Math.abs(cam.fov - this.fov) > 0.01) { cam.fov = this.fov; cam.updateProjectionMatrix(); }
-      p.model.hideCape = false;
-      if (p.model.cape) p.model.cape.visible = p.model.root.visible && !p.model.noCape;
-      return;
-    }
-    if (this.camera.viewOffset) this.camera.clearViewOffset();
-    if (this.wardrobeLights) this.wardrobeLights.group.visible = false;
-
     const sp = p.speed;
     const tgt = _t.copy(p.pos); tgt.y += 0.55;
     if (p.grabbedBy) { p.grabbedBy.head.getWorldPosition(_v); tgt.lerp(_v, 0.4); }
@@ -141,7 +99,9 @@ export class CameraRig {
     const lat = p.vel.dot(this.rightFlat);
     const accLat = p.accS ? p.accS.dot(this.rightFlat) : 0;
     const wantRoll = p.grounded ? clamp(-lat * 0.0025, -0.04, 0.04) : clamp(-lat * 0.0062 - accLat * 0.0022, -0.24, 0.24);
-    this.roll = damp(this.roll, wantRoll, 5.5, rdt);
+    const steady = this.game.prefs.comfort;
+    if (steady) this.execT = this.trauma = this.hitJoltT = 0;
+    this.roll = steady ? 0 : damp(this.roll, wantRoll, 5.5, rdt);
 
     if (p.grounded && !this.wasGrounded) this.dip = clamp(-this.lastVy * 0.012, 0, 0.28);
     this.wasGrounded = p.grounded; this.lastVy = p.vel.y;
@@ -212,7 +172,7 @@ export class CameraRig {
     const base = this.baseFov;
     const execZoom = this.execT > 0 ? -7 * Math.sin((this.execT / this.execDur) * Math.PI) : 0;
     const speedFov = clamp(Math.max(0, sp - 9) * 0.42, 0, 19);
-    const wantFov = clamp(base + speedFov + (fp ? 5 : 0), base, base + 24) + execZoom + this.impactFov * (_reducedMotion.matches ? 0.3 : 1);
+    const wantFov = steady ? base : clamp(base + speedFov + (fp ? 5 : 0), base, base + 24) + execZoom + this.impactFov * (_reducedMotion.matches ? 0.3 : 1);
     this.impactFov = damp(this.impactFov, 0, 11, rdt);
     this.fov = this.fovOverride ?? damp(this.fov, wantFov, 6.2, rdt);
     if (Math.abs(cam.fov - this.fov) > 0.01) { cam.fov = this.fov; cam.updateProjectionMatrix(); }
@@ -225,6 +185,14 @@ export class CameraRig {
   updateFP(cam, rdt) {
     const p = this.game.player, m = p.model;
     m.root.updateMatrixWorld(true);
+    if (this.game.prefs.comfort) {
+      _v.copy(p.pos).addScaledVector(this.forwardFlat, 0.14);
+      _v.y += 0.66;
+      cam.position.copy(_v);
+      cam.lookAt(_t.copy(_v).add(this.forward));
+      this.fpRoll = this.fpKick = 0;
+      return;
+    }
     m.head.getWorldPosition(_v);
     const bodyUp = _t.set(0, 1, 0).applyQuaternion(p.quat);
     const targetFpRoll = clamp(-bodyUp.dot(this.right) * 0.42 + this.roll * 0.55, -0.3, 0.3);

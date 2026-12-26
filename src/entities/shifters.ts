@@ -1,3 +1,4 @@
+import { reinforcementSite } from '../field.js';
 import * as THREE from 'three';
 import { clamp, rand } from '../util.js';
 
@@ -86,7 +87,7 @@ export class ShifterAbilities {
     if (active < 22) {
       for (let i = 0; i < 2; i++) {
         const a = rand(0, Math.PI * 2);
-        const sp = new THREE.Vector3(clamp(pos.x + Math.sin(a) * 26, -320, 320), 0, clamp(pos.z + Math.cos(a) * 26, -320, 320));
+        const sp = reinforcementSite(g.world,g.arena,new THREE.Vector3(pos.x + Math.sin(a) * 26, 0, pos.z + Math.cos(a) * 26),g.titans);
         g.titans.push(new g.TitanClass(g, sp, { type: i === 0 ? 'sprinter' : 'crawler' }));
       }
       g.hud.radio('ALERT: SOVEREIGN ROAR — Reinforcements emerging around the alpha!');

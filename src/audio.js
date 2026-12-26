@@ -1,7 +1,5 @@
+import { Soundscape } from './soundscape.js';
 import { clamp } from './util.js';
-
-const OSTINATO = [146.83, 174.61, 220.0, 174.61, 130.81, 174.61, 196.0, 164.81];
-const HORN_PHRASE = [293.66, 0, 349.23, 0, 440.0, 392.0, 349.23, 329.63];
 
 export class Audio {
   constructor(game) {
@@ -12,8 +10,7 @@ export class Audio {
     this.masterVol = 0.8;
     this.musicVol = 0.65;
     this.sfxVol = 0.9;
-    this.beatAcc = 0;
-    this.beatStep = 0;
+    this.muted = false;
   }
   init() {
     if (this.ctx) {
@@ -51,11 +48,11 @@ export class Audio {
     this.gasL = this.loop(this.noise, 'highpass', 2400, 0.5);
     this.winchL = this.loop(this.noise, 'bandpass', 1800, 7.5);
     this.spinL = this.loop(this.noise, 'bandpass', 900, 4);
-    this.music();
+    this.samples = new Soundscape(this);
   }
   setVolume(v) {
     this.masterVol = clamp(v, 0, 1);
-    if (this.master && this.ctx) this.master.gain.setTargetAtTime(this.masterVol, this.ctx.currentTime, 0.04);
+    if (this.master && this.ctx) this.master.gain.setTargetAtTime(this.muted ? 0 : this.masterVol, this.ctx.currentTime, 0.04);
   }
   setMusicVolume(v) {
     this.musicVol = clamp(v, 0, 1);
@@ -128,6 +125,7 @@ export class Audio {
 
   hookFire() {
     if (!this.ok()) return;
+    this.samples.play('hook', null, 0.42, 0.92 + Math.random() * 0.15);
     const o = this.out(null, 0.5, 0.05);
     this.burst(o, { type: 'highpass', f0: 3200, f1: 6400, dur: 0.11, vol: 0.48 });
     this.tone(o, { type: 'square', f0: 240, f1: 95, dur: 0.055, vol: 0.11 });
@@ -155,6 +153,7 @@ export class Audio {
   }
   buildingCollapse(pos) {
     if (!this.ok()) return;
+    this.samples.play('boom', pos, 0.7, 0.8);
     const o = this.out(pos, 1.35, 0.65, 85);
     this.burst(o, { buf: this.brown, type: 'lowpass', f0: 440, f1: 35, dur: 1.85, vol: 2.0, att: 0.015 });
     this.burst(o, { f0: 1900, f1: 520, q: 1.8, dur: 0.65, vol: 0.65, att: 0.01 });
@@ -166,6 +165,7 @@ export class Audio {
   }
   slash(speed) {
     if (!this.ok()) return;
+    this.samples.play('blade', null, 0.32, 0.82 + Math.min(speed / 110, 0.42));
     const o = this.out(null, 0.58 + Math.min(0.38, speed / 80), 0.1);
     this.burst(o, { f0: 1900, f1: 5600, q: 2.2, dur: 0.19, vol: 0.86, att: 0.015 });
     this.tone(o, { type: 'sawtooth', f0: 3200, f1: 2300, dur: 0.15, vol: 0.038 });
@@ -205,6 +205,7 @@ export class Audio {
   }
   rocketLaunch() {
     if (!this.ok()) return;
+    this.samples.play('jet', null, 0.94, 0.77);
     const o = this.out(null, 0.95, 0.26);
     this.burst(o, { buf: this.brown, type: 'lowpass', f0: 680, f1: 120, dur: 0.42, vol: 1.1, att: 0.003 });
     this.burst(o, { type: 'bandpass', f0: 1600, f1: 4800, q: 3.5, dur: 0.5, vol: 0.8, att: 0.01 });
@@ -217,6 +218,7 @@ export class Audio {
   }
   boulderThrow(pos) {
     if (!this.ok()) return;
+    this.samples.play('boom', pos, 0.5, 1.4);
     const o = this.out(pos, 1.15, 0.48, 80);
     this.burst(o, { buf: this.brown, type: 'lowpass', f0: 360, f1: 60, dur: 0.8, vol: 1.6, att: 0.01 });
   }
@@ -327,6 +329,7 @@ export class Audio {
   }
   dash() {
     if (!this.ok()) return;
+    this.samples.play('jet', null, 0.7, 1.1);
     const o = this.out(null, 0.65, 0.1);
     this.burst(o, { type: 'highpass', f0: 1300, f1: 3100, dur: 0.28, vol: 0.72, att: 0.01 });
   }
@@ -413,7 +416,7 @@ export class Audio {
     if (!this.ok()) return;
     const p = this.game.player, t = this.ctx.currentTime;
     const s = active ? p.speed : 0;
-    this.wind.g.gain.setTargetAtTime(active ? (clamp((s - 4) / 48, 0, 1) * 0.5 + 0.025) * this.sfxVol : 0.01, t, 0.1);
+    this.wind.g.gain.setTargetAtTime(active ? (clamp((s - 4) / 48, 0, 1) * 0.5 + 0.025) * this.sfxVol : 0, t, 0.1);
     this.wind.f.frequency.setTargetAtTime(280 + s * 24, t, 0.1);
     this.gasL.g.gain.setTargetAtTime(active && p.gasOn ? 0.2 * this.sfxVol : 0, t, 0.04);
     if (this.winchL) {
@@ -439,54 +442,6 @@ export class Audio {
       }
     }
 
-    const I = active ? (this.game.intensity || 0) : 0;
-    const mv = this.musicOn ? this.musicVol : 0;
-    if (this.mus) {
-      const targetGain = mv * (active ? 0.08 + I * 0.22 : 0.06);
-      this.mus.g.gain.setTargetAtTime(targetGain, t, 0.45);
-    }
-    if (mv > 0.01 && active && this.mus) {
-      this.beatAcc += rdt;
-      if (this.beatAcc >= 0.21) {
-        this.beatAcc -= 0.21;
-        this.beatStep++;
-        const st = this.beatStep;
-        if (I > 0.18) {
-          const note = OSTINATO[st % OSTINATO.length];
-          this.tone(this.mus.g, { type: 'sawtooth', f0: note, f1: note, dur: 0.17, vol: 0.12 * (0.3 + I * 0.7), att: 0.008 });
-        }
-        if (I > 0.25 && st % 2 === 0) {
-          this.tone(this.mus.g, { type: 'sine', f0: st % 4 === 0 ? 86 : 68, f1: 38, dur: 0.34, vol: 0.48 * I, att: 0.004 });
-        }
-        if (I > 0.52 && st % 4 === 2) {
-          this.burst(this.mus.g, { buf: this.brown, type: 'lowpass', f0: 340, f1: 65, dur: 0.26, vol: 0.95 * I, att: 0.004 });
-        }
-        if (I > 0.62 && st % 4 === 0) {
-          const hn = HORN_PHRASE[(st >> 2) % HORN_PHRASE.length];
-          if (hn) {
-            this.tone(this.mus.g, { type: 'sawtooth', f0: hn, f1: hn * 1.003, dur: 0.68, vol: 0.085 * I, att: 0.05 });
-            this.tone(this.mus.g, { type: 'triangle', f0: hn * 0.5, f1: hn * 0.5, dur: 0.68, vol: 0.1 * I, att: 0.05 });
-          }
-        }
-      }
-    }
-  }
-
-  music() {
-    const ctx = this.ctx;
-    const g = ctx.createGain(); g.gain.value = 0; g.connect(this.master);
-    const s = ctx.createGain(); s.gain.value = 0.55; g.connect(s); s.connect(this.verb);
-    const notes = [73.42, 110.0, 146.83, 174.61, 220.0];
-    for (const n of notes) {
-      for (const det of [-3, 3]) {
-        const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = n; o.detune.value = det;
-        const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 420;
-        const lfo = ctx.createOscillator(); lfo.frequency.value = 0.05 + Math.random() * 0.08;
-        const lg = ctx.createGain(); lg.gain.value = 180; lfo.connect(lg); lg.connect(f.frequency); lfo.start();
-        const og = ctx.createGain(); og.gain.value = 0.04;
-        o.connect(f); f.connect(og); og.connect(g); o.start();
-      }
-    }
-    this.mus = { g };
+    this.samples.update(active);
   }
 }

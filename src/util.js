@@ -1,3 +1,4 @@
+import { readSave } from './preferences.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -100,6 +101,7 @@ export const DEFAULT_BINDS = {
   hookMode: 'KeyF',
   viewToggle: 'KeyV',
   help: 'KeyH',
+  retryTrial: 'KeyY',
 };
 
 export const BIND_LABELS = [
@@ -120,6 +122,7 @@ export const BIND_LABELS = [
   ['hookMode', 'Toggle Grapple Mode (Smart / Focus)'],
   ['viewToggle', 'Toggle Camera View (1st / 3rd)'],
   ['help', 'Toggle Controls Overlay'],
+  ['retryTrial', 'Restart Flight Trial'],
 ];
 
 export function formatKey(code) {
@@ -148,19 +151,10 @@ export function formatKey(code) {
 }
 
 const STORAGE_KEY = 'wos-prefs-v2';
-export function loadPrefs(defaults) {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { ...defaults, binds: { ...DEFAULT_BINDS, ...(defaults.binds || {}) } };
-    const parsed = JSON.parse(raw);
-    return {
-      ...defaults,
-      ...parsed,
-      binds: { ...DEFAULT_BINDS, ...(defaults.binds || {}), ...(parsed.binds || {}) },
-    };
-  } catch {
-    return { ...defaults, binds: { ...DEFAULT_BINDS, ...(defaults.binds || {}) } };
-  }
+export function loadPrefs(defaults, appearancePresets) {
+  let raw;
+  try { raw = JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch {}
+  return readSave({ ...defaults, binds: { ...DEFAULT_BINDS, ...defaults.binds } }, raw, appearancePresets);
 }
 
 export function savePrefs(prefs) {
@@ -188,6 +182,7 @@ export function mergeStaticMeshes(root, keepSet, castShadow = true) {
       }
     };
     visit(g);
+    const first = created.length;
     const removed = new Set();
     for (const [mat, list] of byMat) {
       if (list.length < 2) continue;
@@ -213,7 +208,7 @@ export function mergeStaticMeshes(root, keepSet, castShadow = true) {
       }
     }
     for (const m of removed) { m.parent.remove(m); m.geometry.dispose(); }
-    for (const mm of created) if (!mm.parent) g.add(mm);
+    for (let i = first; i < created.length; i++) g.add(created[i]);
   }
   return created;
 }

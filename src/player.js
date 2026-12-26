@@ -1,4 +1,11 @@
+import { blockAt } from './ramparts.js';
+import { healthy, bruise, recover, location, strideFactor, gasFactor, cableFactor } from './combat/trauma.ts';
+import { sidestep } from './combat/evade.ts';
+import { probeLedge, supportingAnchor, nearCable, vaultState, steerVault, vaultVelocity, wallCatch } from './physics/vault.ts';
+import { returnForce, TOWN_R } from './field.js';
 import * as THREE from 'three';
+import { SPEAR, intercept, guide } from './combat/guidance.ts';
+import { substeps, airDrag } from './physics/integration.ts';
 import { PlayerModel } from './playerModel.js';
 import { VFX_COLORS } from './vfx.js';
 import { createRayHit } from './collision.js';
@@ -19,8 +26,9 @@ const _aimRayHit = createRayHit();
 const _fleshRayHit = createRayHit();
 const _wallRayHit = createRayHit();
 const _sideRayHit = createRayHit();
+const _sightRayHit = createRayHit();
 const _spearRayHit = createRayHit();
-const _mantleRayHit = createRayHit();
+
 
 const PROBE_OFFSETS = [
   [0.11, 0.07],
@@ -122,7 +130,10 @@ export class Player {
     this.quat.identity();
     this.grounded = false;
     this.groundN.set(0, 1, 0);
+    this.groundSurface='stone';
+    this.stride=0;
     this.hp = 100;
+    this.injuries = healthy();
     this.gas = 100;
     this.blade = 100;
     this.dead = false;
@@ -145,8 +156,12 @@ export class Player {
     this.wallT = 0;
     this.climbT = 0;
     this.mantleCD = 0;
+    this.vaultTime = 0;
+    this.vault = vaultState();
     this.impactT = 0;
     this.coyoteT = 0;
+    this.jumpBuffer = 0;
+    this.slashBuffer = 0;
     this.spearCd = 0;
     this.spearRegenT = 0;
     this.autoCycleT = 0;
@@ -168,6 +183,7 @@ export class Player {
     this.mods = {
       bladeSaver: 1,
       gasSaver: 1,
+      cylinderBonus: 0,
       thrustBonus: 1,
       hookSpeedBonus: 1,
       hookRangeBonus: 0,
@@ -192,7 +208,7 @@ export class Player {
     if (refill) {
       this.gas = 100;
       this.blade = 100;
-      this.gasCylinders = this.classDef.cylinders;
+      this.gasCylinders = this.maxCylinders;
       this.bladeSets = this.classDef.blades;
       this.spears = this.classDef.spears + (this.mods?.maxSpearBonus || 0);
       this.gasReload = 0;
@@ -201,6 +217,7 @@ export class Player {
     }
   }
 
+  get maxCylinders() { return this.classDef.cylinders + (this.mods?.cylinderBonus || 0); }
   get maxSpears() { return this.classDef.spears + (this.mods?.maxSpearBonus || 0); }
   get maxRange() { return TUNE.hookRange + this.mods.hookRangeBonus; }
   get execRange() { return TUNE.execRange + this.mods.execRangeBonus; }
@@ -380,7 +397,7 @@ export class Player {
     h.target.copy(targetPt);
     h.joint = pairSource?.joint || null;
     h.owner = pairSource?.owner || lockOwn || null;
-    h.house = pairSource?.house || col?.house || null;
+    h.house = pairSource?.house || col?.house || blockAt(col, targetPt);
     if (pairSource?.joint) h.local.copy(pairSource.local);
     if (col && col.owner && col.ja) {
       h.joint = col.ja;
@@ -455,9 +472,15 @@ export class Player {
       const s = r.s + (t === this.lock ? 0.07 : 0);
       if (s > bestS) { bestS = s; best = t; }
     }
+    // The aim assist must not bend a shot through an intervening rooftop.
+    if (best) {
+      _v.subVectors(best.nape.c, this.pos);
+      const distance = _v.length();
+      if (g.world.col.raycast(this.pos, _v.normalize(), distance, { dynamics: false }, _sightRayHit)) best = null;
+    }
     this.lock = best;
     const lockDist = best ? best.nape.c.distanceTo(this.pos) : Infinity;
-    this.canExecute = !!(best && lockDist < this.execRange && this.blade > 0 && best.armor <= 0);
+    this.canExecute = !!(this.combatStyle !== 'pistols' && best && lockDist < this.execRange && this.blade > 0 && best.armor <= 0);
     if (this.canExecute) this.predictExecution(best);
     else { this.execLethal = false; this.execNeedSpeed = 0; }
     this.computeCandidate(0);
@@ -481,10 +504,10 @@ export class Player {
     if (this.invuln > 0 || this.execLungeT > 0) return;
     this.game.hud.damageFrom(_v.copy(this.pos).addScaledVector(dir, -10));
     this.vel.addScaledVector(dir, spd);
-    this.damage(dmg, 'swat');
+    this.damage(dmg, 'swat', dir);
     this.invuln = 1.0;
   }
-  damage(d, why) {
+  damage(d, why, force = UP) {
     if (this.dead || d <= 0) return;
     this.hurtAgo = 0;
     if (this.game.mode === 'training') {
@@ -492,6 +515,7 @@ export class Player {
       this.game.onPlayerHurt(d * 0.35);
       return;
     }
+    bruise(this.injuries, location(force, this.game.cam.rightFlat, why === 'crash'), d);
     this.hp -= d;
     this.game.onPlayerHurt(d);
     if (this.hp <= 0) { this.hp = 0; this.die(why); }
@@ -503,8 +527,8 @@ export class Player {
     this.game.onPlayerDeath(why);
   }
 
-  update(dt) {
-    const g = this.game, inp = g.input;
+  updateVitals(dt) {
+    const g = this.game;
     this.dashCD -= dt;
     this.slingCD -= dt;
     this.invuln -= dt;
@@ -526,8 +550,23 @@ export class Player {
     }
 
     if (this.comboT <= 0) this.combo = 0;
+    if (this.hp >= 100) this.treat();
+    else recover(this.injuries,dt,this.mods.regenBonus);
+  }
+
+  treat() {
+    const areas=this.injuries;
+    areas.left=areas.right=areas.legs=areas.chest=0;
+  }
+
+  update(dt) {
+    const g = this.game, inp = g.input;
+    this.updateVitals(dt);
     this.updateAim();
-    if (this.grabbedBy) return this.updateGrabbed(dt);
+    if (this.grabbedBy) {
+      if (inp.actionPressed('command') && g.mode !== 'training' && !g.net.active) g.squad?.issueCommand();
+      return this.updateGrabbed(dt);
+    }
     if (this.dead) { this.physics(dt, false); this.animate(dt); return; }
 
     const want0 = inp.action('hookL') || inp.mouse.r;
@@ -549,7 +588,8 @@ export class Player {
           const score = d > 0 ? _v3.divideScalar(d).dot(_v4) : -1;
           if (score < worstScore) { worstScore = score; worstDist = d; worst = h; }
         }
-        if (worst && (worstScore < 0.25 || worstDist < 7)) {
+        const lifting = mz > 0 && !mx && this.hooks.some(h => supportingAnchor(h, this.pos, g.cam.forwardFlat));
+        if (!lifting && worst && (worstScore < 0.25 || worstDist < 7)) {
           worst.state = 'none'; worst.joint = null; worst.owner = null; worst.house = null; worst.cool = false; worst.tension = 0;
           this.fire(worst); worst.cool = true;
           this.autoCycleT = 0.24; g.cam.shake(0.02);
@@ -569,7 +609,11 @@ export class Player {
       if (m.lPressed || (m.l && this.pistols.fireCd <= 0)) firePistolShot(this);
       if (inp.actionPressed('reloadBlade')) reloadPistols(this);
     } else {
-      if (m.lPressed && this.slashT < 0 && this.spin <= 0) this.startSlash();
+      this.slashBuffer = m.lPressed ? 0.13 : Math.max(0, this.slashBuffer - dt);
+      if (this.slashBuffer > 0 && this.slashT < 0 && this.spin <= 0) {
+        this.slashBuffer = 0;
+        this.startSlash();
+      }
       if (m.l && !this.grounded && this.speed > 11 && this.slashT < 0) {
         this.charge = Math.min(1, this.charge + dt * 2.5 * this.mods.spinRateBonus);
       }
@@ -585,10 +629,9 @@ export class Player {
       if (inp.actionPressed('reloadBlade')) this.swapBlades();
     }
     if (inp.actionPressed('spear')) this.handleSpearInput();
-    if (inp.actionPressed('command')) g.squad?.issueCommand();
+    if (g.mode !== 'training' && !g.net.active && inp.actionPressed('command')) g.squad?.issueCommand();
     updateParkour(this, dt, true);
-    this.spearCd = Math.max(0, this.spearCd - dt);
-    this.updateSpears(dt);
+
 
     if (this.execLungeT > 0) {
       this.execLungeT -= dt;
@@ -609,12 +652,21 @@ export class Player {
 
     for (let i = 0; i < 2; i++) this.updateHook(this.hooks[i], dt);
     this.strikeSpeed = Math.max(this.vel.length(), (this.strikeSpeed || 0) - dt * 32);
-    const sub = 3;
+    if (inp.actionPressed('reel') && !this.hooked) this.jumpBuffer = 0.12;
+    const sub = substeps(dt, this.vel.length(), TUNE.radius);
     for (let i = 0; i < sub; i++) {
       this.strikeSpeed = Math.max(this.strikeSpeed, this.vel.length());
-      this.physics(dt / sub, true);
+      this.physics(dt / sub, true, i === 0);
     }
-    this.combat(dt);
+    if (this.grounded || this.wallRun) {
+      const strideSpeed=Math.hypot(this.vel.x,this.vel.z);
+      this.stride += strideSpeed>1.2 ? dt*Math.min(strideSpeed/2.27,5.9) : 0;
+      if (this.stride>=1) {
+        g.audio.samples?.step(this.wallRun ? 'stone':this.groundSurface,strideSpeed);
+        this.stride%=1;
+      }
+    } else this.stride=.65;
+    if (this.combatStyle !== 'pistols') this.combat(dt);
     this.depot(dt);
     this.animate(dt);
   }
@@ -637,7 +689,7 @@ export class Player {
       h.t += dt;
       _v2.subVectors(tgt, h.tip);
       const d = _v2.length();
-      const step = TUNE.hookSpeed * this.mods.hookSpeedBonus * dt;
+      const step = TUNE.hookSpeed * this.mods.hookSpeedBonus * cableFactor(this.injuries,h.side) * dt;
       if (d <= step) {
         h.tip.copy(tgt);
         h.state = 'attached';
@@ -656,12 +708,16 @@ export class Player {
     } else h.tip.copy(tgt);
   }
 
+  get armedSpear() {
+    return this.spearShots.find((s) => s.fuse > 0 || s.age >= SPEAR.armTime);
+  }
+
   handleSpearInput() {
     const g = this.game;
-    const latched = this.spearShots.find((s) => s.fuse > 0 || s.age > 0.14);
+    const latched = this.armedSpear;
     if (latched) {
       g.scene.remove(latched.mesh);
-      g.explode(latched.pos, latched.owner);
+      g.explode(latched.pos);
       const idx = this.spearShots.indexOf(latched);
       if (idx >= 0) this.spearShots.splice(idx, 1);
       return;
@@ -682,13 +738,15 @@ export class Player {
     this.spearCd = 0.45;
     this.model.triggerSpearAnim();
 
-    let lockTarget = this.lock?.alive ? this.lock : null;
-    if (!lockTarget && this.aim?.collider?.owner?.alive) lockTarget = this.aim.collider.owner;
-    const dir = lockTarget
-      ? _v.subVectors(lockTarget.nape.c, this.pos).setY(0.25).normalize()
-      : this.aim
-        ? _v.copy(this.aim.point).sub(this.pos).normalize()
-        : _v.copy(g.cam.forward);
+    const direct = this.aim?.collider?.owner;
+    const lockTarget = direct?.alive ? direct : this.lock?.alive ? this.lock : null;
+    const aimPoint = lockTarget?.nape.c || this.aim?.point;
+    const origin = _v4.copy(this.pos);
+    origin.y -= 0.15;
+    const dir = aimPoint
+      ? intercept(_v, origin, aimPoint, SPEAR.muzzleSpeed, lockTarget, this.vel)
+      : _v.copy(g.cam.forward);
+    if (dir.lengthSq() < 0.01) dir.copy(g.cam.forward);
 
     const mesh = new THREE.Mesh(
       Player.spearGeo || (Player.spearGeo = (() => {
@@ -698,12 +756,12 @@ export class Player {
       })()),
       Player.spearMat || (Player.spearMat = new THREE.MeshStandardMaterial({ color: '#383430', emissive: '#ff6428', emissiveIntensity: 1.0, roughness: 0.4 })),
     );
-    mesh.position.copy(this.pos).addScaledVector(dir, 1.3).add(_v2.set(0, -0.15, 0));
+    mesh.position.copy(origin);
     mesh.lookAt(_v2.copy(mesh.position).add(dir));
     g.scene.add(mesh);
     this.spearShots.push({
       pos: mesh.position.clone(),
-      vel: dir.clone().multiplyScalar(68).addScaledVector(this.vel, 0.3),
+      vel: dir.clone().multiplyScalar(SPEAR.muzzleSpeed).addScaledVector(this.vel, SPEAR.inheritance),
       mesh,
       fuse: -1,
       age: 0,
@@ -722,6 +780,7 @@ export class Player {
   }
 
   updateSpears(dt) {
+    this.spearCd = Math.max(0, this.spearCd - dt);
     const g = this.game;
     for (let i = this.spearShots.length - 1; i >= 0; i--) {
       const s = this.spearShots[i];
@@ -738,43 +797,25 @@ export class Player {
         }
         if (s.fuse <= 0) {
           g.scene.remove(s.mesh);
-          g.explode(s.pos, s.owner);
+          g.explode(s.pos);
           this.spearShots.splice(i, 1);
         } else s.mesh.position.copy(s.pos);
         continue;
       }
 
-      s.vel.y -= 3.5 * dt;
-      let best = s.homingTarget?.alive ? s.homingTarget : null;
-      if (!best) {
-        let bd = 42;
-        _v.copy(s.vel).normalize();
-        for (let k = 0; k < g.titans.length; k++) {
-          const t = g.titans[k];
-          if (!t.alive) continue;
-          _v2.subVectors(t.nape.c, s.pos);
-          const d = _v2.length();
-          if (d < bd && d > 1e-3 && _v2.dot(_v) / d > 0.42) { bd = d; best = t; }
-        }
-      }
-      if (best) {
-        _v2.copy(best.nape.c).sub(s.pos).normalize();
-        const sp = Math.min(82, s.vel.length() + 28 * dt);
-        s.vel.normalize().lerp(_v2, Math.min(1, 11 * dt)).normalize().multiplyScalar(sp);
-      }
-
+      guide(s.vel, s.pos, s.homingTarget?.alive ? s.homingTarget : null, dt, _v2);
       _v.copy(s.vel).normalize();
       g.vfx.rocketExhaust(s.pos, _v);
 
       const len = s.vel.length() * dt;
       if (len > 0) {
-        const hit = g.world.col.raycast(s.pos, _v, len, { dynamics: true, inflate: 1.8 }, _spearRayHit);
+        const hit = g.world.col.raycast(s.pos, _v, len, { dynamics: true, inflate: 1.13 }, _spearRayHit);
         if (hit) {
           s.pos.copy(hit.point);
           if (hit.collider?.owner) {
             s.owner = hit.collider.owner;
             s.anchor.copy(hit.point);
-            s.fuse = 0.58;
+            s.fuse = SPEAR.fuse;
             s.beepT = 0;
             if (hit.collider.ja) {
               s.ja = hit.collider.ja;
@@ -783,21 +824,21 @@ export class Player {
             }
             s.mesh.position.copy(s.pos);
             g.vfx.sparks(s.pos, 14);
-            g.hud.toast('<span style="font-size:17px;color:#ffb878">SPEAR LATCHED — PRESS SPEAR KEY TO DETONATE!</span>', 0.65);
+            g.hud.pop(s.pos, 'LATCHED', 'small');
           } else {
-            g.scene.remove(s.mesh); g.explode(hit.point, null); this.spearShots.splice(i, 1); continue;
+            g.scene.remove(s.mesh); g.explode(s.pos); this.spearShots.splice(i, 1); continue;
           }
         } else s.pos.addScaledVector(_v, len);
       }
       s.mesh.position.copy(s.pos);
       s.mesh.lookAt(_v2.copy(s.pos).add(s.vel));
-      if (s.pos.y < 0.3 || s.age > 5) {
-        g.scene.remove(s.mesh); g.explode(s.pos, null); this.spearShots.splice(i, 1);
+      if (s.pos.y < 0.3 || s.age > SPEAR.lifetime) {
+        g.scene.remove(s.mesh); g.explode(s.pos); this.spearShots.splice(i, 1);
       }
     }
   }
 
-  physics(dt, control) {
+  physics(dt, control, first = true) {
     const g = this.game, inp = g.input, cam = g.cam;
     const v = this.vel, p = this.pos;
     const fwd = _v3.copy(cam.forwardFlat);
@@ -807,9 +848,10 @@ export class Player {
     if (_wish.lengthSq() > 1) _wish.normalize();
 
     const reel = control && inp.action('reel');
-    const reelPressed = control && inp.actionPressed('reel');
+    const jumpQueued = control && this.jumpBuffer > 0 && !this.hooked;
+    this.jumpBuffer = this.hooked ? 0 : Math.max(0, this.jumpBuffer - dt);
     const gasHeld = control && inp.action('boost');
-    const gasPressed = control && inp.actionPressed('boost');
+    const gasPressed = control && first && inp.actionPressed('boost');
     let gasUse = 0;
     this.gasOn = false;
     this.reeling = false;
@@ -817,13 +859,14 @@ export class Player {
     this.rising = false;
 
     this.mantleCD = Math.max(0, this.mantleCD - dt);
+    this.vaultTime = Math.max(0,this.vaultTime-dt);
     this.impactT = Math.max(0, this.impactT - dt);
 
-    if (control && this.impactT > 0 && reelPressed && this.impactN) {
+    if (this.impactT > 0 && jumpQueued && this.impactN) {
       const kick = clamp((this.impactSpeed || 18) * 0.58, 10, 19);
       v.addScaledVector(this.impactN, kick);
       if (this.impactN.y < 0.5) v.y = Math.max(v.y, 5.5);
-      this.grounded = false; this.coyoteT = 0; this.impactT = 0;
+      this.grounded = false; this.coyoteT = this.impactT = this.wallT = this.jumpBuffer = 0;
       g.vfx.burst(p, this.impactN, 10); g.audio.jump(); g.cam.shake(0.14); g.cam.impactFov = Math.max(g.cam.impactFov, 2.0);
     }
 
@@ -833,7 +876,7 @@ export class Player {
         this.gas = 100; this.gasCylinders = Math.max(1, this.gasCylinders - 1);
         g.hud.toast('<span style="font-size:17px">GAS CANISTER LOCKED</span>', 0.7);
       }
-    } else if (control && (inp.actionPressed('reloadGas') || this.gas <= 0) && this.gasCylinders > 1 && this.gas < 95) {
+    } else if (control && ((first && inp.actionPressed('reloadGas')) || this.gas <= 0) && this.gasCylinders > 1 && this.gas < 95) {
       this.gas = 0; this.gasReload = this.className === 'light' ? 0.65 : this.className === 'heavy' ? 1.05 : 0.85;
       g.hud.toast('<span style="font-size:17px">SWAPPING GAS CANISTER…</span>', this.gasReload);
     }
@@ -846,17 +889,19 @@ export class Player {
     this.coyoteT = this.grounded ? 0.15 : Math.max(0, this.coyoteT - dt);
 
     if (this.grounded && !attCount) {
-      const sp = TUNE.runSpeed * this.classDef.speed * (gasHeld && this.gas > 0 ? 1.38 : 1);
+      const sp = TUNE.runSpeed * this.classDef.speed * strideFactor(this.injuries) * (gasHeld && this.gas > 0 ? 1.38 : 1);
       const tx = _wish.x * sp, tz = _wish.z * sp;
       const k = _wish.lengthSq() > 0 ? 14 : (Math.hypot(v.x, v.z) > 14 ? 1.6 : 9);
       v.x = damp(v.x, tx, k, dt); v.z = damp(v.z, tz, k, dt);
-      if (reelPressed) {
+      if (this.jumpBuffer > 0) {
+        this.jumpBuffer = this.coyoteT = 0;
         v.y = TUNE.jump; this.grounded = false; g.audio.jump(); g.cam.shake(0.04); g.cam.impactFov = Math.max(g.cam.impactFov, 1.0);
       }
     } else {
       const steerForce = attCount ? TUNE.swingSteer : TUNE.airSteer;
       v.addScaledVector(_wish, steerForce * this.classDef.steer * dt);
-      if (this.coyoteT > 0 && reelPressed && !attCount) {
+      if (this.coyoteT > 0 && this.jumpBuffer > 0 && !attCount && this.wallT <= 0) {
+        this.jumpBuffer = 0;
         v.y = TUNE.jump; this.coyoteT = 0; g.audio.jump(); g.cam.shake(0.04); g.cam.impactFov = Math.max(g.cam.impactFov, 1.0);
       }
     }
@@ -864,9 +909,10 @@ export class Player {
     this.wallRun = false; this.climbing = false;
     if (this.wallT > 0) this.wallT -= dt;
     if (this.grounded) this.climbT = 0;
-    if (this.wallT > 0 && control && !this.grabbedBy) {
+    if (this.wallT > 0 && control && !this.grabbedBy && !this.vaultTime) {
       const n = this.wallN;
-      if (!this.grounded && reelPressed) {
+      if (!this.grounded && this.jumpBuffer > 0) {
+        this.jumpBuffer = this.coyoteT = 0;
         const vn = v.dot(n); if (vn < 0) v.addScaledVector(n, -vn);
         v.addScaledVector(n, 11.5); v.y = Math.max(v.y, 0) + 8.8;
         this.wallT = 0; g.audio.jump(); g.cam.shake(0.14);
@@ -887,12 +933,23 @@ export class Player {
       }
     }
 
+    if(this.vaultTime>0 && mz>0 && !attCount){
+      this.climbing=true;
+      const side=this.vault.normal;
+      _v.copy(v).setY(0).addScaledVector(side,-v.dot(side));
+      // The supporting hand damps sideways drift until the feet clear the lip.
+      v.addScaledVector(_v,Math.exp(-4.8*dt)-1);
+      v.addScaledVector(_wish,12*dt);
+    }
+
     const thrustMult = this.classDef.thrust * this.mods.thrustBonus;
     const brake = gasHeld && mz < 0 && mx === 0 && !this.grounded && Math.hypot(v.x, v.z) > 1.5;
     this.braking = brake && this.gas > 0;
     this.diving = false;
 
-    if (this.braking) {
+    if (this.vaultTime>0 && !this.braking) {
+      steerVault(p,v,this.vault,dt,TUNE.gravity);
+    } else if (this.braking) {
       const rate = 56 * dt, hs = Math.hypot(v.x, v.z);
       if (hs > 1e-3) { const k = Math.max(0, hs - rate) / hs; v.x *= k; v.z *= k; }
       if (v.y < 0) v.y += Math.min(-v.y, rate * 0.45);
@@ -951,7 +1008,17 @@ export class Player {
       if (this.gasDryT <= 0) { this.gasDryT = 0.55; g.audio.empty(); }
     }
 
-    if (gasPressed && this.dashCD <= 0 && this.gas > 4 && !this.grounded) {
+    // Either key order works, including a fresh stick flick while holding boost.
+    const evadePressed = first && mx && gasHeld && (gasPressed || inp.actionPressed(mx < 0 ? 'left' : 'right'));
+    if (evadePressed && sidestep(g.world.col, g.titans, this, cam.rightFlat, mx)) {
+      this.grounded = false;
+      this.gasOn = true;
+      this.coyoteT = 0;
+      g.onDash(_v.copy(cam.rightFlat).multiplyScalar(mx));
+      g.triggerImpact(.033, .12, .33, .23, .42);
+      g.vfx.impactRing(p, UP, 3.1, 0xffdb8b, .31);
+      g.hud.toast('PERFECT EVADE<br><span>Counter while the guard is down</span>', 1.25);
+    } else if (gasPressed && !this.braking && !this.diving && this.dashCD <= 0 && this.gas > 4 && !this.grounded) {
       let dir;
       if (combatBoost && mx === 0 && mz >= 0) {
         const t = this.lock;
@@ -1031,18 +1098,13 @@ export class Player {
     }
 
     if (g.mode === 'training') gasUse *= 0.25;
-    this.gas = Math.max(0, this.gas - gasUse * this.mods.gasSaver);
+    this.gas = Math.max(0, this.gas - gasUse * this.mods.gasSaver * gasFactor(this.injuries));
     const sp = v.length();
-    if (!this.grounded) v.multiplyScalar(1 - Math.min(0.4, 0.00042 * sp * dt * 60) * dt * 2);
-    if (sp > 64) v.multiplyScalar(1 - Math.min(0.5, (sp - 64) * 0.03 * dt));
+    if (!this.grounded) v.multiplyScalar(airDrag(sp, dt));
+    else if (sp > 64) v.multiplyScalar(1 - Math.min(0.5, (sp - 64) * 0.03 * dt));
     p.addScaledVector(v, dt);
 
-    const r2d = Math.hypot(p.x, p.z);
-    if (r2d > 386) {
-      const nx = p.x / r2d, nz = p.z / r2d;
-      v.x -= nx * ((r2d - 386) * 6 + 22) * dt;
-      v.z -= nz * ((r2d - 386) * 6 + 22) * dt;
-      if (r2d > 430) { p.x = nx * 430; p.z = nz * 430; }
+    if (returnForce(p,v,g.arena,dt)) {
       if (g.elapsed - (this._oobWarn || -9) > 4) {
         this._oobWarn = g.elapsed;
         g.hud.toast('<span style="font-size:18px">RETURN TO THE COMBAT ZONE!</span>', 1.3);
@@ -1073,6 +1135,7 @@ export class Player {
           const vn = v.y;
           if (vn < 0) { if (-vn > maxHit) { maxHit = -vn; this.impactN.copy(UP); } v.y = 0; this.applyFriction(UP, -vn); }
           this.grounded = true; this.groundN.copy(UP);
+          this.groundSurface = (p.x*p.x+p.z*p.z<TOWN_R*TOWN_R || (Math.abs(p.x)<10 && p.z>0 && p.z<383)) ? 'stone':'grass';
         }
         for (let i = 0; i < near.length; i++) {
           const c = near[i];
@@ -1082,36 +1145,54 @@ export class Player {
             const vn = v.dot(_n);
             if (vn < 0) {
               const attackingFlesh = c.owner && (this.slashT >= 0 || this.spin > 0 || this.execLungeT > 0);
-              const impact = -vn * (c.owner ? 0.4 : 1);
+              const absorbed = !c.owner && !this.dead && g.input.action('forward')
+                ? wallCatch(this.hooks,p,g.cam.forwardFlat,_n,-vn):0;
+              const impact = (-vn-absorbed) * (c.owner ? 0.4 : 1);
               if (impact > maxHit) {
                 maxHit = impact;
                 this.impactN.copy(_n);
-                if (c.house) hitHouse = c.house;
+                hitHouse = c.house || blockAt(c, p);
               }
               v.addScaledVector(_n, -vn * (attackingFlesh ? 0.45 : c.owner ? 1.05 : 1.0));
               if (!attackingFlesh) this.applyFriction(_n, -vn);
+              if(absorbed>0){
+                v.y=Math.max(v.y,Math.min(16,absorbed*.38));
+                this.climbT=0;
+                this.climbing=true;
+                g.audio.samples?.step(c.surface,-vn);
+                g.cam.shake(.08);
+              }
             }
-            if (_n.y > 0.55) { this.grounded = true; this.groundN.copy(_n); }
+            if (_n.y > 0.55) { this.grounded = true; this.groundN.copy(_n); this.groundSurface=c.surface; }
             else if (Math.abs(_n.y) < 0.35 && !c.owner) {
               this.wallN.copy(_n); this.wallT = 0.24;
-              if (this.mantleCD <= 0 && g.input.action('forward') && (v.y > 0.5 || this.hooked)) {
-                _v3.copy(p).addScaledVector(_n, 0.25); _v3.y += 1.45;
-                _v4.copy(_n).negate();
-                const upper = col.raycast(_v3, _v4, 1.25, { dynamics: false }, _mantleRayHit);
-                if (!upper) {
-                  p.y += 0.65; p.addScaledVector(_n, -0.55);
-                  v.y = Math.max(v.y, 4.8); v.addScaledVector(_n, -2.5);
-                  this.mantleCD = 0.35; g.cam.shake(0.04); g.cam.impactFov = Math.max(g.cam.impactFov, 0.7);
-                }
-              }
+
             }
           }
         }
       }
     }
+    if (!this.dead && !this.grabbedBy && this.mantleCD<=0 && this.wallT>0
+        && -g.cam.forwardFlat.dot(this.wallN)>.52
+        && g.input.action('forward') && (v.y>.5||this.hooked)) {
+      const winched = nearCable(this.hooks,p);
+      const n=this.wallN;
+      if(probeLedge(col,p,n,r,winched?5.1:1.64,this.vault)){
+        const rise=this.vault.lift;
+        if(winched)for (const h of this.hooks) if(!h.owner)this.release(h,true);
+        vaultVelocity(v,rise,TUNE.gravity,n,winched);
+        this.wallT=this.climbT=this.impactT=this.jumpBuffer=0;
+        this.vaultTime=this.vault.edge!==null ? .97 : Math.min(.64,.28+Math.max(0,rise)*.08);
+        this.mantleCD=this.vaultTime+.11;
+        if(this.vault.edge!==null)steerVault(p,v,this.vault,dt,TUNE.gravity);
+        g.audio.jump();g.cam.shake(.05);
+        g.cam.impactFov=Math.max(g.cam.impactFov,1.12);
+      } else this.mantleCD=.054;
+    }
     let rolled = false;
     if (this.grounded && !wasGround) {
       rolled = tryLandingRoll(this, maxHit);
+      if (rolled) this.jumpBuffer = 0;
       g.onLand(rolled ? maxHit * 0.35 : maxHit);
       this.airTime = 0;
     }
@@ -1122,7 +1203,8 @@ export class Player {
     }
     if (hitHouse && maxHit > 26) {
       _v2.copy(this.impactN).negate();
-      g.world.damageHouse(hitHouse, p, _v2, maxHit * 1.85);
+      if (hitHouse.pier) g.world.ramparts.strike(hitHouse, p, maxHit * 1.85);
+      else g.world.damageHouse(hitHouse, p, _v2, maxHit * 1.85);
     }
     if (!this.grounded) this.airTime += dt;
 
@@ -1131,7 +1213,7 @@ export class Player {
       const crashDmg = effHit <= 42
         ? Math.round((effHit - 23) * 0.85)
         : Math.round(16 + (effHit - 42) * 1.5);
-      this.damage(crashDmg, 'crash');
+      this.damage(crashDmg, 'crash', this.impactN);
       if (effHit > 38) g.onCrash(effHit);
       else g.onBump(effHit);
       this.invuln = 0.55;
@@ -1188,6 +1270,23 @@ export class Player {
     const active = (this.slashT > 0.1 && this.slashT < 0.92) || this.spin > 0 || this.execLungeT > 0;
     if (!active || this.blade <= 0) return;
     const reach = TUNE.reach * (this.spin > 0 ? 1.45 : this.execLungeT > 0 ? 1.32 : 1);
+    if (g.net.dueling) {
+      for (const peer of g.net.peers.values()) {
+        if (!peer.ready || peer.dead || this.slashHits.has(peer)) continue;
+        const d = _v3.subVectors(peer.pos,this.pos).length();
+        if (d < .001 || d > reach + .7) continue;
+        _v3.divideScalar(d);
+        if (this.spin <= 0 && g.cam.forward.dot(_v3) < .15) continue;
+        if (g.world.col.raycast(this.pos,_v3,d,{dynamics:false})) continue;
+        if (g.net.sendPvpHit(peer,_v3,'blade')) {
+          this.slashHits.add(peer);
+          this.useBlade(6);
+          g.vfx.sparks(peer.pos,12);
+          g.audio.steelClash(peer.pos);
+          g.triggerImpact(.05,.09,.14,.6,.42);
+        }
+      }
+    }
     const relV = this.strikeSpeedFor(Math.max(this.vel.length(), this.strikeSpeed || 0));
     for (let i = 0; i < g.titans.length; i++) {
       const t = g.titans[i];
@@ -1212,7 +1311,7 @@ export class Player {
           }
           if (!this.grounded) this.vel.y = Math.max(this.vel.y, 9);
         }
-        g.onSlashHit(t, r.result, r.armorDmg || r.dealt || dmg, t.nape.c.clone());
+        g.onStrike(t, r.result, r.armorDmg || r.dealt || dmg, t.nape.c.clone());
         continue;
       }
       let best = null, bestD = reach;
@@ -1227,7 +1326,7 @@ export class Player {
         const dmg = Math.round((85 + relV * 9) * this.classDef.damage * this.mods.damageBonus);
         const r = t.hit(best.part, dmg, _v3, this.vel, best.side);
         this.useBlade(5);
-        g.onSlashHit(t, r.result, dmg, _v3.clone());
+        g.onStrike(t, r.result, dmg, _v3.clone());
       }
     }
   }
@@ -1251,17 +1350,22 @@ export class Player {
     for (let i = 0; i < this.game.world.depots.length; i++) {
       const d = this.game.world.depots[i];
       if (Math.hypot(this.pos.x - d.pos.x, this.pos.z - d.pos.z) < d.radius && Math.abs(this.pos.y - d.pos.y) < 5) {
-        const before = this.gas + this.gasCylinders * 100 + this.bladeSets + this.hp + this.spears * 20;
+        const before = this.gas + this.gasCylinders * 100 + this.bladeSets + this.hp + this.spears * 20 + this.pistols.reserveMags;
         this.gas = Math.min(100, this.gas + dt * 55);
-        this.gasCylinders = this.classDef.cylinders;
+        this.gasCylinders = this.maxCylinders;
         this.gasReload = 0;
+        if (this.combatStyle === 'pistols') {
+          this.pistols.reserveMags = 8;
+          if (!this.pistols.ammo && this.pistols.reloadT <= 0) reloadPistols(this);
+        }
         this.spears = maxSp;
         this.spearRegenT = 0;
         this.hp = Math.min(100, this.hp + dt * 18);
+        this.treat();
         if (this.bladeSets < this.classDef.blades && (this._dt = (this._dt || 0) + dt) > 0.3) { this._dt = 0; this.bladeSets++; }
         if (this.blade <= 0 && this.bladeSets > 0) this.swapBlades();
         else this.blade = Math.min(100, this.blade + dt * 40);
-        if (this.gas + this.gasCylinders * 100 + this.bladeSets + this.hp + this.spears * 20 > before + 0.01) {
+        if (this.gas + this.gasCylinders * 100 + this.bladeSets + this.hp + this.spears * 20 + this.pistols.reserveMags > before + 0.01) {
           this.game.hud.resupply(d.name);
           this._refillT = (this._refillT || 0) - dt;
           if (this._refillT <= 0) { this._refillT = 0.9; this.game.audio.refill(d.pos); }
@@ -1285,7 +1389,7 @@ export class Player {
       if (this.blade <= 0) this.swapBlades();
       this.useBlade(18);
       t.hit('arm', 150, this.pos, UP, t.grabSide === 1 ? 1 : -1);
-      this.game.onSlashHit(t, 'arm', 120, this.pos.clone());
+      this.game.onStrike(t, 'arm', 120, this.pos.clone());
       this.releaseGrab(t);
       t.setState('chase'); t.cooldown = 3.2;
     }
@@ -1350,9 +1454,11 @@ export class Player {
       slashSide: this.slashSide || 1,
       grabbed: !!this.grabbedBy,
       invuln: this.invuln,
+      injuries: this.injuries,
       fp: fpView,
       pitch: this.game.cam.pitch,
       spears: this.spears,
+      pistols: this.combatStyle === 'pistols' ? this.pistols : null,
       blade: this.blade,
       showcase: this.game.cam.customizing && !this.game.started,
     });

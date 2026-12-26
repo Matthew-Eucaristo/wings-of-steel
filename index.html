@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<link rel="icon" href="data:,">
+<link rel="icon" href="./crest.svg">
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>WINGS OF STEEL — ODM Tactical Action</title>
@@ -11,12 +11,22 @@
 <meta property="og:description" content="First-person ODM-gear action in the browser: swing on dual grappling cables, command an AI Survey Corps squadron, and defend Halvard District." />
 <meta property="og:type" content="website" />
 <meta property="og:image" content="./og.jpg" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet" />
+<link rel="preload" as="image" href="./citadel.webp" />
 <link rel="stylesheet" href="/src/style.css" />
 </head>
 <body>
 <canvas id="c"></canvas>
+<dialog id="render-error" aria-labelledby="error-title">
+  <img src="./crest.svg" alt="" width="108">
+  <h2 id="error-title"></h2>
+  <p id="error-message"></p>
+  <button type="button" id="retry-load">RELOAD GAME</button>
+</dialog>
+<noscript>Wings of Steel requires JavaScript and WebGL 2 in a desktop browser.</noscript>
+<div id="range-ui" class="hidden" aria-label="Marksman trial">
+  <div><button type="button" class="ghost sm" id="range-exit">ESC &nbsp; RETURN</button>
+  <button type="button" class="sm hidden" id="range-retry">R &nbsp; RETRY</button></div>
+</div>
 
 <div id="hud" class="hidden">
   <div id="vignette"></div>
@@ -42,6 +52,7 @@
     <b id="lockbar"><i id="lockhp"></i><em id="lockarmor"></em></b>
   </div>
   <div id="threats"></div>
+  <div id="counter" class="hidden"><span></span><i></i></div>
   <div id="dmgdir"></div>
   <div id="objm" class="hidden"><i></i><span id="objtxt"></span></div>
   <div id="marks"></div>
@@ -68,6 +79,7 @@
       <div class="boss-head"><span id="bossname"></span><em id="bossstate"></em></div>
       <div class="boss-track"><i id="bosshp"></i><b id="bossarmor"></b></div>
     </div>
+    <div id="toast" role="status"></div>
   </div>
 
   <div id="left-stack">
@@ -78,6 +90,7 @@
         <span id="viewbadge">1ST</span>
       </div>
       <div class="bar hp-bar"><i id="hpb"></i></div>
+      <div id="injury" class="hidden"><span></span><i></i></div>
     </div>
     <div id="spear-alert" class="hidden">
       <kbd id="spear-key-alert">X</kbd>
@@ -92,6 +105,12 @@
         <div id="combo"></div>
       </div>
       <canvas id="radar" width="128" height="128"></canvas>
+    </div>
+    <div id="trial" class="hidden">
+      <span id="trial-label">FLIGHT TRIAL</span>
+      <b id="trial-time">0:00.00</b>
+      <div>Best <em id="trial-best">–:––.––</em></div>
+      <small id="trial-retry"></small>
     </div>
     <div id="squad-box">
       <div id="flare-row" class="cmd-banner"><kbd id="cmd-key-hud">T</kbd><span id="flaretxt">RALLY &amp; RESUPPLY</span></div>
@@ -126,7 +145,7 @@
     <div id="blade-pod" class="inst-wing right">
       <div class="wing-meta">
         <b id="bladenum">100</b>
-        <span class="wing-tag"><kbd id="blade-key-hud">R</kbd> BLADE</span>
+        <span class="wing-tag"><kbd id="blade-key-hud">R</kbd> <span id="weapon-type">BLADE</span></span>
       </div>
       <div class="wing-track"><i id="bladeb"></i></div>
       <div class="blade-bottom">
@@ -143,11 +162,11 @@
   <div id="radio" class="hidden"></div>
 
   <div id="upgrades" class="hidden">
-    <div class="up-title">FIELD REQUISITION <small>Press [1] [2] [3] · Gamepad ◀ ▼ ▶</small></div>
+    <div class="up-title">FIELD REQUISITION <small>1 / 2 / 3 &nbsp; · &nbsp; D-pad Left / Down / Right</small></div>
     <div id="upcards" class="up-cards"></div>
+    <div id="up-timer"><i></i></div>
   </div>
 
-  <div id="toast"></div>
   <div id="struggle" class="hidden">
     <div>GRABBED! Mash <kbd>LMB</kbd> / <kbd id="struggle-key">SPACE</kbd> to sever fingers!</div>
     <div class="bar"><i id="strb"></i></div>
@@ -161,23 +180,23 @@
 </div>
 
 <div id="title">
+  <div id="ash" aria-hidden="true"></div>
   <div class="title-shell">
     <div class="logo">
-      <small>SURVEY CORPS · HALVARD DISTRICT</small>
-      <h1>WINGS OF STEEL</h1>
-      <div class="title-rule"></div>
+      <img src="./crest.svg" alt="">
+      <h1>Wings <span>of</span> Steel</h1>
     </div>
-    <nav class="main-nav">
-      <button id="openplay" class="primary-btn">PLAY</button>
-      <button id="openstory" class="nav-btn">STORYBOOK</button>
-      <button id="opencust" class="nav-btn">CUSTOMIZE</button>
-      <button id="openmp" class="nav-btn">MULTIPLAYER</button>
-      <button id="opensettings" class="nav-btn">SETTINGS</button>
-      <button id="openguide" class="nav-btn">FIELD GUIDE</button>
+    <nav class="main-nav" aria-label="Main menu">
+      <button id="openplay" class="active">Play</button>
+      <button id="openstory">Storybook</button>
+      <button id="opencust">Customize</button>
+      <button id="openmp">Multiplayer</button>
+      <button id="opensettings">Settings</button>
+      <button id="openguide">Field Guide</button>
     </nav>
-    <div id="bestbanner" class="best-banner"></div>
-    <div id="loading"></div>
   </div>
+  <div id="utilities"><button id="sound"></button><button id="fullscreen"></button></div>
+  <footer id="foot"><span><kbd>↑</kbd><kbd>↓</kbd> Navigate</span><span><kbd>Enter</kbd> Select</span><small id="bestbanner"></small><small id="loading">Preparing Halvard…</small></footer>
 </div>
 
 <div id="deploy" class="hidden">
@@ -203,9 +222,14 @@
 
     <div id="pane-arena" class="deploy-pane">
       <div class="section-label">BATTLEFIELD ARENA</div>
-      <div id="arena-list" class="card-row"></div>
+      <div id="arena-list" class="card-row quad"></div>
       <div class="section-label">ATMOSPHERE &amp; WEATHER</div>
       <div id="weather-list" class="chip-row weather-row"></div>
+      <div id="range-options" class="hidden"><span>MARKSMAN TRIAL <small>30s · Fixed position</small></span>
+        <button class="ghost sm" type="button" id="range-play">START DESKTOP</button>
+        <button class="ghost sm" type="button" id="range-xr" disabled>VR UNAVAILABLE</button>
+        <small id="range-feedback" role="status"></small>
+      </div>
     </div>
 
     <div class="section-label">CORPS CLASS &amp; ODM LOADOUT</div>
@@ -258,26 +282,35 @@
     </div>
     <div class="mp-grid">
       <div class="set-row">
-        <label>Callsign</label>
+        <label for="mp-callsign">Callsign</label>
         <input id="mp-callsign" class="text-in" type="text" maxlength="16" value="Scout-01" />
       </div>
       <div class="set-row">
-        <label>Room Code</label>
+        <label for="mp-room">Room Code</label>
         <input id="mp-room" class="text-in" type="text" maxlength="16" value="HALVARD-1" />
       </div>
       <div class="set-row span2">
-        <label>WebSocket Relay URL <small>(Run `node server/relay.mjs` or use a Cloudflare Workers relay)</small></label>
+        <label for="mp-url">Relay address <small>Start the local server with npm run relay</small></label>
         <input id="mp-url" class="text-in" type="text" value="ws://localhost:8787" />
       </div>
     </div>
+    <div class="set-row">
+      <label for="mp-loadout">Loadout</label>
+      <select id="mp-loadout" class="text-in">
+        <option value="balanced">Balanced · Blades</option>
+        <option value="gunslinger">Gunslinger · Pistols</option>
+        <option value="light">Light · Speed</option>
+        <option value="heavy">Heavy · Spears</option>
+      </select>
+    </div>
     <div class="set-row toggles">
-      <button type="button" id="mp-coop" class="ghost sm toggle-on">CO-OP TITAN HUNT</button>
+      <button type="button" id="mp-coop" class="ghost sm toggle-on">CO-OP TARGET HUNT</button>
       <button type="button" id="mp-pvp" class="ghost sm">PVP ODM DUEL</button>
     </div>
     <div id="mp-status" class="mp-status">Offline · Connect to a relay room or launch a Squadron Skirmish immediately.</div>
     <div class="btns">
       <button id="mp-connect" class="primary-btn">CONNECT TO ROOM</button>
-      <button id="mp-launch" class="ghost">LAUNCH SKIRMISH</button>
+      <button id="mp-launch" class="ghost">LOCAL SKIRMISH</button>
       <button id="closemp" class="ghost">BACK</button>
     </div>
   </div>
@@ -365,7 +398,7 @@
     </div>
 
     <div class="tab-pane" data-pane="controls">
-      <div class="bind-note">Click any action to rebind. Press <kbd>ESC</kbd> to cancel. Right-Click always fires dual hooks; Left-Click slashes.</div>
+      <div class="bind-note">Click any action to rebind. Press <kbd>ESC</kbd> to cancel. Right-click fires dual hooks. Left-click attacks or parries with blades.</div>
       <div id="bind-list" class="bind-list"></div>
       <div class="bind-actions">
         <button type="button" id="reset-binds" class="ghost sm">RESET DEFAULTS</button>
@@ -380,6 +413,10 @@
       <div class="set-row">
         <label>Music Volume <b id="musvol-val">65%</b></label>
         <input id="musvol-range" type="range" min="0" max="100" step="5" value="65" />
+      </div>
+      <div class="set-row">
+        <label for="ambience">Ambience <b id="ambience-val">65%</b></label>
+        <input id="ambience" type="range" min="0" max="100" step="5" value="65" />
       </div>
       <div class="set-row">
         <label>SFX Volume <b id="sfxvol-val">90%</b></label>
@@ -403,6 +440,8 @@
         <label>Field of View (FOV) <b id="fov-val">75°</b></label>
         <input id="fov-range" type="range" min="64" max="96" step="1" value="75" />
       </div>
+      <div id="graphics-grid"></div>
+      <p id="quality-note"></p>
       <div class="set-row toggles">
         <button type="button" id="fps-btn" class="ghost sm">FPS COUNTER: OFF</button>
       </div>
@@ -429,12 +468,12 @@
       <div class="guide-col">
         <h3>MOMENTUM BOOST</h3>
         <p>Gas Boost (<b>Shift + WASD</b>) amplifies your existing swing speed and smoothly curves your trajectory toward where you steer.</p>
-        <p>Build speed with cables first, then engage gas to carve through streets and line up high-velocity nape strikes. Hold <b>S + Shift</b> to air-brake.</p>
+        <p>Hold <b>S + Shift</b> to air-brake. Tap <b>Shift + A or D</b> on the gold EVADE cue to dodge a blow. Strike back as the attacker stumbles.</p>
       </div>
       <div class="guide-col">
         <h3>COMBAT &amp; SQUAD</h3>
         <p>Aim near a Titan's nape to engage soft-lock. Your own momentum drives blade damage: <b>EXECUTE!</b> means the strike is lethal, <b>NEED xx m/s</b> means swing in faster or strike from behind. Hold <b>Left-Click</b> mid-air for a Spiral Slash.</p>
-        <p>Your squad cripples Titans for you; mark one with <b>Squad Orders [T]</b> and they finish it with Garrison cannon support. Bosses take several nape strikes — break armor with <b>Thunder Spears [X]</b> and hit while they kneel.</p>
+        <p>Face an incoming rock and tap <b>Left-Click</b> on PARRY to send it back. Mark a Titan with <b>T</b> for squad and cannon support. Use <b>X</b> to fire a Thunder Spear, then tap again to detonate.</p>
       </div>
     </div>
     <div class="btns">
