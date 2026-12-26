@@ -94,7 +94,10 @@ const snap = async (name) => {
 
 await cdp('Page.enable');
 await cdp('Runtime.enable');
-await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+// Keep the desktop HUD layout even on slow software-rendered CI hosts.
+const deviceScaleFactor = Number(process.env.VERIFY_DPR || 1);
+if (!(deviceScaleFactor >= 0.25 && deviceScaleFactor <= 2)) throw new Error('VERIFY_DPR must be 0.25–2.');
+await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor, mobile: false });
 for (let i = 0; i < 540; i++) { if (await run('!!window.game')) break; await sleep(200); }
 if (!(await run('!!window.game'))) {
   console.error('window.game never initialized; errors:', pageErrors);
@@ -236,11 +239,25 @@ const sys = await run(`(() => {
   let maxAttackers = 0;
   for (let i = 0; i < 240; i++) { g.player.invuln = 5; g.player.hp = 100; g.step(1/60); maxAttackers = Math.max(maxAttackers, g.activeAttackers()); }
 
-  g.restart(); g.locked = true; g.post.render(g.elapsed);
-  const m0 = { ...g.renderer.info.memory };
-  for (let c = 0; c < 4; c++) { g.spawnWave(); g.world.destroyNear(new THREE.Vector3(60, 2, 60), 25, 250); for (let i = 0; i < 10; i++) { g.step(1/60); g.post.render(g.elapsed); } g.restart(); g.locked = true; }
-  g.post.render(g.elapsed);
-  const m1 = { ...g.renderer.info.memory };
+  // Compare the same wave and rubble after the first upload of shared
+  // meshes. A different random wardrobe each round grows the rig cache.
+  const waveCycle = () => {
+    __fresh('endless');
+    for (const [x,z,type,seed] of [[0,21,'normal',12749],[-8,32,'sprinter',712],[12,60,'normal',711]]) {
+      const actor = new g.TitanClass(g, new THREE.Vector3(x,0,z), { type, height:13, seed, instant:true });
+      actor.heading = actor.root.rotation.y = Math.PI;
+      g.titans.push(actor);
+    }
+    g.world.destroyNear(new THREE.Vector3(60, 2, 60), 25, 250);
+    for (let i = 0; i < 10; i++) { g.step(1/60); g.post.render(g.elapsed); }
+    if (g.titans.length !== 3 || !g.world.chunks.length) throw new Error('Empty resource stress test');
+    __fresh('endless');
+    g.post.render(g.elapsed);
+    return { ...g.renderer.info.memory };
+  };
+  const m0 = waveCycle();
+  let m1;
+  for (let c = 0; c < 4; c++) m1 = waveCycle();
   return {
     minConvoy: Math.round(minConvoy),
     spawned,
