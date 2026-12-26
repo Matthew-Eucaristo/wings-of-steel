@@ -129,6 +129,7 @@ export class Pose {
       target.root.traverse((o) => this.nodes.push(o));
       const u = target.mat.userData.u;
       this.uniforms.push(u.uHit, u.uDead, u.uWarn);
+      if (target.cinders) this.uniforms.push(...Object.values(target.cinders.channels));
     }
     this.nodes.push(this.light, this.pilot.cape, this.camera);
     const post = g.post.u;

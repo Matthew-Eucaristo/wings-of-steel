@@ -53,6 +53,7 @@ function releaseStorage(game) {
   for (const scene of [game.scene, post.arms.scene, game.drill.scene, game.wardrobe?.scene]) {
     scene?.traverse((object) => {
       if (object.geometry) geometries.add(object.geometry);
+      include(object.customDepthMaterial);
       if (Array.isArray(object.material)) object.material.forEach(include);
       else include(object.material);
       if (object.isInstancedMesh) {

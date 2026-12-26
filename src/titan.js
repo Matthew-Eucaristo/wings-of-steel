@@ -1,3 +1,4 @@
+import { Embers } from './entities/embers.js';
 import { bindFighter, releaseFighter } from './entities/rigLibrary.js';
 import { skinTextures } from './textures.js';
 import { trackingRate } from './combat/approach.ts';
@@ -117,6 +118,7 @@ export class Titan {
     this._hand = new THREE.Vector3();
     this._front = new THREE.Vector3();
     bindFighter(this, opts, skinMaterial);
+    this.cinders = new Embers(this);
     this.root.position.copy(pos);
     this.root.rotation.y = this.heading;
     game.scene.add(this.root);
@@ -335,6 +337,7 @@ export class Titan {
     this.setState('dead');
     initTitanRagdoll(this, dir);
     this.flight?.death();
+    this.cinders.ignite();
     if (this.game.player.grabbedBy === this) this.game.player.releaseGrab(this);
   }
 
@@ -839,37 +842,19 @@ export class Titan {
   }
 
   updateDead(dt) {
-    const s = this.s;
     this.deadT += dt;
-    const t = this.deadT;
     stepTitanRagdoll(this, dt);
-    this.flight?.wings.pose(this,dt,t,0,0);
-    const dead = clamp((t - 1.5) / 6, 0, 1);
-    this.mat.userData.u.uDead.value = dead;
-    if (t > 1.2) {
-      this.steamT -= dt;
-      if (this.steamT <= 0) {
-        this.steamT = 0.05;
-        for (let k = 0; k < 2; k++) {
-          const part = this.parts[Math.floor(Math.random() * this.parts.length)];
-          _v.lerpVectors(part.a, part.b, Math.random());
-          this.game.vfx.steam(_v, s * 2.2 * (1 - dead * 0.4), 3.2);
-          if (k === 0 && Math.random() < 0.3) this.game.vfx.wisp(_v, s * 2.4);
-        }
-      }
-    }
-    if (t > 6.5) {
-      const shrink = clamp((t - 6.5) / 5.5, 0, 1);
-      this.body.scale.setScalar(this.s * (1 - shrink * 0.5));
-      this.body.position.y = lerp(this.ragdoll.restHeight, -2*s, shrink);
-    }
+    this.flight?.wings.pose(this, dt, this.deadT, 0, 0);
+    this.mat.userData.u.uDead.value = clamp((this.deadT - 1.5) / 5.1, 0, 1);
     this.updateHitboxes();
-    if (t > 12) this.remove = true;
+    this.cinders.update();
+    if (this.cinders.finished) this.remove = true;
   }
 
   dispose() {
     this.game.scene.remove(this.root);
     this.flight?.dispose();
+    this.cinders.dispose();
     releaseFighter(this);
   }
 }

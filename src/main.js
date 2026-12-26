@@ -2038,8 +2038,9 @@ class Game {
       this.world.col.dynamics.length = 0;
       for (let i = 0; i < this.titans.length; i++) {
         const t = this.titans[i];
-        if (t.alive || t.deadT < 8) {
-          for (let k = 0; k < t.parts.length; k++) this.world.col.dynamics.push(t.parts[k]);
+        if (t.remove) continue;
+        for (const part of t.parts) {
+          if (t.alive || !t.cinders.gone(part)) this.world.col.dynamics.push(part);
         }
       }
       if (this.started) {

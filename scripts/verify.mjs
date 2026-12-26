@@ -1105,6 +1105,13 @@ const falls=await run(`(()=>{
   first.playerKill=true;p.run.time=1.05;
   const stagger=drop(first,new V(0,0,1))&&second.guardT===0&&second.legCut>2&&second.state==='kneel'&&
     Math.abs(p.run.time-1.7)<.01&&g.stats.toppled===1&&second.hp===second.napeHP;
+  const h=p.hooks[0];
+  h.owner=first; h.joint=first.neck; h.state='attached';
+  first.neck.worldToLocal(h.local.copy(first.nape.c));
+  p.updateHook(h,1/60);
+  const freed=h.state==='ret'&&!h.owner;
+  for(let i=0;i<310;i++)first.update(1/60);
+  const cleared=first.remove&&first.cinders.finished&&first.parts.every(c=>first.cinders.gone(c)||c.a.y<-100);
   fresh();
   const stone=place(18);
   const stop=drop(stone,new V(0,0,-1))&&stone.ragdoll.contacts.braced&&stone.head.getWorldPosition(new V()).z>5;
@@ -1120,7 +1127,7 @@ const falls=await run(`(()=>{
   g.explode(a.nape.c.clone(),'spear',null,new V(-93,3,0),a);
   const blast=!a.alive&&!b.alive&&Math.abs(a.fallDir+Math.PI/2)<.02&&Math.abs(b.fallDir)<.1;
   g.cam.fp=true;g.returnToMenu();
-  return {stagger,stop,hit,restored,blast};
+  return {stagger,stop,hit,restored,blast,freed,cleared};
 })()`);
 const fallOk=Object.values(falls).every(Boolean);
 failed ||= !fallOk;

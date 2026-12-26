@@ -901,10 +901,11 @@ export class Player {
       }
       return;
     }
-    if (h.owner && (h.owner.remove || (h.forearm >= 0 && h.owner.armCut[h.forearm] > 1.2) || (!h.owner.alive && h.owner.deadT > 10))) { this.release(h); return; }
+    if (h.owner && (h.owner.remove || (h.forearm >= 0 && h.owner.armCut[h.forearm] > 1.2))) { this.release(h); return; }
     if (h.wing>=0 && (!h.owner?.alive || h.owner?.flight?.wings.sides[h.wing]?.broken>0)) { this.release(h); return; }
     if (h.house && h.house.dead) { this.release(h); return; }
     const tgt = this.anchorOf(h, _v);
+    if (h.owner?.cinders?.radius && h.owner.cinders.detached(tgt)) { this.release(h); return; }
     if (h.state === 'fly') {
       h.t += dt;
       _v2.subVectors(tgt, h.tip);

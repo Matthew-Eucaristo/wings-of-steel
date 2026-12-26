@@ -203,8 +203,11 @@ export class Capsule {
   raycast(o, d, maxT, out) {
     const t = rayCapsule(o, d, this.a, this.b, this.r);
     if (t < 0 || t > maxT || t >= out.t) return false;
-    out.t = t;
     const p = _l.copy(o).addScaledVector(d, t);
+    // A long capsule can straddle the burn front. A miss here must leave
+    // any valid target behind it intact, including the current ray distance.
+    if (this.owner?.cinders?.radius && this.owner.cinders.detached(p)) return false;
+    out.t = t;
     closestPointOnSegment(p, this.a, this.b, _cp);
     out.normal.subVectors(p, _cp).normalize();
     out.collider = this; out.surface = this.surface; out.hookable = this.hookable;
