@@ -25,7 +25,7 @@ const spike = new THREE.ConeGeometry(0.5, 1, 6);
 const temp = new THREE.Vector3(),
   rot = new THREE.Euler();
 let shared;
-function iron() {
+export function iron() {
   if (shared) return shared;
   shared = new THREE.MeshStandardMaterial({
     roughness: 0.46,

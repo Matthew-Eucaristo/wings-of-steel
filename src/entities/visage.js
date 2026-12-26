@@ -20,6 +20,7 @@ const ember = new THREE.MeshStandardMaterial({
 const ink = 0x170d13,
   hollow = 0x241318,
   soot = 0x372226;
+export const faceMaterials = {accent, fire, ember};
 const tint = new THREE.Color();
 
 function put(parent, geometry, material, x = 0, y = 0, z = 0) {

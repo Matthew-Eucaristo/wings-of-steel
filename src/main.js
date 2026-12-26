@@ -1,3 +1,6 @@
+import ForgeWorker from './entities/forge.worker.js?worker&inline';
+import { RigLibrary } from './entities/rigLibrary.js';
+import { skinTextures } from './textures.js';
 import { challengers } from './combat/runScore.js';
 import { RACE_SEED, yardSeed } from './yardPlan.js';
 import { launch } from './recovery.js';
@@ -204,9 +207,12 @@ class Game {
     this.chapterIdx = suggestedChapter(this.prefs.progress);
     this.maxWave = STORY_CHAPTERS[this.chapterIdx].waves;
     this.playerClass = 'balanced';
+    this.rigs = new RigLibrary();
+    this.rigs.warm(() => new ForgeWorker({ name: 'Halvard · Character meshes' }));
     this.world = new World(this.scene, renderer);
     this.world.gameRef = this;
     this.world.build();
+    skinTextures();
     this.titans = [];
     this.boulders = [];
     this.boulderPool = [];

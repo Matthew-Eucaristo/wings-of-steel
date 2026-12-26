@@ -33,6 +33,7 @@ function releaseStorage(game) {
   const geometries = new Set(),
     materials = new Set(),
     textures = new Set();
+  game.rigs?.collectSurfaces(geometries);
   const include = (m) => {
     if (m) materials.add(m);
   };
