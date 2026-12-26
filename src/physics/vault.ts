@@ -9,7 +9,13 @@ const hit = createRayHit();
 const staticOnly = { dynamics: false };
 const normal = new THREE.Vector3();
 
-type Cable = { state: string; owner: unknown; target: THREE.Vector3 };
+type Cable = {
+  state: string;
+  owner: unknown;
+  target: THREE.Vector3;
+  path?: { count: number; near: THREE.Vector3 };
+};
+const pivotOf = (h: Cable) => (h.path?.count ? h.path.near : h.target);
 type Surface = { sphere: (p: THREE.Vector3, r: number, n: THREE.Vector3) => number };
 type World = {
   raycast: (
@@ -94,7 +100,7 @@ export function steerVault(pos: THREE.Vector3, v: THREE.Vector3, vault: Vault, d
 }
 
 export function nearCable(cables: Cable[], pos: THREE.Vector3) {
-  return cables.some((h) => h.state === 'attached' && !h.owner && h.target.distanceToSquared(pos) < 6.4 ** 2);
+  return cables.some((h) => h.state === 'attached' && !h.owner && pivotOf(h).distanceToSquared(pos) < 6.4 ** 2);
 }
 
 // Treat the takeoff as a ballistic jump, so the capsule still collides every
@@ -123,14 +129,15 @@ export function wallCatch(
   speed: number,
 ) {
   if (speed < 13 || Math.abs(n.y) > 0.24 || forward.dot(n) > -0.66) return 0;
-  const linked = cables.some(
-    (c) =>
-      c.state === 'attached' &&
-      !c.owner &&
-      c.target.y >= pos.y - 0.15 &&
-      c.target.y - pos.y < 21 &&
-      (c.target.x - pos.x) ** 2 + (c.target.z - pos.z) ** 2 < 12 ** 2,
-  );
+  const linked = cables.some((c) => {
+    if (c.state !== 'attached' || c.owner) return false;
+    const target = pivotOf(c);
+    return (
+      target.y >= pos.y - 0.15 &&
+      target.y - pos.y < 21 &&
+      (target.x - pos.x) ** 2 + (target.z - pos.z) ** 2 < 12 ** 2
+    );
+  });
   if (!linked) return 0;
   return Math.min(52, speed * 0.72);
 }
@@ -139,8 +146,9 @@ export function wallCatch(
 // nearly perpendicular to horizontal input, which looks like a stale anchor
 // to a directional score even as it's lifting the scout up the wall.
 export function supportingAnchor(h: Cable, pos: THREE.Vector3, forward: THREE.Vector3) {
-  if (h.owner || h.state !== 'attached' || h.target.y <= pos.y + 0.7) return false;
-  const dx = h.target.x - pos.x,
-    dz = h.target.z - pos.z;
+  const target = pivotOf(h);
+  if (h.owner || h.state !== 'attached' || target.y <= pos.y + 0.7) return false;
+  const dx = target.x - pos.x,
+    dz = target.z - pos.z;
   return dx * dx + dz * dz < 11 * 11 && dx * forward.x + dz * forward.z >= -1.5;
 }

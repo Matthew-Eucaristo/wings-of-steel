@@ -1,3 +1,4 @@
+import { CablePath } from './physics/cable.ts';
 import { exposed, pickCut, reachable } from './combat/precision.ts';
 import { LUNGE, lungeReach, lungeSpeed } from './combat/approach.ts';
 import { AttackRun, ORBIT, bladeAccess, clearLine, clearance, chooseFlank, flyThrough, kickAway, nextLine, rearAngle, steerOrbit } from './physics/orbit.ts';
@@ -75,6 +76,8 @@ class Hook {
     this.side = side;
     this.state = 'none';
     this.tip = new THREE.Vector3();
+    this.path = new CablePath();
+    this.scrapeCD = 0;
     this.target = new THREE.Vector3();
     this.len = 0;
     this.joint = null;
@@ -86,6 +89,8 @@ class Hook {
     this.cool = false;
   }
   reset() {
+    this.path.clear();
+    this.scrapeCD = 0;
     this.state = 'none';
     this.joint = null;
     this.owner = null;
@@ -413,7 +418,7 @@ export class Player {
     if (this.hookMode === 'focus' && !cand.winch && !orbit) {
       const other = this.hooks[1 - idx];
       if (other.state === 'fly' || other.state === 'attached') {
-        const otherAnchor = this.anchorOf(other, _v3);
+        const otherAnchor = this.anchorOf(other, _v4);
         if (targetPt.distanceTo(otherAnchor) > 28) {
           pairSource = other;
           targetPt = otherAnchor;
@@ -424,6 +429,24 @@ export class Player {
       }
     }
 
+    // Trace from the actual launcher. A third-person reticle can see
+    // past an eave that would intercept a physical hook.
+    if (!orbit && !cand.winch) {
+      _v3.subVectors(targetPt,from);
+      const length=_v3.length();
+      if (length>.08) {
+        const hit=g.world.col.raycast(from,_v3.divideScalar(length),length-.08,{dynamics:false},_wallRayHit);
+        if (hit) {
+          if(!hit.hookable || hit.t<.75) { g.hud.flash('no-anchor');g.audio.click();return; }
+          pairSource=null;
+          targetPt=hit.point;
+          col=hit.collider;
+          lockOwn=null;
+          surf=hit.surface;
+        }
+      }
+    }
+    h.path.clear();
     h.state = 'fly';
     h.t = 0;
     h.tip.copy(from);
@@ -634,7 +657,7 @@ export class Player {
     }
     if(run.opening && !clear(run.opening)) run.forget();
     if (!held || run.lockedOut || run.target || this.execLungeT > 0) return;
-    const manual = this.hooks.find(h => h.state === 'attached' && clear(h.owner));
+    const manual = this.hooks.find(h => h.state === 'attached' && !h.path.count && clear(h.owner));
     const t = manual?.owner || run.opening || (clear(run.next) ? run.next : this.lock);
     if (!clear(t) || this.gas < ORBIT.launch || this.gasReload > 0) {
       if (inp.actionPressed('orbit')) {
@@ -686,7 +709,7 @@ export class Player {
         let worst = null, worstScore = Infinity, worstDist = 0;
         for (let i = 0; i < 2; i++) {
           const h = this.hooks[i];
-          _v3.subVectors(this.anchorOf(h, _v), this.pos);
+          _v3.subVectors(h.path.first(this.anchorOf(h, _v)), this.pos);
           const d = _v3.length();
           const score = d > 0 ? _v3.divideScalar(d).dot(_v4) : -1;
           if (score < worstScore) { worstScore = score; worstDist = d; worst = h; }
@@ -780,13 +803,15 @@ export class Player {
 
   updateHook(h, dt) {
     if (h.state === 'none') return;
+    h.scrapeCD=Math.max(0,h.scrapeCD-dt);
     if (h.state === 'ret') {
       const from = this.model.gearPos(h.side, _v);
-      _v2.subVectors(from, h.tip);
-      const d = _v2.length(), step = (105 + h.t * 980) * dt;
+      const step = (105 + h.t * 980) * dt;
       h.t += dt;
-      if (d <= step || h.t > 0.5) h.state = 'none';
-      else h.tip.addScaledVector(_v2, step / d);
+      if (h.path.retract(h.tip,from,step) || h.t > 0.7) {
+        h.state='none';
+        h.path.clear();
+      }
       return;
     }
     if (h.owner && (h.owner.remove || (!h.owner.alive && h.owner.deadT > 10))) { this.release(h, true); return; }
@@ -813,6 +838,20 @@ export class Player {
         this.game.onHookHit(h);
       } else h.tip.addScaledVector(_v2, step / d);
     } else h.tip.copy(tgt);
+    if (h.state !== 'attached' || h.winch || this.run.target && this.hooks[this.run.hook] === h) return;
+    const oldCount=h.path.count;
+    if (!h.path.update(this.game.world.col,this.pos,h.tip,h.len)) {
+      this.release(h,true);
+      return;
+    }
+    if(h.path.count || oldCount) {
+      h.len=h.path.reconcile(this.pos,h.tip,h.len);
+      if(h.path.count>oldCount && h.scrapeCD<=0) {
+        h.scrapeCD=.34;
+        this.game.vfx.sparks(h.path.near,4);
+        this.game.audio.wireBend(h.path.near,this.speed);
+      }
+    }
   }
 
   get armedSpear() {
@@ -1167,7 +1206,7 @@ export class Player {
     for (let i = 0; i < 2; i++) {
       const h = this.hooks[i];
       if (h.state !== 'attached') continue;
-      const a = this.anchorOf(h, _v);
+      const a = h.path.first(this.anchorOf(h, _v));
       _n.subVectors(a, p);
       const dist = _n.length();
       if (dist < 1e-3) continue;
@@ -1206,18 +1245,22 @@ export class Player {
         if (dist < 7 && vr > 0) v.addScaledVector(_n, -vr * Math.min(1, dt * (7 - dist) * 1.4));
       }
 
-      h.len = Math.min(h.len, dist);
-      h.len = Math.max(1.8, h.len - dt * (reel ? 4.8 : attCount > 1 ? 2.4 : 1.2));
+      // Only the free segment can swing. Every metre of wire behind
+      // the contact is still paid out from this hand's spool.
+      const tail=h.path.tail;
+      h.len = Math.min(h.len, dist+tail);
+      h.len = Math.max(1.8+tail, h.len - dt * (reel ? 4.8 : attCount > 1 ? 2.4 : 1.2));
+      const free=h.len-tail;
       h.tension = 0;
-      if (dist > h.len) {
+      if (dist > free) {
         const vr = v.dot(_n);
         if (vr < 0) {
           v.addScaledVector(_n, -vr);
           h.tension = -vr;
         }
-        p.addScaledVector(_n, (dist - h.len) * 0.82);
+        p.addScaledVector(_n, (dist - free) * 0.82);
       }
-      if (dist < 2.2 && !this.grounded && h.owner == null) h.len = Math.max(h.len, 2.0);
+      if (dist < 2.2 && !this.grounded && h.owner == null) h.len = Math.max(h.len, 2.0+tail);
     }
 
     if (g.mode === 'training') gasUse *= 0.25;

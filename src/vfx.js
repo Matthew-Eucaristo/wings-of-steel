@@ -1,3 +1,4 @@
+import { traceCable } from './physics/cable.ts';
 import { Fragments } from './fragments.js';
 import * as THREE from 'three';
 import { Particles, Ribbon, ShockwavePool } from './particles.js';
@@ -361,10 +362,11 @@ export class VFX {
       const from = p.model.gearPos(h.side, _v);
       const pts = this.cablePts[i];
       const n = pts.length;
-      const L = from.distanceTo(h.tip);
+      let L = from.distanceTo(h.tip);
       const ret = h.state === 'ret';
       const slack = h.state === 'fly' ? 0.25 : ret ? 1.2 : clamp(1 - h.tension * 0.2, 0, 1) * 0.06;
-      for (let k = 0; k < n; k++) {
+      if (h.path.count) L = traceCable(pts,from,h.tip,h.path,slack);
+      else for (let k = 0; k < n; k++) {
         const u = k / (n - 1);
         pts[k].lerpVectors(from, h.tip, u);
         const sag = Math.sin(u * Math.PI) * L * slack * 0.08;

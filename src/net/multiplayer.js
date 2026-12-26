@@ -252,7 +252,7 @@ export class MultiplayerClient {
       this.sendAcc%=.05;
       const att=p.hooks.find(h=>h.state==='attached');
       this.send({type:'state',p:pack(p.pos),v:pack(p.vel),q:pack(p.quat,1000),
-        h:att?pack(att.tip,10):null,sl:p.slashT>=0?+p.slashT.toFixed(2):-1,
+        h:att?pack(att.path.first(att.tip),10):null,sl:p.slashT>=0?+p.slashT.toFixed(2):-1,
         gun:p.combatStyle==='pistols',ground:p.grounded,dead:p.dead});
     }
     const camera=g.cam.camera;

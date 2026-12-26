@@ -140,6 +140,13 @@ export class Audio {
       this.tone(o, { type: 'triangle', f0: 1900, f1: 1500, dur: 0.14, vol: 0.09 });
     }
   }
+  wireBend(pos,speed) {
+    if(!this.ok())return;
+    const power=clamp(speed/48,.26,1);
+    const o=this.out(pos,.45*power,.18,18);
+    this.burst(o,{f0:4700,f1:1300,q:3.4,dur:.13,vol:.28,att:.002});
+    this.tone(o,{type:'triangle',f0:1120+440*power,f1:530,dur:.13,vol:.12,att:.003});
+  }
   bladeReady() {
     if (!this.ok()) return;
     const o=this.out(null,.32,.14);

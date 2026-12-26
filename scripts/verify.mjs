@@ -889,6 +889,42 @@ const gatesOk = Object.values(gates).every(Boolean);
 failed ||= !gatesOk;
 console.log(`${gatesOk ? 'PASS' : 'FAIL'} winches + shutter  ${JSON.stringify(gates)}`);
 
+const cables = await run(`(()=>{
+  const g=window.game,p=g.player,I=g.input,B=g.prefs.binds;
+  const comfort=g.prefs.comfort;
+  const tick=()=>{g.step(1/60);I.endFrame()};
+  g.mode='training';g.exercise='flight';g.prefs.comfort=true;
+  let bends=0,unwound=true,travel=Infinity,highestStep=0;
+  const previous=new THREE.Vector3();
+  for (const arena of ['town','forest','ramparts','airyard','aqueduct']) {
+    g.arena=arena;
+    __fresh('training');
+    for(let i=0;i<10;i++)tick();
+    const start=p.pos.clone();
+    previous.copy(start);
+    for(let i=0;i<165;i++){
+      if(i===0||i===89){
+        I.mouse.r=true;
+        for(const key of [B.forward,B.boost,B.reel]){I.keys.add(key);I.edge.add(key)}
+      }
+      if(i===80)I.clear();
+      tick();
+      highestStep=Math.max(highestStep,previous.distanceTo(p.pos));
+      previous.copy(p.pos);
+      for(const h of p.hooks)if(h.state==='attached'&&h.path.count)bends++;
+    }
+    I.clear();
+    for(let i=0;i<48;i++)tick();
+    travel=Math.min(travel,Math.round(start.distanceTo(p.pos)));
+    unwound&&=p.hooks.every(h=>h.state==='none'&&!h.path.count);
+  }
+  g.prefs.comfort=comfort;
+  return {bends,travel,highestStep,unwound};
+})()`);
+const cableOk=cables.bends>0&&cables.unwound&&cables.travel>12&&Number.isFinite(cables.highestStep)&&cables.highestStep<3;
+failed ||= !cableOk;
+console.log(`${cableOk?'PASS':'FAIL'} manual tethers       ${JSON.stringify(cables)}`);
+
 const aerial = await run(`(()=>{
  const g=window.game,p=g.player,I=g.input;
  const prior=g.prefs.napeBests;

@@ -310,6 +310,7 @@ export function sealCollider(radius, width, depth, maxHeight) {
     Math.hypot(width / 2, maxHeight, depth * 0.46),
     { surface: 'stone' },
   );
+  wall.movingTop = true;
   setSealHeight(wall, 0);
   return wall;
 }
