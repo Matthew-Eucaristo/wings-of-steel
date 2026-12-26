@@ -142,6 +142,10 @@ function temperedSteel() {
   });
 }
 
+export function thirdPersonBlade(){
+  return temperedSteel().clone().rotateX(Math.PI/2).rotateY(Math.PI/2).scale(.74,.94,.81).translate(0,-.47,0);
+}
+
 function glove() {
   return parts('glove', (box, tube, put) => {
     box(0.015, -0.012, 0.03, 0.114, 0.149, 0.096, leather, 0.025, 0.12);

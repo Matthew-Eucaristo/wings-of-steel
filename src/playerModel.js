@@ -1,7 +1,10 @@
+import { assembleUniform, recolorUniform, ridingBoot, ridingCoat, sleeve } from './entities/tailor.js';
+import { advanceStep, stepState } from './entities/stride.js';
 import { Cape } from './entities/cloth.js';
 import { portrait, crown, lockOfHair, collarAndMantle, pauldron } from './entities/portrait.js';
 import { buildScout, adjustDetail, disposeDetail } from './entities/distance.js';
-import { makePistol } from './arms.js';
+import { makePistol, thirdPersonBlade } from './arms.js';
+import { launchRig, guard } from './entities/harness.js';
 import * as THREE from 'three';
 import { capeTexture } from './textures.js';
 import { clamp, damp, lerp, mergeStaticMeshes } from './util.js';
@@ -122,23 +125,12 @@ export const DEFAULT_APPEARANCE = {
   hairColor: '#181512',
   capeStyle: 'survey',
   scarfColor: '#b82924',
-  jacketColor: '#9a7a55',
-  pantsTheme: 'ivory',
+  jacketColor: '#26292e',
+  pantsTheme: 'navy',
   rigFinish: 'steel',
   bladeAura: '#7ac8ff',
   crest: 'survey',
 };
-
-function taperedLimbGeo(len, rTop, rMid, rBot, seg = 10) {
-  const pts = [
-    new THREE.Vector2(0.001, 0),
-    new THREE.Vector2(rTop, -len * 0.06),
-    new THREE.Vector2(rMid, -len * 0.42),
-    new THREE.Vector2(rBot, -len * 0.94),
-    new THREE.Vector2(0.001, -len),
-  ];
-  return new THREE.LatheGeometry(pts, seg);
-}
 
 function headLatheGeo() {
   const pts = [
@@ -155,20 +147,6 @@ function headLatheGeo() {
   return new THREE.LatheGeometry(pts, 20);
 }
 
-function torsoLatheGeo() {
-  const pts = [
-    new THREE.Vector2(0.001, 0),
-    new THREE.Vector2(0.135, 0.03),
-    new THREE.Vector2(0.125, 0.16),
-    new THREE.Vector2(0.142, 0.31),
-    new THREE.Vector2(0.158, 0.44),
-    new THREE.Vector2(0.12, 0.5),
-    new THREE.Vector2(0.052, 0.53),
-    new THREE.Vector2(0.001, 0.54),
-  ];
-  return new THREE.LatheGeometry(pts, 14);
-}
-
 let BASE_MATS = null;
 function getBaseMats() {
   if (BASE_MATS) return BASE_MATS;
@@ -178,7 +156,7 @@ function getBaseMats() {
     sparkle: new THREE.MeshBasicMaterial({ color: '#fffffa', toneMapped: false }),
     eyeWhite: new THREE.MeshStandardMaterial({ color: '#f7f5f0', roughness: 0.16 }),
     pupil: new THREE.MeshStandardMaterial({ color: '#0d1014', roughness: 0.1 }),
-    spear: new THREE.MeshStandardMaterial({ color: '#34302c', emissive: '#ff5a28', emissiveIntensity: 0.65, roughness: 0.42, metalness: 0.65 }),
+    spear: new THREE.MeshStandardMaterial({ color: '#34302c', emissive: '#ff5a28', emissiveIntensity: 1.35, roughness: 0.42, metalness: 0.65 }),
     glass: new THREE.MeshStandardMaterial({ color: '#3e627a', roughness: 0.12, metalness: 0.85, transparent: true, opacity: 0.82 }),
     scar: new THREE.MeshStandardMaterial({ color: '#9e4a42', roughness: 0.78 }),
     shirt: new THREE.MeshStandardMaterial({ color: '#e6e0d2', roughness: 0.84 }),
@@ -208,7 +186,7 @@ export class PlayerModel {
     this.sheathMat = new THREE.MeshStandardMaterial({ color: '#5a636c', roughness: 0.34, metalness: 0.8 });
     this.trimMat = new THREE.MeshStandardMaterial({ color: '#cfa454', roughness: 0.28, metalness: 0.88 });
     this.crestMat = new THREE.MeshStandardMaterial({ color: '#cfd6de', roughness: 0.28, metalness: 0.86 });
-    this.bladeMat = new THREE.MeshStandardMaterial({ color: '#aebbc8', roughness: 0.3, metalness: 0.94, emissive: '#7ac8ff', emissiveIntensity: 0.1 });
+    this.bladeMat = new THREE.MeshStandardMaterial({ color: '#e7eef7', vertexColors:true, roughness: 0.25, metalness: 0.83, emissive: '#7ac8ff', emissiveIntensity: 0.1 });
 
     this.ownedGeos = [];
     this.ownedMats = [
@@ -237,59 +215,12 @@ export class PlayerModel {
     mk(new THREE.SphereGeometry(0.16, 12, 10), this.pantsMat, pelvis, 0, -0.02, 0).scale.set(1.12, 0.82, 0.84);
     const waistWrap = mk(new THREE.CylinderGeometry(0.175, 0.215, 0.27, 14, 1, true, -Math.PI * 0.72, Math.PI * 1.44), this.skirtMat, pelvis, 0, -0.07, 0);
     waistWrap.rotation.y = Math.PI;
-    mk(new THREE.CylinderGeometry(0.168, 0.168, 0.055, 14), M.strap, pelvis, 0, 0.055, 0).scale.set(1.06, 1, 0.82);
-    mk(new THREE.BoxGeometry(0.068, 0.062, 0.03), this.trimMat, pelvis, 0, 0.055, 0.145);
-
-    const turbineDrum = mk(new THREE.CylinderGeometry(0.082, 0.082, 0.24, 14), this.metalMat, pelvis, 0, 0.05, -0.19);
-    turbineDrum.rotation.z = Math.PI / 2;
-    mk(new THREE.CylinderGeometry(0.09, 0.09, 0.03, 14), this.trimMat, pelvis, 0, 0.05, -0.19).rotation.z = Math.PI / 2;
-    mk(new THREE.CylinderGeometry(0.048, 0.064, 0.09, 10), M.darkMetal, pelvis, 0, 0.02, -0.275).rotation.x = Math.PI / 2;
-
     this.spearMeshes = [];
-    for (const sx of [-1, 1]) {
-      const box = mk(new THREE.BoxGeometry(0.095, 0.155, 0.27), this.metalMat, pelvis, sx * 0.23, 0.01, 0.02);
-      box.rotation.x = 0.14;
-      const nozzle = mk(new THREE.CylinderGeometry(0.024, 0.034, 0.11, 8), M.darkMetal, box, 0, 0.02, 0.16);
-      nozzle.rotation.x = Math.PI / 2;
-      const tank = mk(new THREE.CylinderGeometry(0.055, 0.055, 0.54, 12), this.metalMat, pelvis, sx * 0.205, 0.08, -0.22);
-      tank.rotation.x = Math.PI / 2 - 0.28;
-      mk(new THREE.CylinderGeometry(0.06, 0.06, 0.045, 12), this.trimMat, tank, 0, 0.2, 0);
-      mk(new THREE.CylinderGeometry(0.06, 0.06, 0.035, 12), this.trimMat, tank, 0, -0.16, 0);
-      const sheath = mk(new THREE.BoxGeometry(0.072, 0.145, 0.6), this.sheathMat, pelvis, sx * 0.265, -0.2, -0.06);
-      sheath.rotation.x = -0.5;
-      mk(new THREE.BoxGeometry(0.08, 0.154, 0.055), M.strap, sheath, 0, 0, 0.22);
-      mk(new THREE.BoxGeometry(0.08, 0.154, 0.055), M.strap, sheath, 0, 0, -0.18);
-      for (let k = -1; k <= 1; k++) {
-        mk(new THREE.BoxGeometry(0.012, 0.03, 0.12), this.bladeMat, sheath, 0, k * 0.038, 0.33);
-      }
-      const sp = mk(new THREE.CylinderGeometry(0.034, 0.034, 0.78, 8), M.spear, sheath, sx * 0.056, 0.045, 0.05);
-      sp.rotation.x = Math.PI / 2;
-      mk(new THREE.ConeGeometry(0.046, 0.16, 8), M.spear, sp, 0, 0.44, 0);
-      this.spearMeshes.push(sp);
-    }
+    launchRig(this,mk,M,pelvis,G);
 
     const spine = G(pelvis, 0, 0.08, 0);
     this.spine = spine;
-    const innerTorso = mk(torsoLatheGeo(), M.shirt, spine, 0, 0, 0);
-    innerTorso.scale.set(0.98, 1.0, 0.68);
-    const jacketBack = mk(new THREE.CylinderGeometry(0.188, 0.156, 0.34, 16, 1, false, Math.PI * 0.22, Math.PI * 1.56), this.jacketMat, spine, 0, 0.325, -0.006);
-    jacketBack.scale.set(1.06, 1, 0.78);
-    jacketBack.rotation.y = Math.PI;
-    const collar = mk(new THREE.CylinderGeometry(0.115, 0.142, 0.072, 16, 1, true, Math.PI * 0.2, Math.PI * 1.6), this.jacketMat, spine, 0, 0.495, -0.008);
-    collar.rotation.y = Math.PI;
-    for (const sx of [-1, 1]) {
-      const panel = mk(new THREE.BoxGeometry(0.135, 0.325, 0.042), this.jacketMat, spine, sx * 0.098, 0.32, 0.116);
-      panel.rotation.y = -sx * 0.2;
-      const lapel = mk(new THREE.BoxGeometry(0.068, 0.14, 0.024), this.jacketMat, spine, sx * 0.068, 0.415, 0.134);
-      lapel.rotation.set(0.1, -sx * 0.18, sx * 0.26);
-      const epaulet = mk(new THREE.BoxGeometry(0.105, 0.026, 0.07), this.jacketMat, spine, sx * 0.175, 0.48, -0.005);
-      epaulet.rotation.z = -sx * 0.16;
-      mk(new THREE.BoxGeometry(0.024, 0.47, 0.305), M.strap, spine, sx * 0.095, 0.23, 0).rotation.z = sx * 0.2;
-      mk(new THREE.BoxGeometry(0.036, 0.032, 0.016), this.trimMat, spine, sx * 0.095, 0.24, 0.156);
-    }
-    mk(new THREE.BoxGeometry(0.052, 0.06, 0.016), this.crestMat, spine, -0.108, 0.36, 0.142);
-    mk(new THREE.CylinderGeometry(0.158, 0.154, 0.038, 16), M.strap, spine, 0, 0.13, 0).scale.set(1.06, 1, 0.8);
-
+    ridingCoat(this,mk,M);
     const neck = G(spine, 0, 0.51, 0);
     this.neck = neck;
     mk(new THREE.CylinderGeometry(0.044, 0.056, 0.11, 12), this.skinMat, neck, 0, 0.042, 0);
@@ -408,29 +339,17 @@ export class PlayerModel {
     this.sh = []; this.el = []; this.hand = []; this.blades = []; this.bladeSteel = []; this.firearms = [];
     for (const sx of [-1, 1]) {
       const sh = G(spine, sx * 0.215, 0.425, 0);
-      mk(new THREE.SphereGeometry(0.058, 10, 8), this.jacketMat, sh, 0, 0, 0);
-      mk(taperedLimbGeo(0.28, 0.054, 0.048, 0.044, 10), this.jacketMat, sh, 0, 0, 0);
       const el = G(sh, 0, -0.275, 0);
-      pauldron(this,sh,el,null,mk,M,sx);
-      mk(taperedLimbGeo(0.26, 0.044, 0.041, 0.036, 10), this.jacketMat, el, 0, 0, 0);
-      mk(new THREE.CylinderGeometry(0.045, 0.042, 0.068, 10), M.strap, el, 0, -0.21, 0);
       const hd = G(el, 0, -0.26, 0);
-      mk(new THREE.BoxGeometry(0.062, 0.076, 0.066), M.strap, hd, 0, -0.018, 0);
-      mk(new THREE.SphereGeometry(0.034, 8, 6), this.skinMat, hd, 0, -0.044, 0.012).scale.set(0.88, 0.96, 1.0);
+      sleeve(this,mk,M,sh,el,hd,sx);
+      pauldron(this,sh,el,null,mk,M,sx);
 
       const bl = new THREE.Group();
       hd.add(bl);
       bl.position.set(0, -0.03, 0.03);
-      mk(new THREE.BoxGeometry(0.024, 0.145, 0.05), M.darkMetal, bl, 0, 0, 0);
-      mk(new THREE.BoxGeometry(0.016, 0.11, 0.036), this.metalMat, bl, 0, -0.01, 0.044);
-      mk(new THREE.BoxGeometry(0.01, 0.055, 0.022), this.trimMat, bl, sx * 0.014, 0.018, 0.035);
-      mk(new THREE.BoxGeometry(0.038, 0.024, 0.115), this.metalMat, bl, 0, 0.076, 0.016);
-      const steel = mk(new THREE.BoxGeometry(0.0085, 0.94, 0.054), this.bladeMat, bl, 0, 0.55, 0.0);
+      guard(this,mk,M,bl,sx);
+      const steel = mk(thirdPersonBlade(), this.bladeMat, bl, 0, .55, 0);
       this.bladeSteel.push(steel);
-      for (let seg = 1; seg <= 5; seg++) {
-        const groove = mk(new THREE.BoxGeometry(0.012, 0.006, 0.058), M.darkMetal, steel, 0, -0.42 + seg * 0.15, 0);
-        groove.rotation.x = 0.35;
-      }
       bl.rotation.set(Math.PI / 2 - 0.1, sx * 0.08, 0);
       const gun = makePistol(hd);
       gun.rotation.y = Math.PI;
@@ -440,34 +359,44 @@ export class PlayerModel {
       this.sh.push(sh); this.el.push(el); this.hand.push(hd); this.blades.push(bl);
     }
 
-    this.th = []; this.kn = [];
+    this.th = []; this.kn = []; this.foot = [];
     for (const sx of [-1, 1]) {
       const th = G(pelvis, sx * 0.098, -0.05, 0);
-      mk(taperedLimbGeo(0.44, 0.082, 0.07, 0.056, 10), this.pantsMat, th, 0, 0, 0);
-      mk(new THREE.CylinderGeometry(0.076, 0.073, 0.042, 10), M.strap, th, 0, -0.18, 0);
-      mk(new THREE.CylinderGeometry(0.068, 0.065, 0.034, 10), M.strap, th, 0, -0.31, 0);
       const kn = G(th, 0, -0.435, 0);
-      mk(new THREE.CylinderGeometry(0.062, 0.058, 0.065, 10), this.bootsMat, kn, 0, -0.04, 0);
-      mk(taperedLimbGeo(0.41, 0.058, 0.052, 0.044, 10), this.bootsMat, kn, 0, -0.03, 0);
-      mk(new THREE.BoxGeometry(0.092, 0.068, 0.215), this.bootsMat, kn, 0, -0.425, 0.048);
-      mk(new THREE.BoxGeometry(0.096, 0.02, 0.225), M.strap, kn, 0, -0.462, 0.048);
+      const ankle = G(kn, 0, -.392, 0);
+      ridingBoot(this,mk,M,th,kn,ankle,sx);
+      this.foot.push(ankle);
       pauldron(this,null,null,kn,mk,M,sx);
       this.th.push(th); this.kn.push(kn);
     }
 
     this.buildCape();
+    this.resetPose();
+    const independent = new Set([this.head, ...this.blades, ...this.firearms, ...this.spearMeshes]);
+    this.uniform = assembleUniform(this, independent);
+    this.applyAppearance({ ...DEFAULT_APPEARANCE, ...appearance });
+    const keep = new Set([...this.lids, ...this.brows, this.mouthMesh, ...this.bladeSteel, ...this.firearms, ...this.spearMeshes]);
+    mergeStaticMeshes(root, keep, !this.lightweight);
+    // Track only live, model-owned geometry after combining the accessories.
+    const live = new Set([this.capeGeo]);
+    root.traverse(o => { if (o.isMesh && !this.firearms.includes(o) && o !== this.distanceMesh) live.add(o.geometry); });
+    this.ownedGeos = [...live];
+  }
+
+  resetPose() {
+    this.prevVy = this.landK = this.footBlend = 0;
+    this.capeInit = false;
     this.slash = 0;
     this.slashSide = 1;
     this.spinAngle = 0;
     this.runPhase = 0;
+    this.steps = stepState();
+    this.wasAir = false;
     this.animTime = 0;
     this.blinkT = 2.4;
     this.reloadAnim = 0;
     this.spearAnim = 0;
     this.flareAnim = 0;
-    this.applyAppearance({ ...DEFAULT_APPEARANCE, ...appearance });
-    const keep = new Set([...this.lids, ...this.brows, this.mouthMesh, ...this.bladeSteel, ...this.firearms, ...this.spearMeshes]);
-    for (const m of mergeStaticMeshes(root, keep, !this.lightweight)) this.ownedGeos.push(m.geometry);
   }
 
   applyAppearance(app) {
@@ -494,6 +423,7 @@ export class PlayerModel {
 
     const cr = APPEARANCE_PRESETS.crests.find((c) => c.id === A.crest) || APPEARANCE_PRESETS.crests[0];
     this.crestMat.color.set(cr.color);
+    recolorUniform(this.uniform);
 
     const exprAngle = { focused: 0.14, fierce: 0.28, stoic: 0.03, confident: -0.06 }[A.expression] ?? 0.14;
     for (let i = 0; i < 2; i++) {
@@ -574,24 +504,36 @@ export class PlayerModel {
     for (let i = 0; i < 2; i++) this.lids[i].scale.y = opening;
 
     const D = (o, prop, v, k = 14) => { o[prop] = damp(o[prop], v, k, dt); };
-    this.runPhase += dt * (st.wall ? Math.max(st.speed, 6) * 1.25 : st.grounded ? st.speed * 1.25 : 0);
-    const ph = this.runPhase;
+
     const run = st.wall ? 1 : st.grounded ? clamp(st.speed / 9, 0, 1) : 0;
     const air = st.grounded || st.wall ? 0 : 1;
     if (st.grounded && this.wasAir && (this.prevVy || 0) < -5) this.landK = clamp(-this.prevVy / 20, 0.3, 1);
     this.wasAir = !st.grounded; this.prevVy = st.vel ? st.vel.y : 0;
     const bank = this.bank = damp(this.bank || 0, st.bank || 0, 12, dt);
     const glide = st.flyby || 0;
-    const lk = (this.landK = damp(this.landK || 0, 0, 4.5, dt));
+    const stance = (1-run)*(1-air)*Number(!st.fp && !st.grabbed);
+    const lk = (this.landK = st.showcase ? 0 : damp(this.landK || 0, 0, 7, dt));
+    const steps = this.steps;
+    advanceStep(steps, dt, st.speed, st.grounded, st.wall, lk, st.injuries?.legs || 0);
+    const ph = this.runPhase = steps.phase*Math.PI;
+    const footBlend = this.footBlend = damp(this.footBlend || 0, st.grounded && !st.wall ? 1 : 0, 30, dt);
     for (let i = 0; i < 2; i++) {
       const sore = (st.injuries?.legs || 0) * (i ? .08 : .47);
       const sw = Math.sin(ph + i * Math.PI) * (1-sore);
       const inside = (i ? 1 : -1) * (bank + glide);
       const airTh = (st.hooked ? -0.25 - i * 0.35 : -0.6 + i * 0.25) + inside*.34;
       const airKn = (st.hooked ? 0.5 + i * 0.4 : 1.1 - i * 0.2) - inside*.37;
-      D(this.th[i].rotation, 'x', lerp(-sw * 0.9 * run, airTh, air) - lk * (1.0 + i * 0.25));
-      D(this.kn[i].rotation, 'x', lerp(Math.max(0, -Math.sin(ph + i * Math.PI + 0.9)) * 1.3 * run + 0.05, airKn, air) + lk * (1.6 + i * 0.3));
-      D(this.th[i].rotation, 'z', (i ? -1 : 1) * (air * 0.12));
+      const leg=steps.legs[i],sign=i?1:-1;
+      // A planted foot must be locked to the authored target. Smoothing is
+      // reserved for air and wall transitions to avoid skating on the ground.
+      const thigh=st.wall ? -sw*.9 : airTh;
+      const knee=st.wall ? .05+Math.max(0,-Math.sin(ph+i*Math.PI+.9))*1.3 : airKn;
+      this.th[i].rotation.x=lerp(damp(this.th[i].rotation.x,thigh,15,dt),leg.thigh,footBlend);
+      this.kn[i].rotation.x=lerp(damp(this.kn[i].rotation.x,knee,15,dt),leg.knee,footBlend);
+      this.foot[i].rotation.x=lerp(damp(this.foot[i].rotation.x,air?.36:.15,18,dt),leg.ankle,footBlend);
+      D(this.th[i].rotation,'z',sign*(stance*.083-air*.12));
+      D(this.th[i].rotation,'y',sign*stance*(i?.12:.24));
+      D(this.foot[i].rotation,'z',-sign*stance*.083);
       this.spearMeshes[i].visible = (st.spears || 0) > i;
     }
     if (this.ponytailPivot && this.hairGroups.ponytail.visible) {
@@ -602,10 +544,17 @@ export class PlayerModel {
     const chargeShake = (st.charge || 0) > 0.1 ? Math.sin(this.animTime * 55) * 0.04 * st.charge : 0;
     for (let i = 0; i < 2; i++) {
       const sg = i ? 1 : -1;
-      let sx = lerp(Math.sin(ph + i * Math.PI) * 0.7 * run, 0.55, air);
+      let sx = lerp((st.wall ? Math.sin(ph) : steps.arms) * -sg * .78 * run, .55, air);
       let sz = sg * lerp(0.16, 0.55, air);
       let ex = lerp(-0.6 * run - 0.2, -0.35, air);
       let hx = lerp(1.15 - 0.3 * run, 1.95, air);
+      if(stance && sl<0){
+        const wave=Math.sin(this.animTime*2.2+i*.4);
+        sx+=stance*(sg*.12+.026*wave-.034);
+        sz+=sg*stance*(.128+.013*wave);
+        ex-=stance*(i?.089:.225);
+        hx-=stance*(i?.31:.11);
+      }
       if (st.fp) {
         const swayX = clamp(-(st.latVel || 0) * 0.011 + (st.lookSwayX || 0) * 0.55, -0.2, 0.2);
         const swayY = clamp((st.lookSwayY || 0) * 0.42 - clamp((st.fwdVel || 0) * 0.003, -0.05, 0.1), -0.15, 0.14);
@@ -670,6 +619,7 @@ export class PlayerModel {
       D(this.sh[i].rotation, 'z', sz, sl >= 0 ? 42 : 14);
       D(this.el[i].rotation, 'x', ex, 20);
       D(this.hand[i].rotation, 'x', hx, sl >= 0 ? 42 : 16);
+      D(this.hand[i].rotation, 'z', !pistol && sl<0 ? -sg*stance*.12 : 0, 15);
       const bladePct = clamp((st.blade ?? 100) / 100, 0, 1);
       const reloadSlide = this.reloadAnim > 0 ? clamp((0.38 - this.reloadAnim) / 0.28, 0.15, 1) : 1;
       const bladeLen = (0.38 + bladePct * 0.62) * reloadSlide;
@@ -680,16 +630,18 @@ export class PlayerModel {
     for (const bl of this.blades) bl.scale.y = damp(bl.scale.y, st.fp ? 0.54 : 1, 12, dt);
     this.bladeMat.emissiveIntensity = damp(this.bladeMat.emissiveIntensity, st.speed > 26 || st.spin || sl >= 0 ? 0.85 : 0.12, 8, dt);
     D(this.spine.rotation, 'x', lerp(run * 0.35, st.hooked ? 0.15 : 0.35, air) + lk * 0.5 + .24*(st.injuries?.chest || 0));
-    D(this.spine.rotation, 'y', sl >= 0 ? Math.sin(sl * Math.PI) * (st.cross ? 1.15*st.slashSide : 0.78) : 0, 24);
+    D(this.spine.rotation, 'y', sl >= 0 ? Math.sin(sl * Math.PI) * (st.cross ? 1.15*st.slashSide : 0.78) :
+        steps.arms*run*.206 - stance*.15, 24);
     this.head.visible = !st.fp;
     const idle = (1-run)*(1-air)*Number(sl<0 && !st.fp && !st.grabbed);
-    D(this.head.rotation, 'y', Math.sin(this.animTime*1.23)*.048*idle, 5);
+    D(this.head.rotation, 'y', Math.sin(this.animTime*1.23)*.061*idle, 5);
     D(this.spine.rotation, 'z', Math.sin(this.animTime*1.94)*.01*idle, 5);
     this.spine.position.y = .08+.003*Math.sin(this.animTime*3.1)*idle;
     const flick = (st.invuln || 0) > 0 && Math.floor(st.invuln * 14) % 2 === 1;
     this.root.visible = !this._hidden && !flick;
     D(this.head.rotation, 'x', -this.spine.rotation.x * 0.6);
-    this.pelvis.position.y = 0.02 + (st.grounded ? Math.abs(Math.cos(ph)) * 0.04 * run : 0) - lk * 0.34;
+    D(this.pelvis.rotation,'y',steps.arms * run * -.092 + idle*.093,16);
+    this.pelvis.position.y=st.showcase ? .024 : lerp(.02, steps.offset, footBlend);
     r.updateMatrixWorld(true);
     if (st.camera && this.lightweight) {
       adjustDetail(this, this.pelvis, st.camera, st.quality, 1.8, 6.5, !!st.pistols || st.fp);
@@ -705,6 +657,7 @@ export class PlayerModel {
 
   dispose() {
     disposeDetail(this.distanceMesh);
+    this.uniform.mesh.skeleton.dispose();
     this.scene.remove(this.root);
     this.scene.remove(this.cape);
     for (const g of this.ownedGeos) g.dispose();

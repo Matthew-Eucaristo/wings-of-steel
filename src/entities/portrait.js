@@ -219,21 +219,10 @@ export function pauldron(m, sh, el, kn, mk, M, side) {
   if (kn) {
     mk(new T.SphereGeometry(0.07, 10, 8), m.sheathMat, kn, 0, -0.059, 0.027).scale.set(0.98, 1.16, 0.72);
     mk(new T.BoxGeometry(0.072, 0.008, 0.012), m.trimMat, kn, 0, -0.057, 0.071);
-    for (let i = 0; i < 3; i++) {
-      mk(
-        new T.CylinderGeometry(0.063 - i * 0.005, 0.063 - i * 0.005, 0.018, 10),
-        M.strap,
-        kn,
-        0,
-        -0.16 - i * 0.099,
-        0,
-      );
-      mk(new T.BoxGeometry(0.026, 0.02, 0.009), m.trimMat, kn, 0, -0.16 - i * 0.099, 0.062 - i * 0.005);
-    }
     return;
   }
   for (let i = 0; i < 3; i++) {
-    const r = 0.097 - 0.006 * i,
+    const r = 0.092 - 0.006 * i,
       y = -0.014 - 0.039 * i;
     const plate = mk(
       new T.SphereGeometry(r, 14, 6, 0, Math.PI * 2, 0, Math.PI * 0.52),
@@ -243,7 +232,7 @@ export function pauldron(m, sh, el, kn, mk, M, side) {
       y,
       0,
     );
-    plate.scale.y = 0.91;
+    plate.scale.set(1,.88,1.12);
     plate.rotation.z = -side * 0.17;
     const rim = mk(
       new T.CylinderGeometry(r * 1.013, r * 1.016, 0.01, 14),
@@ -254,6 +243,7 @@ export function pauldron(m, sh, el, kn, mk, M, side) {
       0,
     );
     rim.rotation.z = -side * 0.17;
+    rim.scale.z = 1.12;
     for (let j = 0; j < 3; j++) {
       const a = j * 0.49 + 0.06;
       mk(
@@ -262,11 +252,11 @@ export function pauldron(m, sh, el, kn, mk, M, side) {
         sh,
         side * (0.012 + r * Math.sin(a)),
         y + 0.018 - r * 0.17 * Math.sin(a),
-        r * 0.98 * Math.cos(a),
+        r * 1.104 * Math.cos(a),
       );
     }
   }
-  mk(new T.CylinderGeometry(0.051, 0.048, 0.145, 12), m.sheathMat, el, 0, -0.142, 0);
+  mk(new T.CylinderGeometry(0.057, 0.052, 0.145, 12), m.sheathMat, el, 0, -0.142, 0);
   for (const y of [-0.203, -0.181, -0.079])
-    mk(new T.CylinderGeometry(0.052, 0.052, 0.008, 12), m.trimMat, el, 0, y, 0);
+    mk(new T.CylinderGeometry(0.058, 0.058, 0.008, 12), m.trimMat, el, 0, y, 0);
 }

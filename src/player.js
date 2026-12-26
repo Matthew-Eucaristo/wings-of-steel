@@ -140,7 +140,6 @@ export class Player {
     this.grounded = false;
     this.groundN.set(0, 1, 0);
     this.groundSurface='stone';
-    this.stride=0;
     this.hp = 100;
     this.injuries = healthy();
     this.gas = 100;
@@ -209,10 +208,9 @@ export class Player {
       regenBonus: 1,
       execRangeBonus: 0,
     };
-    this.lungeFrom = -1;
     this.execLethal = false;
     this.execNeedSpeed = 0;
-    this.model.capeInit = false;
+    this.model.resetPose();
     this.model.setVisible(true);
     this.applyClass(g.playerClass || 'balanced', true);
   }
@@ -843,20 +841,13 @@ export class Player {
       this.strikeSpeed = Math.max(this.strikeSpeed, this.vel.length());
       this.physics(dt / sub, true, i === 0);
     }
-    if (this.grounded || this.wallRun) {
-      const strideSpeed=Math.hypot(this.vel.x,this.vel.z);
-      this.stride += strideSpeed>1.2 ? dt*Math.min(strideSpeed/2.27,5.9) : 0;
-      if (this.stride>=1) {
-        g.audio.samples?.step(this.wallRun ? 'stone':this.groundSurface,strideSpeed);
-        this.stride%=1;
-      }
-    } else this.stride=.65;
     run.evaluate(this.pos, this.hooks[run.hook]?.state === 'attached');
     if (!wasGold && this.hooked && this.slingHand?.swing.gold > 0) g.audio.wireChime();
     if (run.ready && !wasReady && run.target.armor<=0) g.audio.bladeReady();
     if (this.combatStyle !== 'pistols') this.combat(dt);
     this.depot(dt);
     this.animate(dt);
+    if (this.model.steps.contact) g.audio.samples?.step(this.wallRun ? 'stone' : this.groundSurface, Math.hypot(this.vel.x, this.vel.z));
   }
 
   updateHook(h, dt) {
