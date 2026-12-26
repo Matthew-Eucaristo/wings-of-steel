@@ -1,3 +1,4 @@
+import { Vector3 } from 'three';
 // Ground planners live in world space. This grid is derived from the low
 // collision footprints, including rotated houses and the aqueduct piers. It is
 // shared by all attackers. A new route depends on the actor's clearance and
@@ -308,6 +309,8 @@ export class Chase {
 }
 
 const nearby = [];
+const normalMarket = new Vector3(),
+  contact = new Vector3();
 const push = { x: 0, y: 0, z: 0 };
 // CollisionWorld stores rotated and destructible footprints in local buckets.
 // Resolve in the horizontal plane so a low lintel cannot push a pursuer
@@ -323,6 +326,20 @@ export function resolveStructures(t, dt, jumping = false) {
   let hit = false;
   for (const c of colliders) {
     if (c.house?.dead) continue;
+    // A giant steps over the counter. Its weight breaks the frame on contact
+    // without making the planner route around such a small obstacle.
+    if (c.house?.market) {
+      if (
+        c === c.house.bench &&
+        pos.y < 1.3 &&
+        !t.passive &&
+        t.alive &&
+        c.sphere(contact.copy(pos).setY(0.59), rad, normalMarket) > 0
+      ) {
+        world.damageHouse(c.house, pos, null, 90);
+      }
+      continue;
+    }
     const round = c.kind === 'cyl';
     if (round && (c.r < 0.44 || pos.y >= c.y1 || pos.y + t.height <= c.y0)) continue;
     if (

@@ -1,3 +1,7 @@
+import { StreetVisibility } from './city/visibility.js';
+import { Lanterns } from './city/lanterns.js';
+import { Market } from './city/market.js';
+import { compassRose, inlay } from './paving.js';
 import { armoredShutter } from './winches.js';
 import {address,glaze} from './windows.js';
 import {applyProbes} from './irradiance.js';
@@ -153,6 +157,7 @@ export class World {
       facade: TX.facadeTextures(),
       roof: TX.roofTextures(),
       cobble: TX.cobbleTextures(),
+      compass: compassRose(),
       grass: TX.grassTextures(),
       stone: TX.stoneWallTextures(),
       bark: TX.barkTextures(),
@@ -316,6 +321,9 @@ export class World {
     }
     if (this.gameRef) {
       if (this.airyard?.group.visible) this.airyard.update(this.time,this.gameRef.quality);
+      this.street.prepare(this.gameRef.cam.camera, this.sunDir, this.sun.castShadow);
+      this.market.update(eye, this.gameRef.quality, this.viewRange);
+      this.lanterns.update(eye, this.gameRef.quality);
       this.grove.update(eye, this.gameRef);
       this.aqueduct.update(eye,this.gameRef.prefs);
     }
@@ -338,6 +346,7 @@ export class World {
       uWet: this.wet,
       uLamp: this.lampPower,
       uCobble: { value: t.cobble.map },
+      uRose: { value: t.compass },
       uCobbleN: { value: t.cobble.normalMap },
       uTownR: { value: TOWN_R },
       uShelter: { value:this.shelter.texture },
@@ -351,7 +360,7 @@ export class World {
         .replace('#include <common>', `#include <common>
 varying vec3 vWPos;
 ${shelterGLSL}
-uniform float uLamp, uWet; uniform sampler2D uCobble; uniform sampler2D uCobbleN; uniform float uTownR;
+uniform float uLamp, uWet; uniform sampler2D uRose; uniform sampler2D uCobble; uniform sampler2D uCobbleN; uniform float uTownR;
 float h21(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
 float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
   return mix(mix(h21(i),h21(i+vec2(1,0)),f.x), mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x), f.y); }
@@ -389,8 +398,7 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
   g = mix(g, g * vec3(0.55, 0.62, 0.45), forest);
   vec3 cb = cob.rgb * mix(0.8, 1.15, macro) * vec3(1.3, 1.22, 1.1);
   float puddles = uWet * smoothstep(.28,.64,fbm2(vWPos.xz*.27)) * tm;
-  float track = 1.-smoothstep(.12,.37,abs(abs(vWPos.x)-1.35 + sin(vWPos.z*.1)*.25));
-  cb *= 1.-.24*track*step(0.,vWPos.z);
+  ${inlay}
   // Contact shade stays attached to the world beyond the shadow camera.
   float curb = texture2D(uShelter,shelterUV(vWPos.xz)).r;
   if(apron>.01) {
@@ -445,7 +453,7 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
         #include <opaque_fragment>
         gl_FragColor.a = 1. - .5*puddles;
       `);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(.92, .13, puddles);');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(.92 - .58*brass, .13, puddles);');
     };
     applyProbes(mat,this.shelter.probes);
     const g = new THREE.PlaneGeometry(9000, 9000, 1, 1);
@@ -679,8 +687,6 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
       landmarks(this, this.standards);
     }
 
-    stones.push(place(colorize(new THREE.CylinderGeometry(7, 7.5, 1.2, 24), stoneC), 0, 0.6, 22, 0));
-
     {
       const x = 0, z = -54, w = 26, d = 18, h = 20;
       addBuilding(x, z, Math.PI, w, d, h, { flat: true, plaster: new THREE.Color('#d9cfbc'), destructible: false });
@@ -840,22 +846,9 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
     crates.receiveShadow = barrels.receiveShadow = true;
     this.scene.add(crates, barrels);
 
-    const postM = new THREE.MeshStandardMaterial({ color: '#2a2622', roughness: 0.6, metalness: 0.4 });
-    const lampM = new THREE.MeshStandardMaterial({ color: '#ffcc88', emissive: '#ffaa55', emissiveIntensity: 2.5 });
-    const postGeo = new THREE.CylinderGeometry(0.12, 0.16, 4.5, 8);
-    const lampGeo = new THREE.SphereGeometry(0.32, 10, 8);
-    const posts = new THREE.InstancedMesh(postGeo, postM, 34);
-    const lamps = new THREE.InstancedMesh(lampGeo, lampM, 34);
-    posts.castShadow = posts.receiveShadow = true;
-    this.scene.add(posts, lamps);
-    for (let i = 0; i < 34; i++) {
-      const a = (i / 12) * Math.PI * 2 + 0.13;
-      const x = i<12?32*Math.sin(a):(i%2?-6.2:6.2);
-      const z = i<12?32*Math.cos(a):56+28*Math.floor((i-12)/2);
-      this.col.add(new VCylinder(x,z,.15,0,4.7,{surface:'metal'}));
-      posts.setMatrixAt(i,m.makeTranslation(x,2.25,z));
-      lamps.setMatrixAt(i,m.makeTranslation(x,4.6,z));
-    }
+    this.street = new StreetVisibility();
+    this.lanterns = new Lanterns(this);
+    this.market = new Market(this);
   }
 
   addDepot(pos, name) {
@@ -983,6 +976,7 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
 
   damageHouse(h, impactPos, impulseDir, amount = 50) {
     if (!h || h.dead) return false;
+    if (h.market) return this.market.damage(h, impactPos, impulseDir, amount);
     h.hp -= amount;
     const ix = impactPos ? impactPos.x : h.x;
     const iy = impactPos ? clamp(impactPos.y, 1.5, h.h) : h.h * 0.5;
@@ -1123,6 +1117,7 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
   }
 
   destroyNear(p, r, force = 150, impulseDir = null) {
+    this.market.blast(p, r, force, impulseDir);
     let n = this.ramparts.blast(p,r,force);
     const dirty = this.dirtySections = new Set();
     for (const h of this.houses) {
@@ -1143,6 +1138,7 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
   resetDestruction() {
     const dirtySecs = new Set();
     let changed = this.ramparts.reset();
+    if (this.market.reset()) changed = true;
     for (const h of this.houses) {
       h.hp = h.maxHp;
       h.damaged = false;

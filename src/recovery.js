@@ -33,6 +33,18 @@ function releaseStorage(game) {
     materials = new Set(),
     textures = new Set();
   game.rigs?.collectSurfaces(geometries);
+  // Program uniforms are not always material properties (ground,
+  // indirect light and weather). Release these listeners before re-upload.
+  for (const tex of [
+    world.textures.compass,
+    world.textures.cobble.map,
+    world.textures.cobble.normalMap,
+    world.shelter.texture,
+    world.shelter.probes.texture,
+    world.sky.material.uniforms.cloudMap?.value,
+    world.lanterns.halo.material.uniforms.uHalo.value,
+  ])
+    if (tex?.isTexture) textures.add(tex);
   const include = (m) => {
     if (m) materials.add(m);
   };
