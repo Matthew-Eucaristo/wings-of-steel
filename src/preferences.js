@@ -3,6 +3,7 @@ import { rankRun, validResult, duelRecord, challengers } from './combat/runScore
 // that one bad option or a partially migrated save cannot erase a campaign.
 const choices = {
   subtitles: ['off', 'en', 'id'],
+  race: ['off', 'gold', 'best'],
   aa: ['off', 'fxaa', 'smaa'],
   ao: ['off', 'ssao', 'gtao'],
   quality: [0, 1, 2],

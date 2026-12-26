@@ -568,3 +568,51 @@ body:has(#win:not(.hidden)) #subtitles:not([hidden]){z-index:27;bottom:4vh}
 #sling.gold:not(.launched){background:linear-gradient(100deg,#efb84f,#fff2bb,#f5c873);color:#291a0f;box-shadow:0 0 16px #ffb83479}
 #sling.gold:not(.launched) i{background:#fffbdf;box-shadow:0 0 5px #ffc563}
 #sling.launched{font-size:14px}
+
+#race-options{display:grid;grid-template-columns:1fr minmax(304px,41%);align-items:center;gap:14px;margin-top:12px;padding:9px 14px;background:linear-gradient(90deg,#18303f73,#1221314d);border-left:2px solid #77d6f1;font:700 15px var(--label);letter-spacing:1px;color:#e1f2ff}
+#race-options small{display:block;font-size:14px;font-weight:500;letter-spacing:.3px;color:#d0dbe9}
+#race-options button{font:700 14px var(--label);letter-spacing:1px;padding:7px 6px}
+#race-options .selected{color:#baedff;background:#2643577a;border-color:#78c6e8}
+#race-options [data-race=best].selected{color:#dec9ff;background:#44335c7a;border-color:#ce9bff}
+#race-gap{--rival:#86ebff;display:flex;align-items:center;gap:6px;margin-top:7px;font-size:12px;color:var(--rival)}
+#race-gap i{width:6px;height:6px;transform:rotate(45deg);background:currentColor}
+#race-gap.best{--rival:#dfb1ff}
+#race-gap.solo{--rival:#a7b7c8}
+#race-gap em{margin-left:auto;color:#ff9479;letter-spacing:0;font-size:14px}
+#race-gap.ahead em{color:#80fac0}
+#race-gap.solo em{color:var(--rival)}
+@media(max-width:720px){#race-options{grid-template-columns:auto;gap:6px}}
+@media(max-height:770px){#race-options{margin-top:7px;padding:5px 9px}}
+#race-gap.neutral em{color:#c8cfe0}
+@media(max-height:855px) and (min-width:920px){
+  #deploy .modal-card{padding-block:17px}
+  #deploy .modal-head{margin-bottom:11px;padding-bottom:0}
+  #deploy .section-label{margin-top:10px}
+  #deploy .tab-bar{padding-bottom:8px;margin-bottom:12px}
+  #deploy .btns{margin-top:14px}
+  #deploy .card-row button{padding:10px 12px}
+  #deploy #trial-switch button{padding-block:10px}
+  #deploy #trial-switch{margin-bottom:10px}
+}
+@media(max-height:740px) and (min-width:920px){
+  #deploy .modal-card{padding-block:12px}
+  #deploy .modal-head{margin-bottom:6px}
+  #deploy .modal-head small{display:none}
+  #deploy .card-row button{padding:8px 11px}
+  #deploy .section-label{margin:8px 0 5px}
+  #deploy #trial-switch button{padding-block:8px}
+  #deploy #range-options{padding-block:7px}
+}
+
+/* Keep the primary action reachable on short screens. Give the last row room
+   to clear the pinned controls when tabbing through the loadouts. */
+@media(max-height:705px),(max-width:1100px) {
+  #deploy .modal-card{padding-bottom:0;scroll-padding-bottom:68px}
+  #deploy .btns{position:sticky;bottom:0;margin:8px -14px 0;padding:9px 12px 11px;z-index:2;background:linear-gradient(#111922,#0d121b);border-top:1px solid #efbe7552}
+  #deploy #trial-switch button{position:relative}
+  #deploy #trial-switch button.selected::after{position:absolute;right:12px;top:9px}
+}
+@media(max-width:1120px) and (min-width:921px) {
+  #deploy .modal-card{padding-inline:15px}
+  #deploy #trial-switch button{font-size:14px;padding-inline:11px}
+}

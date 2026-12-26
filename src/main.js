@@ -172,6 +172,7 @@ class Game {
       showFps: false,
       fpDefault: true,
       autoCycle: true,
+      race: 'best',
       introCutscene: true,
       fieldTutorial: true,
       bestKills: 0,
@@ -296,6 +297,20 @@ class Game {
       document.getElementById('trial-switch').classList.toggle('hidden',!training);
       document.getElementById('nape-options').classList.toggle('hidden',!cutting);
       document.getElementById('range-options').classList.toggle('hidden', !training || cutting);
+      document.getElementById('race-options').classList.toggle('hidden', !training || cutting);
+      if (training && !cutting) {
+        for (const button of document.querySelectorAll('[data-race]')) {
+          const selected = button.dataset.race === this.prefs.race;
+          button.classList.toggle('selected', selected);
+          button.setAttribute('aria-pressed', String(selected));
+        }
+        const best = this.prefs.trialBests?.[this.arena];
+        const hint = this.prefs.race === 'off' ? 'Solo flight. Your best time and route are still recorded.' :
+          this.prefs.race === 'gold' ? 'Follow the cyan pilot to match the gold medal time.' :
+          best ? 'Best ' + clockTime(best.time) + ' · Race your violet ghost. Cyan guide if no replay.' :
+            'Chase the gold pace until you set your first record.';
+        document.getElementById('race-tip').textContent = hint;
+      }
       document.getElementById('classes').classList.toggle('hidden',cutting);
       document.getElementById('class-label').classList.toggle('hidden',cutting);
       document.getElementById('start').textContent=duel ? 'START CROWN DUEL' : cutting ? 'START NAPE RUN' : 'DEPLOY';
@@ -371,6 +386,13 @@ class Game {
       optTut.textContent = `FIELD TUTORIAL: ${this.prefs.fieldTutorial ? 'ON' : 'OFF'}`;
       optTut.classList.toggle('toggle-on', !!this.prefs.fieldTutorial);
     };
+    for (const btn of document.querySelectorAll('[data-race]')) {
+      btn.onclick = () => {
+        this.prefs.race = btn.dataset.race;
+        savePrefs(this.prefs);
+        renderDeployOptions();
+      };
+    }
     for (const btn of document.querySelectorAll('[data-exercise]')){
       btn.onclick=()=>{this.exercise=btn.dataset.exercise;renderDeployOptions();};
     }
@@ -1832,6 +1854,14 @@ class Game {
     if (this.started && this.mode==='training' && inp.actionPressed('retryTrial')) {
       this.restart();
       return;
+    }
+    if (this.started && this.mode === 'training' && this.engineers.trial?.setRace && inp.actionPressed('pacer')) {
+      const course = this.engineers.trial;
+      const mode = this.prefs.race;
+      this.prefs.race = mode === 'off' ? 'gold' : mode === 'gold' && course.best ? 'best' : 'off';
+      this.engineers.setPacer();
+      this.hud.toast(!course.opponent ? 'FLIGHT GHOST OFF' : course.opponent.best ? 'PERSONAL BEST' : 'GOLD PACE', .9);
+      savePrefs(this.prefs);
     }
     if (inp.actionPressed('help')) document.getElementById('help').classList.toggle('hidden');
     if (inp.actionPressed('interact') && this.started && !this.player.dead) {

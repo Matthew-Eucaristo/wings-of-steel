@@ -119,6 +119,7 @@
       <span id="trial-label">FLIGHT TRIAL</span>
       <b id="trial-time">0:00.00</b>
       <div>Best <em id="trial-best">–:––.––</em></div>
+      <div id="race-gap" class="hidden"><i></i><strong></strong><em></em></div>
       <small id="trial-retry"></small>
     </div>
     <div id="squad-box">
@@ -247,6 +248,14 @@
       </div>
       <div id="nape-options" class="hidden">
         <b id="run-name">NAPE RUN</b><span>Orbit with <kbd id="run-orbit">Z</kbd> or middle mouse. <span id="run-tip"></span></span><strong id="run-best"></strong>
+      </div>
+      <div id="race-options" class="hidden">
+        <div><b>FLIGHT GHOST</b><small id="race-tip"></small></div>
+        <div class="seg-btns" role="group" aria-label="Flight Trial ghost">
+          <button type="button" data-race="off">OFF</button>
+          <button type="button" data-race="gold">GOLD PACE</button>
+          <button type="button" data-race="best">MY BEST</button>
+        </div>
       </div>
       <div id="range-options" class="hidden"><span>MARKSMAN TRIAL <small>30s · Fixed position</small></span>
         <button class="ghost sm" type="button" id="range-play">START DESKTOP</button>

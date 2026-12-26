@@ -103,6 +103,7 @@ export const DEFAULT_BINDS = {
   viewToggle: 'KeyV',
   help: 'KeyH',
   retryTrial: 'KeyY',
+  pacer: 'KeyJ',
   map: 'Tab',
 };
 
@@ -126,6 +127,7 @@ export const BIND_LABELS = [
   ['viewToggle', 'Toggle Camera View (1st / 3rd)'],
   ['help', 'Toggle Controls Overlay'],
   ['retryTrial', 'Restart Trial'],
+  ['pacer', 'Cycle Flight Ghost'],
   ['map','Tactical Map'],
 ];
 

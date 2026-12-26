@@ -61,6 +61,7 @@ export class HUD {
       squadBox: $('squad-box'),
       trial: $('trial'), trialLabel: $('trial-label'), trialTime: $('trial-time'),
       trialBest: $('trial-best'), trialRetry: $('trial-retry'),
+      gap: $('race-gap'), rival: $('race-gap').querySelector('strong'), delta: $('race-gap').lastElementChild,
       sqRows: [$('sq0'), $('sq1'), $('sq2')],
       flareRow: $('flare-row'),
       flaretxt: $('flaretxt'),
@@ -508,6 +509,15 @@ export class HUD {
     }
 
     if (eng?.mode === 'training') {
+      if (eng.pacer?.visible) {
+        const pt = eng.pacer.pos;
+        const [sx, sy, clipped] = toR(pt.x, pt.z);
+        if (!clipped) {
+          ctx.fillStyle = eng.trial.opponent.best ? '#ce9bff' : '#7cfcff';
+          ctx.save(); ctx.translate(sx, sy); ctx.rotate(Math.PI / 4);
+          ctx.fillRect(-3, -3, 6, 6); ctx.restore();
+        }
+      }
       for (let i = 0; i < eng.rings.length; i++) {
         const r = eng.rings[i];
         if (r.cleared) continue;
@@ -683,6 +693,19 @@ export class HUD {
     const trial = eng?.trial;
     e.trial.classList.toggle('hidden', !trial);
     e.squadBox.classList.toggle('hidden', !!trial || !sq || g.net.active);
+    const rival = !!trial && !trial.bladesOnly;
+    e.gap.classList.toggle('hidden', !rival);
+    if (rival) {
+      const best = trial.opponent?.best;
+      e.gap.classList.toggle('best', !!best);
+      e.gap.classList.toggle('solo', !trial.opponent);
+      const ahead = trial.delta != null && trial.delta <= 0;
+      e.gap.classList.toggle('ahead', ahead);
+      e.gap.classList.toggle('neutral', trial.delta == null);
+      this.setText(e.rival, 'rival', !trial.opponent ? 'GHOST OFF' : best ? 'MY BEST' : 'GOLD PACE');
+      this.setText(e.delta, 'delta', trial.delta == null ? '[' + formatKey(b.pacer) + ']' :
+        (ahead ? '−' : '+') + Math.abs(trial.delta).toFixed(2) + 's');
+    }
     if (trial?.kind==='duel'){
       const phase=trial.finished ? trial.medal:trial.started?'DUEL':'READY';
       this.setText(e.trialLabel,'trialLabel',phase+'  ·  CUTS ×'+trial.crosses);

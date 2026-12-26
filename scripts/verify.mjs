@@ -985,6 +985,64 @@ const swingsOk=times.length===4&&Math.max(...times)-Math.min(...times)<.075&&
 failed ||= !swingsOk;
 console.log(`${swingsOk?'PASS':'FAIL'} slingshot timing     ${JSON.stringify(swings)}`);
 
+const pacers = await run(`(()=>{
+  const g=window.game,p=g.player,col=g.world.col,I=g.input,B=g.prefs.binds;
+  const tmp=new THREE.Vector3(),normal=new THREE.Vector3(),near=[];
+  const before=g.prefs.trialBests,race=g.prefs.race,results=[];
+  g.mode='training';g.exercise='flight';g.prefs.race='best';g.prefs.trialBests={};
+  const start=()=>{I.clear();g.restart();g.locked=true;g.syncPause()};
+  try {
+    for(const arena of ['town','forest','airyard','ramparts','aqueduct']){
+      g.arena=arena;start();
+      const c=g.engineers.trial,pilot=g.engineers.pacer,key='wos-line-v1-'+arena;
+      let clear=true,tracking=true,samples=0;
+      for(let f=0;f<1600&&!c.finished;f++){
+        c.guide.sample(f/60,p.pos);
+        col.nearby(p.pos,near);
+        for (const dy of [-.5,.25]){
+          tmp.copy(p.pos);tmp.y+=dy;
+          if(near.some(b=>b.sphere(tmp,.42,normal)>0))clear=false;
+        }
+        g.engineers.update(1/60,1/60);
+        if(pilot.visible&&p.pos.distanceTo(pilot.pos)>=3)tracking=false;
+      }
+      const line=localStorage.getItem(key),record=c.record?.time;
+      const gold=!!line&&c.finished&&c.medal==='GOLD'&&c.improved;
+      p.pos.copy(c.points[0]);p.pos.y+=20;
+      g.engineers.update(1/60,6);
+      const reset=g.engineers.trial!==c&&g.engineers.trial.last.equals(p.pos);
+      start();
+      const second=g.engineers.trial;
+      const replay=!!second.opponent?.best&&!pilot.root.parent;
+      for(let f=0;f<1800&&!second.finished;f++){
+        second.guide.sample(f/64,p.pos);g.engineers.update(1/60,1/60);
+        if(second.time>.5&&second.time<record-.02&&second.best){
+          if(second.best.sample(second.time,tmp).distanceTo(g.engineers.pacer.pos)>.01)tracking=false;
+          samples++;
+        }
+      }
+      const saved=second.finished&&!second.improved&&second.delta>0&&
+        second.record?.time===record&&localStorage.getItem(key)===line;
+      start();
+      for(const mode of ['off','gold','best']){
+        I.edge.add(B.pacer);g.step(1/60);I.endFrame();
+        const current=g.engineers.pacer;
+        if(g.prefs.race!==mode||(mode==='off'? current!==null : current?.track.best!==(mode==='best')))tracking=false;
+      }
+      results.push({arena,clear,gold,reset,replay,tracking,samples,saved});
+    }
+    g.mode='endless';g.restart();
+    return {results,released:!g.engineers.pacer&&!g.engineers.trial};
+  } finally {
+    g.prefs.trialBests=before;g.prefs.race=race;
+    g.arena='town';g.returnToMenu();
+  }
+})()`);
+const flightsOk=pacers.released&&pacers.results.length===5&&
+  pacers.results.every(q=>q.clear&&q.gold&&q.reset&&q.replay&&q.tracking&&q.samples>300&&q.saved);
+failed ||= !flightsOk;
+console.log(`${flightsOk?'PASS':'FAIL'} flight ghosts       ${JSON.stringify(pacers)}`);
+
 const aerial = await run(`(()=>{
  const g=window.game,p=g.player,I=g.input;
  const prior=g.prefs.napeBests;

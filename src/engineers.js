@@ -1,3 +1,4 @@
+import { Pacer } from './entities/pacer.js';
 import { CrownDuel } from './crownDuel.js';
 import { NapeRun } from './napeRun.js';
 import { Windlasses } from './winches.js';
@@ -113,7 +114,17 @@ export class Engineers {
     }
   }
 
+  setPacer() {
+    this.pacer?.dispose();
+    this.pacer = null;
+    if (!this.trial || this.trial.bladesOnly) return;
+    this.trial.setRace(this.game.prefs.race);
+    if (this.trial.opponent) this.pacer = new Pacer(this.group, this.trial.opponent);
+  }
+
   clearRings() {
+    this.pacer?.dispose();
+    this.pacer = null;
     for (const r of this.rings) {
       this.group.remove(r.mesh);
       r.mesh.geometry.dispose();
@@ -135,6 +146,9 @@ export class Engineers {
       return;
     }
     const trial = this.trial = new TimeTrial(g.arena,g.world,g.prefs);
+    // Automatic retries start from where the pilot is, even mid-flight.
+    trial.last.copy(g.player.pos);
+    this.setPacer();
     for (const [i,pos] of trial.points.entries()) {
       const mesh = new THREE.Mesh(new THREE.TorusGeometry(4.65, .17, 8, 56), i===0 ? M.ringGoal : M.ringIdle);
       mesh.position.copy(pos);
@@ -322,7 +336,12 @@ export class Engineers {
       }
       const ring = this.rings[course.index];
       ring.mesh.scale.setScalar(1+.035*Math.sin(g.elapsed*4));
-      if (!course.advance(p.pos, realDt)) return;
+      const hit = course.advance(p.pos, realDt, p);
+      if (this.pacer) {
+        if (course.finished) this.pacer.hide();
+        else if (course.index) this.pacer.update(course.time, realDt, p.pos, g.cam.camera);
+      }
+      if (!hit) return;
       ring.cleared = true;
       ring.mesh.material = getEngMats().ringCleared;
       this.ringsCleared = course.index;

@@ -1,3 +1,4 @@
+import { GoldLine, Recorder, readTrack, saveTrack } from './flightTrack.js';
 import { sector } from './field.js';
 import * as THREE from 'three';
 import { savePrefs } from './util.js';
@@ -179,6 +180,10 @@ export class TimeTrial {
     const record = prefs.trialBests?.[arena];
     if (Number.isFinite(record?.time) && record.time > 0 && record.splits?.length === this.points.length)
       this.record = record;
+    this.recorder = new Recorder();
+    this.best = readTrack(arena, this.record, this.points);
+    this.guide = new GoldLine(this.points, this.route.gold);
+    this.setRace(prefs.race ?? 'best');
   }
   get goal() {
     return this.points[this.index];
@@ -186,14 +191,22 @@ export class TimeTrial {
   get finished() {
     return this.index === this.points.length;
   }
-  advance(pos, dt) {
+  setRace(mode) {
+    this.opponent = mode === 'off' ? null : mode === 'best' && this.best ? this.best : this.guide;
+    const prior = this.index - 1;
+    this.delta = this.opponent && prior > 0 ? this.splits[prior] - this.opponent.splits[prior] : null;
+  }
+  advance(pos, dt, pilot) {
     if (this.finished) return false;
     if (this.index > 0) this.time += dt;
     const hit = crossed(this.last, pos, this.goal);
+    if (this.index || hit)
+      this.recorder.push(this.time, pos, pilot, hit && this.index + 1 === this.points.length);
     this.last.copy(pos);
     if (!hit) return false;
     this.splits.push(this.time);
-    this.difference = this.record ? this.time - this.record.splits[this.index] : null;
+    this.delta = this.opponent && this.index ? this.time - this.opponent.splits[this.index] : null;
+    this.difference = this.delta ?? (this.record ? this.time - this.record.splits[this.index] : null);
     this.index++;
     if (this.finished) {
       this.resetIn = 5;
@@ -207,5 +220,6 @@ export class TimeTrial {
     this.record = { time: this.time, splits: this.splits.slice() };
     prefs.trialBests = { ...prefs.trialBests, [this.arena]: this.record };
     savePrefs(prefs);
+    saveTrack(this.arena, this.recorder, this.points, this.record);
   }
 }
