@@ -32,24 +32,29 @@ function skinMaterial(tone) {
   m.normalScale.set(1.6, 1.6);
   const u = { uHit: { value: 0 }, uDead: { value: 0 }, uWarn: { value: 0 } };
   m.userData.u = u;
-  m.customProgramCacheKey = () => 'titan-skin-v3';
+  m.customProgramCacheKey = () => 'titan-skin-v4';
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uHit = u.uHit;
     sh.uniforms.uDead = u.uDead;
     sh.uniforms.uWarn = u.uWarn;
+    // Bind veins and furrows to each articulated segment before the skin
+    // transform. Only contact grime should depend on height above the ground.
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWP;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      .replace('#include <common>', '#include <common>\nvarying vec4 vHide;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n vHide.xyz=position;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvHide.w = (modelMatrix * vec4(transformed, 1.0)).y;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uHit; uniform float uDead; uniform float uWarn; varying vec3 vWP;')
+      .replace('#include <common>', '#include <common>\nuniform float uHit; uniform float uDead; uniform float uWarn; varying vec4 vHide;')
       .replace('#include <color_fragment>', `#include <color_fragment>
-        float mott = sin(vWP.x*1.7+vWP.y*0.9)*sin(vWP.z*1.3-vWP.y*1.1)*0.5+0.5;
-        float mott2 = sin(vWP.x*4.3-vWP.z*3.1)*sin(vWP.y*3.7+vWP.x*1.2)*0.5+0.5;
-        float stria = sin(vWP.y*19.0 + sin(vWP.x*3.0+vWP.z*2.2)*2.4)*0.5+0.5;
-        diffuseColor.rgb *= mix(vec3(0.84,0.79,0.83), vec3(1.09,1.0,0.94), mott);
-        diffuseColor.rgb *= mix(vec3(0.92,0.86,0.84), vec3(1.02,1.0,0.99), mott2);
-        diffuseColor.rgb *= mix(vec3(0.93,0.89,0.88), vec3(1.0), smoothstep(0.2,0.9,stria));
-        diffuseColor.rgb *= mix(vec3(0.5,0.42,0.34), vec3(1.0), smoothstep(0.1, 2.2, vWP.y));`)
+        vec3 pHide = vHide.xyz;
+        float mott = sin(pHide.x*3.7+pHide.y*1.9)*sin(pHide.z*2.7-pHide.y*2.1)*.5+.5;
+        float mott2 = sin(pHide.x*8.3-pHide.z*5.1)*sin(pHide.y*7.7+pHide.x*2.2)*.5+.5;
+        float tendon = pHide.x*42.+pHide.z*24.+sin(pHide.y*6.1+pHide.z*4.2)*2.4;
+        float stria = sin(tendon)*.5*(1.-smoothstep(.8,3.,fwidth(tendon)))+.5;
+        diffuseColor.rgb *= mix(vec3(.84,.79,.83),vec3(1.09,1.,.94),mott);
+        diffuseColor.rgb *= mix(vec3(.92,.86,.84),vec3(1.02,1.,.99),mott2);
+        diffuseColor.rgb *= mix(vec3(.92,.89,.88),vec3(1.),smoothstep(.2,.9,stria));
+        diffuseColor.rgb *= mix(vec3(.5,.42,.34),vec3(1.),smoothstep(.1,2.2,vHide.w));`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         float ndv = max(0.0, 1.0 - saturate(dot(normalize(normal), normalize(vViewPosition))));
         float rim = ndv * ndv * sqrt(ndv);

@@ -1,6 +1,7 @@
 // Articulated ironwork. The plates use the same local space as the hit rig,
 // so collisions and attack telegraphs still follow the animated anatomy.
 import * as THREE from 'three';
+import { coronet, harness } from './regalia.js';
 import { mulberry32 } from '../util.js';
 
 const STEEL = 0x48525b,
@@ -33,34 +34,68 @@ export function iron() {
     vertexColors: true,
     side: THREE.DoubleSide,
   });
-  shared.customProgramCacheKey = () => 'oiled-plate';
+  shared.customProgramCacheKey = () => 'inlaid-plate-v2';
   shared.onBeforeCompile = (sh) => {
     sh.vertexShader =
-      'varying vec3 metalCoord;\n' +
-      sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n metalCoord=position;');
-    sh.fragmentShader =
-      'varying vec3 metalCoord;\n' +
-      sh.fragmentShader.replace(
-        '#include <color_fragment>',
-        `
-      #include <color_fragment>
-      float streak=sin(metalCoord.y*163.+sin(metalCoord.x*17.)+metalCoord.z*27.);
-      float grain=fract(sin(dot(floor(metalCoord*105.),vec3(25.3,59.3,83.1)))*1359.);
-      diffuseColor.rgb *= .93+.054*streak+.12*grain;
-    `,
+      'attribute vec2 aFinish; varying vec2 vFinish; varying vec3 metalCoord;\n' +
+      sh.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\n metalCoord=position;vFinish=aFinish;',
       );
+    sh.fragmentShader =
+      'varying vec2 vFinish; varying vec3 metalCoord;\n' +
+      sh.fragmentShader
+        .replace(
+          '#include <color_fragment>',
+          `
+      #include <color_fragment>
+      // Filter tool marks by the projection footprint. Surface coordinates
+      // precede skeletal deformation, so scratches travel with each piece.
+      vec3 plateP=metalCoord;
+      float pitch=plateP.y*265.+plateP.x*22.+sin(plateP.z*11.)*3.;
+      float tool=sin(pitch)*(.5+.5*sin(plateP.x*11.+plateP.y*6.));
+      float hair=1.-smoothstep(.52,3.1,fwidth(pitch));
+      float grain=sin(plateP.z*19.+sin(plateP.x*31.)) * sin(plateP.x*10.+plateP.y*26.);
+      float peel=smoothstep(.19,.91,grain)*(.5+.5*sin(plateP.y*39.+plateP.z*17.));
+      float wear=(.055*tool*hair+.052*grain);
+      diffuseColor.rgb*=1.+wear+vec3(.042,.016,-.054)*peel;
+      diffuseColor.rgb+=vec3(.005,.006,.008)*(.29+peel)*vFinish.x;
+      `,
+        )
+        .replace(
+          '#include <roughnessmap_fragment>',
+          `
+        #include <roughnessmap_fragment>
+        roughnessFactor=clamp(vFinish.y+wear*.74+.14*peel,.24,.92);
+      `,
+        )
+        .replace(
+          '#include <metalnessmap_fragment>',
+          `
+        #include <metalnessmap_fragment>
+        metalnessFactor=vFinish.x*(1.-.29*peel);
+      `,
+        );
   };
   return shared;
 }
 
 class Smith {
+  constructor(cloth, trim) {
+    this.cloth = cloth;
+    this.trim = trim;
+  }
   position = [];
   colors = [];
+  finish = [];
   indices = [];
   point(x, y, z, c, v = 1) {
     this.position.push(x, y, z);
+    const soft = c === this.cloth;
+    const fine = c === this.trim || c === RIM || c === GOLD;
+    this.finish.push(soft ? 14 : fine ? 212 : 152, soft ? 202 : fine ? 78 : 121);
     color.set(c);
-    this.colors.push(color.r * v, color.g * v, color.b * v);
+    this.colors.push(Math.min(1, color.r * v), Math.min(1, color.g * v), Math.min(1, color.b * v));
   }
   // A segmented plate curves around a joint. A pinched trailing edge
   // keeps each overlap legible from the side as well as the front.
@@ -154,6 +189,7 @@ class Smith {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(this.position, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(this.colors, 3));
+    geo.setAttribute('aFinish', new THREE.Uint8BufferAttribute(this.finish, 2, true));
     geo.setIndex(this.indices);
     geo.computeVertexNormals();
     const mesh = new THREE.Mesh(geo, iron());
@@ -175,7 +211,7 @@ export function kit(t) {
   const heavy = t.isBoss || t.type === 'tank' || isLord;
   const [iron, cloth, trim] = armorPalette(t);
   const g = t.prop.girth;
-  const waist = new Smith();
+  const waist = new Smith(cloth, trim);
   // Apron, split tassets and a broad belt. Leave room for the moving thighs.
   waist.shell(0, -0.22, 0, 1.12 * g, 1.02, 1.01 * g, 0, Math.PI, cloth, ASH, 0.19);
   waist.shell(0, 0.29, 0, 1.1 * g, 0.4, 0.87 * g, 0, Math.PI, ASH, trim, 0, 18);
@@ -200,7 +236,7 @@ export function kit(t) {
   waist.piece(unit, 0, 0.21, 0.94 * g, 0.43, 0.43, 0.12, trim, 0, 0, 0.7854);
   waist.piece(unit, 0, 0.21, 1.01 * g, 0.26, 0.26, 0.08, ASH, 0, 0, 0.7854);
   waist.attach(t.hips);
-  const mantle = new Smith();
+  const mantle = new Smith(cloth, trim);
   if (heavy) {
     for (let j = 0; j < 3; j++)
       mantle.shell(
@@ -219,20 +255,13 @@ export function kit(t) {
       );
     mantle.shell(0, 2.22, 0, 1.34 * g, 0.74, 1.03 * g, 0, Math.PI, iron, trim, 0.48, 22);
     for (const s of [-1, 1]) {
-      mantle.piece(unit, s * 0.27, 2.04, 1.08 * g, 0.13, 0.72, 0.11, trim, 0.16, s * 0.2, -s * 0.71);
-      mantle.piece(rivet, s * 0.8 * g, 2.34, 0.89 * g, 0.16, 0.16, 0.16, GOLD);
+      mantle.piece(rivet, s * 0.85 * g, 2.175, 0.826 * g, 0.14, 0.14, 0.105, trim, 0, s * 0.62);
     }
-    mantle.piece(unit, 0, 1.78, 1.115 * g, 0.33, 0.33, 0.1, GOLD, 0.1, 0, 0.785);
-  } else {
-    // Narrow diagonal bindings for the fast units.
-    for (const s of [-1, 1]) {
-      mantle.piece(unit, s * 0.39 * g, 1.71, 0.721 * g, 0.22, 1.94, 0.16, cloth, 0, s * 0.18, -s * 0.52);
-      mantle.piece(unit, s * 0.39 * g, 1.72, -0.63 * g, 0.23, 2.02, 0.17, cloth, 0, -s * 0.17, -s * 0.5);
-    }
-    mantle.piece(unit, 0, 1.08, 0.83 * g, 0.28, 0.28, 0.12, RIM, 0, 0, 0.785);
+    // Keep the underside continuous when seen from behind.
+    mantle.shell(0, 1.044, -0.076, 0.818 * g, 1.41, 0.873 * g, Math.PI, 0.84, ASH, ASH, 0.1, 9);
   }
   // A quilted collar follows the neck, leaving the rear weak point exposed.
-  const gorget = new Smith();
+  const gorget = new Smith(cloth, trim);
   for (let i = 0; i < 3; i++)
     gorget.shell(
       0,
@@ -253,24 +282,8 @@ export function kit(t) {
   if (!heavy) {
     // A leather brigandine with a raised centre buckle.
     mantle.shell(0, 2.016, 0.066, 1.22 * g, 0.957, 1.03 * g, 0, 2.91, iron, trim, 0.27, 18);
-    for (const side of [-1, 1]) {
-      mantle.piece(
-        unit,
-        side * 0.398 * g,
-        2.065,
-        1.032 * g,
-        0.98 * g,
-        0.145,
-        0.098,
-        cloth,
-        0.1,
-        side * 0.358,
-        side * 0.472,
-      );
-      mantle.piece(rivet, side * 0.595 * g, 2.208, 1.021 * g, 0.145, 0.145, 0.098, RIM);
-    }
-    mantle.piece(unit, 0, 1.889, 1.156 * g, 0.28, 0.28, 0.103, trim, 0.09, 0, 0.785);
   }
+  harness(mantle, g, heavy, iron, trim, cloth);
   if (isSiege) {
     for (const side of [-1, 1]) {
       for (let j = 0; j < 3; j++) {
@@ -308,7 +321,7 @@ export function kit(t) {
         );
   }
   mantle.attach(t.spine);
-  const helmet = new Smith();
+  const helmet = new Smith(cloth, trim);
   helmet.casque(iron, trim);
   for (const s of [-1, 1]) {
     helmet.shell(0, 0.424, -0.04, 0.755, 0.96, 0.82, s * 1.5, 0.54, iron, trim, 0.21, 9);
@@ -397,24 +410,7 @@ export function kit(t) {
   helmet.piece(rivet, 0, 0.967, 0.897, 0.151, 0.228, 0.125, trim);
   helmet.piece(rivet, 0, 0.957, 0.933, 0.121, 0.18, 0.108, cloth);
   if (heavy) helmet.piece(spike, 0, 0.653, 0.866, 0.266, 0.65, 0.204, iron, Math.PI - 0.11);
-  if (isLord || isSiege) {
-    for (let i = -3; i <= 3; i++) {
-      const a = i * 0.33;
-      helmet.piece(
-        spike,
-        Math.sin(a) * 0.85,
-        1.76,
-        Math.cos(a) * 0.69,
-        0.34,
-        0.74 + 0.36 * Math.cos(i * Math.PI),
-        0.28,
-        trim,
-        0.26,
-        0,
-        -a * 0.52,
-      );
-    }
-  }
+  if (isLord || isSiege) coronet(helmet, isSiege, iron, trim, cloth);
   // Different headgear and harnesses convey an attacker's role in silhouette.
   if (t.type === 'tank' || t.type === 'armored') {
     helmet.shell(0, 1.249, -0.043, 0.794, 0.29, 0.932, Math.PI, 2.872, iron, trim, 0.055, 19);
@@ -457,8 +453,8 @@ export function kit(t) {
       helmet.piece(
         spike,
         0,
-        1.58 + 0.072 * Math.sin(j * 0.68),
-        0.46 - j * 0.235,
+        1.484 + 0.112 * Math.sin((j + 0.23) * 0.71) - 0.058 * Math.max(0, j - 4) ** 2,
+        0.46 - j * 0.203,
         0.19,
         0.73 + j * 0.057,
         0.51,
@@ -488,7 +484,7 @@ export function kit(t) {
     const sign = i === 0 ? -1 : 1;
     // Knee plates taper into greaves. The lower blade still catches the
     // rear tendon. A strapped boot covers the foot all the way to the toe.
-    const leg = new Smith();
+    const leg = new Smith(cloth, trim);
     const runner = t.type === 'sprinter' || t.type === 'abnormal';
     const shoe = heavy ? iron : ASH;
     const guard = heavy ? 0.51 : 0.44;
@@ -505,25 +501,32 @@ export function kit(t) {
     }
     leg.shell(0, -2, 0, 0.352, 0.56, 0.35, 0, Math.PI, shoe, trim, 0.02, 10);
     leg.attach(t.knees[i]);
-    const boot = new Smith();
+    const boot = new Smith(cloth, trim);
     boot.piece(unit, 0, -0.272, 0.303, 0.642, 0.147, 1.32, 0x271d1b);
     boot.piece(unit, 0, -0.127, 0.035, 0.636, 0.336, 0.74, shoe);
     boot.piece(rivet, 0, -0.134, 0.608, 0.723, 0.395, 0.845, shoe);
     boot.piece(unit, 0, -0.192, 0.66, 0.685, 0.086, 0.53, trim);
     for (const j of [0, 1]) boot.piece(unit, 0, 0.014 - j * 0.031, 0.218 + j * 0.16, 0.69, 0.093, 0.09, cloth);
     boot.attach(t.ankles[i]);
-    const bindings = new Smith();
+    const bindings = new Smith(cloth, trim);
     const size = heavy ? 0.71 : 0.602;
     bindings.shell(0, -1.32, 0, size, 0.162, size, 0, Math.PI, cloth, trim, 0.046, 14);
     bindings.shell(0, -1.59, 0, 0.574, 0.098, 0.574, 0, Math.PI, ASH, trim, 0.02, 14);
     bindings.shell(0, -0.894, 0, 0.71, 0.847, 0.735, sign * 1.403, 0.84, iron, trim, 0.21, 8);
     bindings.attach(t.thighs[i]);
-    const cuff = new Smith();
+    const cuff = new Smith(cloth, trim);
+    if (heavy) {
+      // Wider at the elbow than the underlying flexor. A flared vambrace
+      // covers the plain joint while remaining part of the detachable arm.
+      cuff.shell(0, -0.158, 0, 0.428, 0.408, 0.437, 0, Math.PI, iron, trim, 0.113, 12);
+      cuff.shell(0, -0.478, 0, 0.442, 0.318, 0.449, 0, Math.PI, cloth, iron, 0.086, 12);
+      cuff.shell(0, -1.382 * t.prop.arm, 0, 0.339, 0.286, 0.334, 0, Math.PI, iron, trim, 0.058, 12);
+    }
     cuff.shell(0, -1.626 * t.prop.arm, 0, 0.322, 0.377, 0.315, 0, Math.PI, cloth, trim, 0.093, 11);
     cuff.shell(0, -1.776 * t.prop.arm, 0, 0.278, 0.117, 0.284, 0, Math.PI, ASH, trim, 0.051, 11);
     cuff.attach(t.elbows[i]);
     if (heavy || i === 1) {
-      const armor = new Smith();
+      const armor = new Smith(cloth, trim);
       const r = heavy ? 0.75 : 0.56;
       armor.piece(rivet, sign * 0.04, 0.05, -0.04, r * 2, r * 1.43, r * 2, iron);
       armor.shell(0, -0.12, 0, r, 0.48, r, sign * 1.57, 2.34, iron, trim, 0.3);
@@ -549,7 +552,7 @@ export function kit(t) {
       armor.attach(t.shoulders[i]);
     }
     if (heavy || t.type === 'crawler') {
-      const arm = new Smith();
+      const arm = new Smith(cloth, trim);
       for (let j = 0; j < 3; j++)
         arm.shell(
           0,

@@ -39,6 +39,32 @@ export class RigidMesh {
     }
   }
 
+  // Five vertices, including the tip. The facets are large enough to carry
+  // a distinct profile several streets away without another material pass.
+  fin(joint, root, tip, width, depth, metal) {
+    let slot = this.joints.indexOf(joint);
+    if (slot < 0) slot = this.joints.push(joint) - 1;
+    const start = this.positions.length / 3;
+    const [x, y, z] = root;
+    for (const [u, v] of [
+      [1, 0],
+      [0, 1],
+      [-1, 0],
+      [0, -1],
+      [0, 0],
+    ]) {
+      const end = !u && !v;
+      if (end) this.positions.push(...tip);
+      else this.positions.push(x + u * width, y, z + v * depth);
+      c.set(metal).multiplyScalar(end ? 1 : 0.64);
+      this.colors.push(c.r, c.g, c.b);
+      this.slots.push(slot, 0, 0, 0);
+      this.weights.push(1, 0, 0, 0);
+    }
+    for (let i = 0; i < 4; i++) this.indices.push(start + i, start + 4, start + ((i + 1) % 4));
+    this.indices.push(start, start + 1, start + 2, start, start + 2, start + 3);
+  }
+
   limb(joint, length, top, end, color) {
     this.rings(
       joint,
@@ -140,6 +166,59 @@ export function buildSentinel(t) {
     ],
     10,
   );
+  const king = t.type === 'founder' || t.height > 50,
+    forge = t.type === 'warhammer';
+  if (king || forge) {
+    const count = king ? 5 : 4;
+    for (let i = -count; i <= count; i++) {
+      const az = i * (forge ? 0.363 : 0.33);
+      const x = Math.sin(az) * h,
+        z = Math.cos(az) * h;
+      const height = 1.82 + (i % 2 === 0 ? 0.318 : 0) + 0.21 * Math.cos(az) + (i === 0 ? 0.115 : 0);
+      b.fin(
+        t.head,
+        [x * 0.69, 1.297 * h, z * 0.775],
+        [x * 0.888, h * height, z * 0.958],
+        0.158 * h,
+        0.157 * h,
+        forge ? 0xcde8ef : trim,
+      );
+    }
+    for (const s of [-1, 1])
+      for (let i = 0; i < 3; i++) {
+        b.fin(
+          t.spine,
+          [s * (0.65 + i * 0.19), 2.36, -0.35],
+          [s * (1.14 + 0.585 * i), 3.99 - 0.43 * i, -1.08],
+          0.226,
+          0.25,
+          forge ? 0x8ec4d7 : i % 2 ? cloth : trim,
+        );
+      }
+  } else if (t.type === 'sprinter' || t.type === 'abnormal') {
+    for (let j = 0; j < 5; j++) {
+      b.fin(
+        t.head,
+        [0, 1.35 * h, (0.42 - 0.216 * j) * h],
+        [0, (1.952 - 0.03 * j) * h, (0.24 - 0.277 * j) * h],
+        0.128 * h,
+        0.312 * h,
+        cloth,
+      );
+    }
+  }
+  if (heavy)
+    for (const s of [-1, 1]) {
+      b.fin(
+        t.head,
+        [s * 0.616 * h, 0.821 * h, 0],
+        [s * 1.155 * h, 1.738 * h, -0.1 * h],
+        0.252 * h,
+        0.233 * h,
+        trim,
+      );
+      b.fin(t.shoulders[s > 0 ? 1 : 0], [s * 0.39, 0.26, 0.03], [s * 0.84, 1.08, 0.16], 0.21, 0.264, trim);
+    }
   for (let i = 0; i < 2; i++) {
     const size = heavy ? 0.79 : 0.57;
     b.limb(t.shoulders[i], 2 * a, 0.46, 0.32, skin);
