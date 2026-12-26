@@ -131,6 +131,38 @@ export class Pose {
       this.uniforms.push(u.uHit, u.uDead, u.uWarn);
       if (target.cinders) this.uniforms.push(...Object.values(target.cinders.channels));
     }
+    // Reserve the slots before the first snapshot. Otherwise an object
+    // appearing halfway through the fight would be missing from the film.
+    if (course.kind === 'duel') {
+      const reserve = course.foe.type === 'beast' ? 6 : 2;
+      g.reserveBoulders(reserve);
+      for (const rock of g.boulderPool.slice(-reserve)) this.nodes.push(rock.m);
+      for (const mark of g.boulderMarks.slice(0, reserve)) {
+        this.nodes.push(mark);
+        this.uniforms.push({
+          get value() {
+            return mark.material.opacity;
+          },
+          set value(v) {
+            mark.material.opacity = v;
+          },
+        });
+      }
+      if (course.foe.type === 'warhammer') {
+        const { pool } = g.shifters.forge;
+        pool.reserve(4);
+        const ice = f.fragments.reserveIce();
+        if (!ice.instanceColor) ice.setColorAt(0, this.light.color);
+        this.nodes.push(ice);
+        this.instances.push(
+          new Instances(ice, 'count', ice.instanceMatrix.count, [ice.instanceMatrix, ice.instanceColor]),
+        );
+        for (const slot of pool.slots.slice(0, 4)) {
+          this.nodes.push(slot.mesh, slot.mark);
+          this.uniforms.push(slot.mark.material.uniforms.uPhase);
+        }
+      }
+    }
     this.nodes.push(this.light, this.pilot.cape, this.camera);
     const post = g.post.u;
     this.uniforms.push(post.uSpeed, post.uHurt, post.uFlash, post.uImpact, post.uBlood);

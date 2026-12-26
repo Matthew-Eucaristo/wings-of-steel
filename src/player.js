@@ -1255,7 +1255,8 @@ export class Player {
 
     // Either key order works, including a fresh stick flick while holding boost.
     const evadePressed = first && mx && gasHeld && (gasPressed || inp.actionPressed(mx < 0 ? 'left' : 'right'));
-    if (evadePressed && sidestep(g.world.col, g.titans, this, cam.rightFlat, mx)) {
+    const dodgeCrystal = evadePressed && g.shifters?.forge.dodge(cam.rightFlat, mx);
+    if (evadePressed && (dodgeCrystal || sidestep(g.world.col, g.titans, this, cam.rightFlat, mx))) {
       if (run.target) { this.release(this.hooks[run.hook]); run.end(); }
       this.grounded = false;
       this.gasOn = true;
@@ -1263,7 +1264,8 @@ export class Player {
       g.onDash(_v.copy(cam.rightFlat).multiplyScalar(mx));
       g.triggerImpact(.033, .12, .33, .23, .42);
       g.vfx.impactRing(p, UP, 3.1, 0xffdb8b, .31);
-      g.hud.toast('PERFECT EVADE<br><span>Counter while the guard is down</span>', 1.25);
+      g.hud.toast(dodgeCrystal ? 'PERFECT EVADE<br><span>Hook the crystal to climb</span>' :
+        'PERFECT EVADE<br><span>Counter while the guard is down</span>', 1.25);
     } else if (!orbit && gasPressed && !this.braking && !this.diving && this.dashCD <= 0 && this.gas > 4 && !this.grounded) {
       let dir;
       if (combatBoost && mx === 0 && mz >= 0) {

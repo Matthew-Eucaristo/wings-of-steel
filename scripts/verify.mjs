@@ -1518,6 +1518,65 @@ const langOK=Object.values(interfaceCheck).every(Boolean);
 failed ||= !langOK;
 console.log((langOK?'PASS':'FAIL')+' switch interface language',JSON.stringify(interfaceCheck));
 
+const spires = await run(`(() => {
+ const g=game,p=g.player,a=g.shifters,I=g.input,B=g.prefs.binds,old=[g.mode,g.arena,g.exercise,g.weather,p.hookMode];
+ const step=(n)=>{for(let j=0;j<n;j++){g.step(1/60);I.endFrame()}};
+ const key=(k)=>{I.keys.add(B[k]);I.edge.add(B[k])};
+ const duel=arena=>{
+   g.exercise='duel';g.arena=arena;g.weather='dusk';I.clear();__fresh('training',true);
+   const r=g.engineers.trial,t=r.foe;
+   t.awaitDuel=false;r.started=true;
+   t.cooldown=t.throwCD=t.lungeCD=t.specialCD=60;
+   step(12);return t;
+ };
+ try {
+  const t=duel('aqueduct');
+  p.hookMode='focus';g.cam.yaw=0;g.cam.pitch=.45;step(12);
+  const target=p.pos.clone();target.z+=14;
+  a.castWarhammerSpikes(t,target);
+  step(37);
+  const spire=a.spikes[0],{mesh,mark}=spire.slot;
+  const warning=mark.visible&&!mesh.visible&&t.handPos(1,new THREE.Vector3()).y>t.height;
+  step(49);
+  const picture=__frames(1);
+  const solid=mesh.visible&&p.aim?.surface==='crystal'&&picture.minAvg>.01;
+  key('hookL');key('reel');step(26);
+  const h=p.hooks[0];
+  const ascent=h.state==='attached'&&h.joint===mesh&&p.pos.y>4;
+  const at=mesh.position.clone();at.y+=spire.height-.3;
+  a.forge.blast(at);I.clear();step(14);
+  const detached=!h.joint&&!mesh.visible&&!g.world.col.statics.includes(spire.hull);
+  const {pose,film}=g.replay;
+  pose.save();
+  const seek=at=>{const {left,right,t}=film.seek(at);pose.apply(left,right,t)};
+  seek(.74);const before=mark.visible&&!mesh.visible;
+  seek(1.97);const after=!mark.visible&&mesh.visible;
+  seek(film.end);const shards=g.vfx.fragments.ice.mesh.count>0;
+  pose.restore();
+  const rewind=before&&after&&shards&&!mesh.visible&&!mark.visible;
+  const siege=duel('forest');
+  a.castBeastBarrage(siege,p.pos);
+  step(105);
+  const rocks=g.boulders.length===4&&g.boulders.every(b=>b.source===siege);
+  const cut=duel('aqueduct');
+  cut.specialCD=0;step(37);
+  const cast=cut.state==='invoke'&&a.casts.length===1;
+  cut.hit('arm',125,cut.handPos(1,new THREE.Vector3()),new THREE.Vector3(0,0,1),1);step(36);
+  const interrupted=cast&&!a.casts.length&&!a.spikes.length&&cut.state==='kneel';
+  const forge=duel('aqueduct');
+  forge.specialCD=0;step(59);
+  key('boost');key('right');step(8);I.clear();step(29);
+  const dodge=a.spikes[0]?.evaded===true&&p.hp===100;
+  return {warning,solid,ascent,detached,rewind,rocks,interrupted,dodge};
+ }finally{
+  g.returnToMenu();I.clear();
+  [g.mode,g.arena,g.exercise,g.weather,p.hookMode]=old;
+ }
+})()`);
+const spiresOK = Object.values(spires).every(Boolean);
+failed ||= !spiresOK;
+console.log((spiresOK?'PASS':'FAIL')+' interrupt, reel, evade and rewind',JSON.stringify(spires));
+
 if (shotDir) {
   await run(`(() => { const g = window.game; g.mode = 'campaign'; g.returnToMenu(); g.step(1/60); g.post.render(g.elapsed); })()`);
   await snap('title');

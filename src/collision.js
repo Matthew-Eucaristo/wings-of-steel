@@ -318,7 +318,8 @@ export class CollisionWorld {
       }
     }
     for (let i = 0; i < this.unbounded.length; i++) {
-      this.unbounded[i].raycast(o, d, maxT, hit);
+      const solid = this.unbounded[i];
+      if (solid !== opts.ignoreMoving) solid.raycast(o, d, maxT, hit);
     }
     const s = this.cellSize;
     const stamp = ++this._stamp;

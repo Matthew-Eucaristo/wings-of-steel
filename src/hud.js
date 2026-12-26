@@ -221,7 +221,11 @@ export class HUD {
         : exposed
           ? `EXPOSED! ${hits} STRIKE${hits > 1 ? 'S' : ''} LEFT`
           : `${hits} NAPE STRIKE${hits > 1 ? 'S' : ''} LEFT`;
-    this.setText(e.bossstate, 'bossstate', state);
+    const cast = boss.invocation;
+    const casting = cast && cast.clock < cast.windup;
+    e.bossbar.classList.toggle('casting', !!casting);
+    if (casting) e.bossbar.style.setProperty('--cast', cast.clock / cast.windup);
+    this.setText(e.bossstate, 'bossstate', casting ? cast.banner : state);
     e.bossstate.classList.toggle('open', exposed && boss.armor <= 0);
   }
 
@@ -313,19 +317,22 @@ export class HUD {
       }
     }
     const danger = !g.cannon.mounted && nearestStrike(g.world.col, g.titans, p);
-    el.classList.toggle('hidden', !closest && !danger);
-    if (danger && danger.seconds < seconds) {
+    const crystal = !g.cannon.mounted && g.shifters.forge.danger();
+    const spireFirst = crystal && (!danger || -crystal.t <= danger.seconds);
+    const deadline = spireFirst ? -crystal.t : danger?.seconds;
+    el.classList.toggle('hidden', !closest && !danger && !crystal);
+    if (deadline < seconds) {
       const key = (name) => formatKey(g.prefs.binds[name]);
-      const ready = danger.seconds <= EVADE.timing;
+      const ready = deadline <= EVADE.timing;
       if (!ready && g.mode === 'campaign' && !g.stats.evadeWarning) {
         g.audio.dialogue.say('sidestep');
         g.stats.evadeWarning = g.audio.dialogue.key === 'sidestep';
       }
       const binding = g.input.usingPad ? 'LB + STICK' : key('boost') + ' + ' + key('left') + '/' + key('right');
-      const attack = danger.attacker.state === 'reach' ? 'GRAB' : danger.attacker.state.toUpperCase();
+      const attack = spireFirst ? 'CRYSTAL' : danger.attacker.state === 'reach' ? 'GRAB' : danger.attacker.state.toUpperCase();
       this.setText(el.firstElementChild, 'incoming', ui(g, ready ? 'EVADE' : attack) + '  ·  ' + binding);
       el.classList.toggle('open', ready);
-      el.lastElementChild.style.transform = 'scaleX(' + Math.max(.02, danger.seconds/EVADE.warn) + ')';
+      el.lastElementChild.style.transform = 'scaleX(' + Math.max(.02, deadline/(spireFirst ? .9 : EVADE.warn)) + ')';
       return;
     }
     if (!closest) return;
@@ -349,7 +356,7 @@ export class HUD {
         const th = t.threatInfo();
         if (!th) continue;
         const d = t.root.position.distanceTo(p.pos);
-        const range = th.kind==='broadside' ? 360 : th.kind === 'throw' ? 160 : th.kind === 'slam' ? 9 * t.s + 10 : th.kind === 'leap' ? 42 : 5.5 * t.s + 8;
+        const range = th.special ? 144 : th.kind==='broadside' ? 360 : th.kind === 'throw' ? 160 : th.kind === 'slam' ? 9 * t.s + 10 : th.kind === 'leap' ? 42 : 5.5 * t.s + 8;
         if (d > range) continue;
         let el = this.threatEls[n];
         if (!el) {
@@ -360,7 +367,7 @@ export class HUD {
         }
         n++;
         const hot = th.active || th.windup > 0.72;
-        const label = { broadside:g.prefs.language==='id'?'MERIAM!':'BROADSIDE!',swipe: 'SWIPE!', slam: 'GROUND SLAM!', throw: 'BOULDER!', grab: 'GRAB!', lunge: 'CHARGE!', leap: 'LEAP!' }[th.kind] || 'INCOMING!';
+        const label = { crystal: 'SPIRES!', call: 'ROAR!', vent: 'STEAM!', barrage: 'BARRAGE!', broadside:g.prefs.language==='id'?'MERIAM!':'BROADSIDE!',swipe: 'SWIPE!', slam: 'GROUND SLAM!', throw: 'BOULDER!', grab: 'GRAB!', lunge: 'CHARGE!', leap: 'LEAP!' }[th.kind] || 'INCOMING!';
         _v.copy(t.nape.c).project(g.cam.camera);
         const behind = _v.z > 1;
         let x = _v.x, y = _v.y;

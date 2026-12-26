@@ -1049,21 +1049,39 @@ class Game {
     this.boulders.length = 0;
   }
 
-  spawnBoulder(from, targetPos, radius = 1.4, source = null) {
+  reserveBoulders(count) {
+    if (!this.boulderMarks) {
+      this.boulderMarkGeo = new THREE.RingGeometry(0.72, 1, 36);
+      this.boulderMarkGeo.rotateX(-Math.PI / 2);
+      this.boulderMarks = [];
+      for (let i = 0; i < 12; i++) {
+        const m = new THREE.Mesh(this.boulderMarkGeo, new THREE.MeshBasicMaterial({ color: 0xff4526, transparent: true, opacity: 0, depthWrite: false }));
+        m.visible = false;
+        m.renderOrder = 3;
+        this.scene.add(m);
+        this.boulderMarks.push(m);
+      }
+    }
+    if (this.boulderPool.length >= count) return;
+    if (!this.boulderGeo) this.boulderGeo = new THREE.DodecahedronGeometry(1, 1);
+    if (!this.boulderMat) this.boulderMat = new THREE.MeshStandardMaterial({ color: '#6e655a', roughness: 0.94 });
+    while (this.boulderPool.length < count) {
+      const m = new THREE.Mesh(this.boulderGeo, this.boulderMat);
+      m.castShadow = true;
+      this.scene.add(m);
+      m.visible = false;
+      this.boulderPool.push({ m, pos: new THREE.Vector3(), vel: new THREE.Vector3(), rv: new THREE.Vector3(), r: 1, age: 0 });
+    }
+  }
+  spawnBoulder(from, targetPos, radius = 1.4, source = null, quiet = false) {
     if (source?.flight) this.audio.wireBend(from,36);
+    else if (quiet) this.audio.whoosh(from, .65);
     else if (source && this.mode === 'campaign' && !this.stats.rockWarning && this.player.combatStyle !== 'pistols') {
       this.audio.dialogue.say('sendBack');
       this.stats.rockWarning = this.audio.dialogue.key === 'sendBack';
     } else this.audio.dialogue.say('incoming');
-    if (!this.boulderGeo) this.boulderGeo = new THREE.DodecahedronGeometry(1, 1);
-    if (!this.boulderMat) this.boulderMat = new THREE.MeshStandardMaterial({ color: '#6e655a', roughness: 0.94 });
-    let b = this.boulderPool.pop();
-    if (!b) {
-      const m = new THREE.Mesh(this.boulderGeo, this.boulderMat);
-      m.castShadow = true;
-      this.scene.add(m);
-      b = { m, pos: new THREE.Vector3(), vel: new THREE.Vector3(), rv: new THREE.Vector3(), r: 1, age: 0 };
-    }
+    this.reserveBoulders(1);
+    const b = this.boulderPool.pop();
     b.r = radius;
     b.age = 0;
     b.struck = false;
@@ -1081,18 +1099,6 @@ class Game {
     b.vel.set(dx / flightT, (dy + 0.5 * 18 * flightT * flightT) / flightT, dz / flightT);
     b.rv.set(rand(-5, 5), rand(-5, 5), rand(-5, 5));
     this.boulders.push(b);
-    if (!this.boulderMarks) {
-      this.boulderMarkGeo = new THREE.RingGeometry(0.72, 1, 36);
-      this.boulderMarkGeo.rotateX(-Math.PI / 2);
-      this.boulderMarks = [];
-      for (let i = 0; i < 12; i++) {
-        const m = new THREE.Mesh(this.boulderMarkGeo, new THREE.MeshBasicMaterial({ color: 0xff4526, transparent: true, opacity: 0, depthWrite: false }));
-        m.visible = false;
-        m.renderOrder = 3;
-        this.scene.add(m);
-        this.boulderMarks.push(m);
-      }
-    }
     const vy = b.vel.y, py = b.pos.y;
     const tLand = (vy + Math.sqrt(Math.max(0, vy * vy + 36 * py))) / 18;
     b.mark = source?.flight ? null : this.boulderMarks.find((m) => !m.visible) || null;
@@ -1151,7 +1157,7 @@ class Game {
         this.cam.hitJolt(.44,.1);
         this.hud.hitmarker('armor');
         this.hud.toast('PERFECT PARRY',.85);
-      } else if (!b.returned && !p.dead && p.invuln <= 0 && pDist < b.r + 1.4) {
+      } else if (!hit && !b.returned && !p.dead && p.invuln <= 0 && pDist < b.r + 1.4) {
         _v2.subVectors(p.pos, b.pos).setY(0.5).normalize();
         p.knockback(_v2, 16, 14);
         p.invuln = Math.max(p.invuln, 0.6);
@@ -1707,6 +1713,7 @@ class Game {
         this.audio.flesh(t.nape.c, true);
       }
     }
+    this.shifters.forge.blast(pos);
     const n = this.world.destroyNear(pos, 9.5, 220);
     if (n) this.hud.toast(`<span style="font-size:17px">${n} ${this.prefs.language==='id'?'BANGUNAN RUNTUH':'STRUCTURE'+(n>1?'S':'')+' COLLAPSED'}</span>`, 0.9);
     const pd = this.player.pos.distanceTo(pos);
@@ -1763,7 +1770,7 @@ class Game {
     let n = 0;
     for (let i = 0; i < this.titans.length; i++) {
       const s = this.titans[i].state;
-      if (this.titans[i].alive && (s === 'swipe' || s === 'slam' || s === 'reach' || s === 'throw' || s === 'leap')) n++;
+      if (this.titans[i].alive && (s === 'swipe' || s === 'slam' || s === 'reach' || s === 'invoke' || s === 'throw' || s === 'leap')) n++;
     }
     return n;
   }

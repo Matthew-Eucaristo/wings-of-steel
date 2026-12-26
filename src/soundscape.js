@@ -1,6 +1,8 @@
 import { wrapLoop, bootCue, encounterMix, railMix } from './mix.js';
 import { asset } from './assets.js';
 
+const forgeCues = { wind: [0, 1.14], rise: [1.2, 1.95], break: [3.3, 1.56], roar: [5, 1.94] };
+
 export class Soundscape {
   constructor(audio) {
     this.audio = audio;
@@ -41,11 +43,31 @@ export class Soundscape {
     for (const id of ['airmail', 'propeller'])
       this.load(id).catch(() => console.warn('Unavailable game audio:', id));
   }
+  primeForge() {
+    if (this.forgeLoading || this.forgeBuffer) return;
+    this.forgeLoading = true;
+    this.load('forge').catch(() => {}).finally(() => { this.forgeLoading = false; });
+  }
+  forgeCue(name, point, gain, pitch = 1) {
+    if (!this.audio.ok()) return;
+    if (!this.forgeBuffer) {
+      this.primeForge();
+      return;
+    }
+    const [start, duration] = forgeCues[name];
+    const s = this.audio.ctx.createBufferSource();
+    s.buffer = this.forgeBuffer;
+    s.playbackRate.value = pitch;
+    s.connect(this.audio.out(point, gain, .16, 45));
+    s.start(0, start, duration);
+    return s;
+  }
   async load(id) {
     const ctx = this.audio.ctx;
     const response = await fetch(asset('audio/' + id + '.mp3'));
     if (!response.ok) return;
     const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+    if (id === 'forge') { this.forgeBuffer = buffer; return; }
     if (id === 'propeller') {
       this.buffers.set(id, buffer);
       const { start, end } = wrapLoop(id, buffer, 9.17);

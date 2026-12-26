@@ -102,11 +102,13 @@ export class Fragments {
     const rubble = new THREE.MeshStandardMaterial({ roughness: 0.9 });
     this.rock = new Debris(scene, 'Masonry chips', new THREE.DodecahedronGeometry(0.648), rubble, 96);
     this.metal = new Debris(scene, 'Sundered guard', plateParts.geo, plateParts.material, 40);
+    this.scene = scene;
     this.rand = mulberry32(218804725);
   }
   reset() {
     this.rock.reset();
     this.metal.reset();
+    this.ice?.reset();
   }
   debris(p, n, power) {
     const r = this.rand;
@@ -120,6 +122,30 @@ export class Fragments {
       b.q.setFromAxisAngle(direction.copy(b.v).normalize(), r() * 6.28);
       b.life = 1.74 + r() * 1.38;
       b.hue.setHex(shades[i % 4]);
+    }
+  }
+  reserveIce() {
+    if (!this.ice) {
+      const material = new THREE.MeshStandardMaterial({
+        metalness: .49, roughness: .16, emissive: 0x15466d, flatShading: true,
+      });
+      this.ice = new Debris(this.scene, 'Prism fragments', new THREE.OctahedronGeometry(.79), material, 56);
+    }
+    return this.ice.mesh;
+  }
+  shatter(base, height) {
+    this.reserveIce();
+    const r = this.rand;
+    for (let i = 0; i < 14; i++) {
+      const b = this.ice.next(), a = 2.39996 * i, x = Math.cos(a), z = Math.sin(a);
+      b.size = .19 + .21 * r();
+      b.scale.set(.57 + r(), 2.1 + 2.8 * r(), 1.35).multiplyScalar(b.size);
+      b.p.set(base.x + x * .7, base.y + .24 + (i + r()) / 14 * height, base.z + z * .7);
+      b.v.set(x, 1.55 * r() - .4, z).multiplyScalar(3 + r() * 6);
+      b.spin.set(12 * r() - 6, 14 * r() - 7, 8 * r() - 4);
+      b.q.setFromAxisAngle(direction.copy(b.v).normalize(), .57 * r());
+      b.life = 1.08 + r() * .97;
+      b.hue.setHex(i % 3 ? 0x6bc2e7 : 0xdefaff);
     }
   }
   breakGuard(neck) {
@@ -138,5 +164,6 @@ export class Fragments {
   update(dt, col) {
     this.rock.step(dt, col);
     this.metal.step(dt, col);
+    this.ice?.step(dt, col);
   }
 }

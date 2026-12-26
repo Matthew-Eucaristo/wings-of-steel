@@ -132,6 +132,8 @@ export function firePistolShot(player: any) {
       player.exitStrike(t, run.side, player.speed, run.sweet, run.sweet);
     }
     g.onStrike(t, r.result, r.armorDmg || r.dealt || baseDmg, hit.point.clone(), 'pistol');
+  } else if (hit?.collider?.crystal) {
+    g.shifters.forge.fracture(hit.collider.crystal,hit.point);
   } else if (hit?.collider?.house) {
     g.world.damageHouse(hit.collider.house, hit.point, _dir, 24);
     g.vfx.sparks(hit.point, 8);

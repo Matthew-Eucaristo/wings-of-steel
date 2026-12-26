@@ -1,4 +1,17 @@
 export const combat = {
+  'CRYSTAL SHATTERED': 'KRISTAL PECAH',
+  CRYSTAL: 'KRISTAL',
+  'SPIRES!': 'KRISTAL!',
+  'STEAM!': 'UAP!',
+  'BARRAGE!': 'HUJAN BATU!',
+  'ROAR!': 'RAUNGAN!',
+  INTERRUPTED: 'SERANGAN DIPATAHKAN',
+  'Hook the crystal to climb': 'Kaitkan kabel ke kristal untuk naik',
+  'The Sovereign called reinforcements!': 'Sang Penguasa memanggil bala bantuan!',
+  'SPIRES · STRIKE THE RAISED ARM': 'KRISTAL · TEBAS LENGAN',
+  'BARRAGE · CUT THE THROWING ARM': 'HUJAN BATU · TEBAS LENGAN',
+  'ROAR · STRIKE THE EYES': 'RAUNGAN · SERANG MATANYA',
+  'STEAM · CLEAR THE BLAST': 'UAP PANAS · MENJAUH',
   'TENDON SEVERED!': 'TENDON PUTUS!',
   'ARM SEVERED!': 'LENGAN PUTUS!',
   'BLINDED!': 'DIBUTAKAN!',
@@ -195,6 +208,7 @@ export function instruction(key, value, t) {
       return (bosses[name] ?? name) + value.slice(i);
     }
     case 'bossstate': {
+      if (combat[value]) return combat[value];
       if (value.includes('SLASH AT SPEED')) return 'TENGKUK BERZIRAH · TEBAS SAMBIL MELESAT';
       if (value.startsWith('NAPE ARMORED')) return 'ZIRAH · TOMBAK PETIR ' + value.slice(value.indexOf('['));
       if (value.startsWith('GUARDING')) return 'BERTAHAN · TUNGGU ATAU SERANG PADA 28+ m/s';

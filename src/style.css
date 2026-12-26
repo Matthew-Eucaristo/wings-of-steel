@@ -76,7 +76,11 @@ html,body{width:100%;height:100%;overflow:hidden;background:#090b0d;font-family:
 .bar.eng.pinned i{background:#ff4d3a;animation:bl .4s infinite}
 #bossbar{width:min(440px,60vw);margin:7px auto 0;padding:4px 10px 6px;background:rgba(20,8,6,.74);border:1px solid rgba(255,120,80,.38);border-radius:2px}
 .boss-head{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;font-weight:700;letter-spacing:2px;color:#ffcfb8;margin-bottom:3px}
-.boss-head span{font-family:Cinzel,serif;font-size:13px;letter-spacing:3px;color:#ffe2c8}
+.boss-head span{font-family:Cinzel,serif;font-size:13px;letter-spacing:1.35px;color:#ffe2c8;flex-shrink:0}
+.boss-head{column-gap:12px;row-gap:3px;flex-wrap:wrap}
+.boss-head #bossstate{margin-left:auto;text-align:right;letter-spacing:.95px;font-size:12px}
+#bossbar.casting .boss-head em{color:#fff2c0}
+#bossbar.casting .boss-track::after{content:'';position:absolute;inset:0;transform:scaleX(var(--cast,0));transform-origin:left center;background:linear-gradient(90deg,#9a3319,#ff762f 70%,#fff0a9)}
 .boss-head em{font-style:normal;color:#ffd27a}
 .boss-head em.open{color:#9effc4}
 .boss-track{position:relative;height:8px;background:rgba(255,255,255,.1);transform:skewX(-18deg);overflow:hidden}

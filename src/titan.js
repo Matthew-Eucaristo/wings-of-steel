@@ -92,6 +92,8 @@ export class Titan {
     this.limbs = createLimbStatus();
     this.ragdoll = createRagdollState();
     this.specialCD = rand(4.5, 7.5);
+    this.invocation = null;
+    if (isBoss) game.audio.samples?.primeForge();
     this.fleeT = 0;
     this.regen = 0;
     this.hitFlash = 0;
@@ -134,7 +136,7 @@ export class Titan {
   }
 
   selectDetail(camera, quality) {
-    const pin = !!this.flight || this.heldRock?.visible || this.armCut[0] > 0 || this.armCut[1] > 0 || this.deadT > 0;
+    const pin = !!this.invocation || !!this.flight || this.heldRock?.visible || this.armCut[0] > 0 || this.armCut[1] > 0 || this.deadT > 0;
     adjustDetail(this, this.body, camera, quality, this.height, 3.65, pin);
     if (this.distanceMesh.visible) {
       this.distanceMesh.material.emissive.setRGB(this.warnGlow * .8 + this.hitFlash, this.hitFlash * .32, .025 * this.hitFlash);
@@ -326,6 +328,11 @@ export class Titan {
   threatInfo() {
     if (!this.alive || this.evaded) return null;
     if(this.flight)return this.flight.warning;
+    if (this.state === 'invoke' && this.invocation) {
+      const c = this.invocation;
+      if (c.clock >= c.windup) return null;
+      return { kind: c.kind, windup: c.clock / c.windup, active: false, special: true };
+    }
     const t = this.stateT;
     if (this.state === 'swipe') return { kind: 'swipe', windup: Math.min(1, t / WINDUP.swipe), active: t > WINDUP.swipe && t < 0.95 * 0.82 };
     if (this.state === 'slam') return { kind: 'slam', windup: Math.min(1, t / WINDUP.slam), active: t > 1.15 * 0.78 && t < 1.15 * 0.9 };
@@ -422,7 +429,7 @@ export class Titan {
     }
     this.cooldown -= dt;
     this.throwCD -= dt;
-    this.specialCD = (this.specialCD || 5) - dt;
+    this.specialCD -= dt;
     this.leapCD = (this.leapCD || 0) - dt;
     this.guardT = Math.max(0, (this.guardT || 0) - dt);
     this.lungeCD = (this.lungeCD || 0) - dt;
@@ -592,6 +599,10 @@ export class Titan {
         }
       }
       if (t >= 1) this.finishAttack(rand(1.8, 3.0));
+    } else if (this.state === 'invoke') {
+      const target = this.invocation.target;
+      wantHeading = Math.atan2(target.x-pos.x, target.z-pos.z);
+      lean = g.shifters.pose(this);
     } else if (this.state === 'throw') {
       const dur = 1.25;
       const t = this.stateT / dur;
@@ -694,21 +705,13 @@ export class Titan {
             g.audio.roar(pos, this.height, 0.35);
           }
         }
-        if (this.specialCD <= 0 && !p.dead && distH < 130) {
-          if (this.type === 'warhammer') {
-            this.specialCD = rand(7.5, 11);
-            g.shifters?.castWarhammerSpikes(this, p.pos.clone().addScaledVector(p.vel, 0.35));
-          } else if (this.type === 'beast' && distH > 32) {
-            this.specialCD = rand(8.0, 12);
-            g.shifters?.castBeastBarrage(this, p.pos.clone());
-          } else if (this.type === 'founder') {
-            this.specialCD = rand(12, 16);
-            g.shifters?.castFounderSummon(this);
-          }
+        if (isBoss && this.state === 'chase' && tokenFree && this.specialCD <= 0 &&
+            !p.dead && !p.grabbedBy && !g.cannon.mounted && playerDistH < 130) {
+          g.shifters?.start(this, p, playerDistH);
         }
         const legMult = 0.55 + 0.45 * (Math.min(this.limbs?.leftLeg ?? 100, this.limbs?.rightLeg ?? 100) / 100);
         targetSpeed *= legMult;
-        if ((abn || isBoss || isSprinter) && distH < 30 && distH > 11 && (this.lungeCD || 0) <= 0 && Math.random() < dt * 0.45 && pyRel < 9) {
+        if (this.state === 'chase' && (abn || isBoss || isSprinter) && distH < 30 && distH > 11 && (this.lungeCD || 0) <= 0 && Math.random() < dt * 0.45 && pyRel < 9) {
           this.lunge = isBoss ? 1.15 : 0.85; this.lungeCD = isBoss ? 6 : 4.5; this.cooldown = Math.min(this.cooldown, 0.35);
           g.audio.roar(pos, this.height, 0.85);
           g.audio.whoosh(pos, s * 1.4);
@@ -725,7 +728,7 @@ export class Titan {
     const maxTurn = chasingPlayer && canSee ?
       trackingRate(turnRate,playerDistH,s,p.pos.y-pos.y,this.state,dh) : turnRate;
     this.heading += clamp(dh, -maxTurn * dt, maxTurn * dt);
-    if (this.state === 'kneel' || this.state === 'emerge' || this.state === 'grab' || this.state === 'slam' || this.state === 'throw' || this.state === 'leap') targetSpeed = 0;
+    if (this.state === 'kneel' || this.state === 'emerge' || this.state === 'grab' || this.state === 'slam' || this.state === 'invoke' || this.state === 'throw' || this.state === 'leap') targetSpeed = 0;
     if(this.state==='chase' && !this.lunge){
       // Let a heavy fighter plant its feet before entering a sharp turn.
       targetSpeed*=.14+.86*Math.max(0,Math.cos(dh));
