@@ -1,3 +1,4 @@
+import { CLOSE, CutPose, edgeRange, followNeck, inFlank } from './combat/contact.ts';
 import { Swing, SLING, slingLaunch, driveSpeed } from './physics/slingshot.ts';
 import { CablePath } from './physics/cable.ts';
 import { exposed, pickCut, reachable } from './combat/precision.ts';
@@ -119,6 +120,7 @@ export class Player {
     this.spearShots = [];
     this.groundN = new THREE.Vector3(0, 1, 0);
     this.slashHits = new Set();
+    this.contact = new CutPose();
     this.vPrev = new THREE.Vector3();
     this.accS = new THREE.Vector3();
     this.impactN = new THREE.Vector3(0, 1, 0);
@@ -179,6 +181,9 @@ export class Player {
     this.slingGold = false;
     this.swingBank = 0;
     this.execTarget = null;
+    this.contact.reset();
+    this.cutRear = 0;
+    this.cutHeading = 0;
     this.execLungeT = 0;
     this.lungeSpeed = 0;
     this.canExecute = false;
@@ -589,7 +594,15 @@ export class Player {
     this.computeCandidate(1);
   }
 
+  cancelStrike() {
+    this.contact.reset();
+    this.execLungeT = this.strikeSpeed = this.spin = this.slashBuffer = 0;
+    this.lungeFrom = this.slashT = -1;
+    this.execTarget = this.cutPart = null;
+  }
+
   grab(t) {
+    this.cancelStrike();
     this.run.end();
     this.run.land();
     this.run.forget();
@@ -631,6 +644,7 @@ export class Player {
     this.run.end();
     this.run.land();
     this.run.forget();
+    this.cancelStrike();
     this.dead = true;
     for (const h of this.hooks) this.release(h);
     this.game.onPlayerDeath(why);
@@ -720,6 +734,7 @@ export class Player {
 
   update(dt) {
     const g = this.game, inp = g.input;
+    this.contact.tick(dt);
     this.updateVitals(dt);
     this.updateAim();
     if (this.grabbedBy) {
@@ -816,16 +831,18 @@ export class Player {
     updateParkour(this, dt, true);
 
 
-    if (this.execLungeT > 0) {
+    const lunging = this.execLungeT > 0;
+    if (lunging) {
       this.execLungeT -= dt;
       if (this.execTarget?.alive) {
-        _v.copy(this.execTarget.nape.c).addScaledVector(UP, 0.75 * this.execTarget.s).sub(this.pos);
+        const target=this.execTarget;
+        followNeck(_v,target,this.pos,this.cutRear);
         const d = _v.length();
         if (d > 0.7) {
           _v.divideScalar(d);
           const targetSpd = Math.max(this.vel.length(), this.lungeSpeed);
           _v2.copy(_v).multiplyScalar(targetSpd);
-          this.vel.lerp(_v2, 1 - Math.exp(-15 * dt));
+          this.vel.lerp(_v2, 1 - Math.exp(-CLOSE.turn * dt));
           this.gasOn = true;
         }
       } else {
@@ -840,10 +857,21 @@ export class Player {
     for (let i = 0; i < sub; i++) {
       this.strikeSpeed = Math.max(this.strikeSpeed, this.vel.length());
       this.physics(dt / sub, true, i === 0);
+      // Freeze on the first reachable substep. Keep sliding along walls
+      // when there is cover between the steel and the target.
+      const t = this.execTarget;
+      if (this.execLungeT > 0 && t?.alive && this.pos.distanceToSquared(t.nape.c) < edgeRange(t.s)**2 &&
+          bladeAccess(t, this.pos) && clearLine(g.world.col, this.pos, t.nape.c)) break;
     }
     run.evaluate(this.pos, this.hooks[run.hook]?.state === 'attached');
     if (!wasGold && this.hooked && this.slingHand?.swing.gold > 0) g.audio.wireChime();
     if (run.ready && !wasReady && run.target.armor<=0) g.audio.bladeReady();
+    if (lunging) {
+      // The catch-up impulse only closes the last metres. It cannot be
+      // banked for damage or carried into the next cable on a miss.
+      this.strikeSpeed = this.strikeSpeedFor(this.strikeSpeed);
+      if (this.execLungeT <= 0) this.vel.clampLength(0, Math.max(21, this.strikeSpeed));
+    }
     if (this.combatStyle !== 'pistols') this.combat(dt);
     this.depot(dt);
     this.animate(dt);
@@ -1381,7 +1409,8 @@ export class Player {
                 g.cam.shake(.08);
               }
             }
-            if (_n.y > 0.55) { this.grounded = true; this.groundN.copy(_n); this.groundSurface=c.surface; }
+            if (_n.y > 0.55 && !(c.owner && (this.execLungeT>0 || this.run.exit>0 ||
+                this.slashT>=0 && !wasGround))) { this.grounded = true; this.groundN.copy(_n); this.groundSurface=c.surface; }
             else if (Math.abs(_n.y) < 0.35 && !c.owner) {
               this.wallN.copy(_n); this.wallT = 0.24;
 
@@ -1454,6 +1483,7 @@ export class Player {
       if (this.bladeSets > 0) this.swapBlades();
       else { this.game.hud.flash('blades'); this.game.audio.click(); return; }
     }
+    this.contact.reset();
     this.slashT = 0;
     this.run.sweep = false;
     this.slashHits.clear();
@@ -1462,12 +1492,16 @@ export class Player {
     _v.copy(this.pos).addScaledVector(this.game.cam.forward, 1.4);
     this.game.vfx.slashArc(_v, this.game.cam.camera.quaternion, 2.2);
     this.lungeFrom = -1;
+    this.cutRear = 0;
     this.cutPart = this.run.target ? null : this.nearPart;
     if (this.lock?.alive && !this.cutPart && !this.precision) {
       _v.subVectors(this.lock.nape.c, this.pos);
       const d = _v.length();
       if (d < this.strikeRadius(this.lock) && d > 0.6 && clearLine(this.game.world.col,this.pos,this.lock.nape.c)) {
+        this.cutRear=rearAngle(this.lock,this.pos);
+        this.cutHeading=this.lock.heading;
         this.run.attack(this.lock);
+        this.contact.start(this.lock.nape.c,this.slashSide,this.run.crossed);
         if (this.run.target) {
           this.release(this.hooks[this.run.hook]);
           this.run.end();
@@ -1475,7 +1509,8 @@ export class Player {
         this.lungeFrom = this.vel.length();
         this.execTarget = this.lock;
         this.lungeSpeed = lungeSpeed(this.lungeFrom,this.mods.execRangeBonus);
-        this.execLungeT = clamp(d / this.lungeSpeed + .016, LUNGE.minDuration, LUNGE.duration);
+        this.lungeSpeed += CLOSE.impulse;
+        this.execLungeT = clamp(d / this.lungeSpeed + CLOSE.approach, LUNGE.minDuration, LUNGE.duration);
         _v.divideScalar(d);
         const boostSpd = this.lungeSpeed;
         _v2.copy(_v).multiplyScalar(boostSpd);
@@ -1539,16 +1574,21 @@ export class Player {
         continue;
       }
       const dN = t.nape.c.distanceTo(this.pos);
-      if (dN < t.nape.r + reach && bladeAccess(t,this.pos) && clearLine(g.world.col,this.pos,t.nape.c)) {
+      const envelope = this.execTarget===t && this.lungeFrom>=0 && this.spin<=0 ? edgeRange(t.s) : t.nape.r+reach;
+      if (dN < envelope && bladeAccess(t,this.pos) && clearLine(g.world.col,this.pos,t.nape.c)) {
         this.slashHits.add(t);
         this.execLungeT = 0;
         const run = this.run;
         const rear = rearAngle(t,this.pos);
-        const timed = t===run.chosen && run.timed && rear>ORBIT.rear;
+        const committed = this.execTarget === t && this.lungeFrom >= 0;
+        const confirmed = inFlank(rear, committed ? this.cutRear : 0, t.heading - this.cutHeading);
+        if (committed && this.contact.side) this.contact.connect(t.nape.c, this.blade);
+        if (this.lungeFrom >= 0) this.vel.clampLength(0, Math.max(21, relV));
+        const timed = t===run.chosen && run.timed && confirmed;
         const perfect = !this.grounded && ((relV >= 28 && (rear>ORBIT.sweet || timed)) ||
           (timed && run.crossed));
         const { dmg } = this.napeDamage(t, relV, this.spin > 0);
-        const cross = run.crossed && t===run.chosen && rear>ORBIT.rear;
+        const cross = run.crossed && t===run.chosen && confirmed;
         const heavy = relV > 28 || this.spin > 0 || cross;
         const r = t.hit('nape', dmg, t.nape.c, this.vel, 0, { heavy });
         this.useBlade(r.result === 'kill' ? 11 : r.result === 'armor' ? 14 : 8);
@@ -1708,7 +1748,12 @@ export class Player {
     this.swingBank = this.grounded || this.run.target ? 0 : this.hooks[0].swing.bank + this.hooks[1].swing.bank;
     const spread = this.slingAnim > 0 && !this.grounded && !this.run.target && !att ?
       Math.sin(Math.PI * this.slingAnim / .48) * this.slingSide * (this.slingGold ? 1 : .64) : 0;
+    if(this.contact.side && !Number.isFinite(this.contact.age)) {
+      if (this.execLungeT>0 && this.execTarget?.alive) this.contact.approach(this.pos,this.execTarget);
+      else this.contact.reset();
+    }
     this.model.update(dt, _v, this.quat, {
+      contact: this.contact,
       grounded: this.grounded && !att,
       speed: this.grounded ? Math.hypot(v.x, v.z) : this.speed,
       vel: v,
@@ -1733,7 +1778,7 @@ export class Player {
       pitch: this.game.cam.pitch,
       spears: this.spears,
       pistols: this.combatStyle === 'pistols' ? this.pistols : null,
-      blade: this.blade,
+      blade: this.contact.blade(this.blade),
       showcase: this.game.cam.customizing && !this.game.started,
     });
   }

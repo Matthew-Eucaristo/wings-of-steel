@@ -1,3 +1,4 @@
+import { sightBlade } from './combat/contact.ts';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -187,6 +188,7 @@ export function makePistol(parent) {
   return mesh;
 }
 
+const impactPoint=new THREE.Vector3();
 export class Arms {
   constructor(world) {
     const scene = (this.scene = new THREE.Scene());
@@ -237,6 +239,12 @@ export class Arms {
     );
     this.fill.intensity = 1.25 * brightness;
     this.scene.environmentIntensity = 0.74 * brightness;
+    const blade = p.contact?.blade(p.blade) ?? p.blade;
+    const stroke = !gun && p.contact?.weight>0 ? p.contact : null;
+    if(stroke) {
+      cam.camera.updateMatrixWorld();
+      impactPoint.copy(stroke.point).project(cam.camera);
+    }
     const swing = p.slashT;
     const phase = p.model.runPhase;
     const bob = !steady && p.grounded ? Math.min(p.speed / 10, 1) : 0;
@@ -287,9 +295,18 @@ export class Arms {
       );
       h.gun.visible = gun;
       h.grip.visible = !gun;
-      h.sword.visible = !gun && p.blade > 0;
+      h.sword.visible = !gun && blade > 0;
       h.sword.rotation.z = side * 0.87;
-      h.sword.scale.z = (0.58 + p.blade * 0.0042) * (1 - 0.95 * lift);
+      h.sword.scale.z = (0.58 + blade * 0.0042) * (1 - 0.95 * lift);
+      if(stroke && (stroke.paired || side===stroke.side)) {
+        // Keep the hand on its own side as the tips meet in the centre.
+        const amount=stroke.weight;
+        const reachX=clamp(Math.abs(impactPoint.x)*.23+.27,.27,.48);
+        root.position.x+=((side*reachX)-root.position.x)*amount;
+        root.position.y+=(-.33+side*.035-root.position.y)*amount;
+        root.position.z+=(-.52-root.position.z)*amount;
+        sightBlade(root,h.sword,impactPoint,1/this.camera.projectionMatrix.elements[5],this.camera.aspect,amount);
+      }
       h.fire.visible = gun && st.side === side && st.muzzleFlashT > 0.034;
       h.fire.scale.setScalar(0.8 + kick * 0.65);
     }

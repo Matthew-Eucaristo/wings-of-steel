@@ -1,3 +1,4 @@
+import { StrikeIK } from './combat/contact.ts';
 import { assembleUniform, recolorUniform, ridingBoot, ridingCoat, sleeve } from './entities/tailor.js';
 import { advanceStep, stepState } from './entities/stride.js';
 import { Cape } from './entities/cloth.js';
@@ -336,6 +337,7 @@ export class PlayerModel {
     addStrand(gGar, -0.02, 0.132, -0.105, 0.28, 0, -0.14, 0.022, 0.14, 0.008);
     this.hairGroups.garrison = gGar;
 
+    this.cutIK = new StrikeIK();
     this.sh = []; this.el = []; this.hand = []; this.blades = []; this.bladeSteel = []; this.firearms = [];
     for (const sx of [-1, 1]) {
       const sh = G(spine, sx * 0.215, 0.425, 0);
@@ -384,6 +386,7 @@ export class PlayerModel {
   }
 
   resetPose() {
+    if(this.cutIK?.mask)this.cutIK.release(this);
     this.prevVy = this.landK = this.footBlend = 0;
     this.capeInit = false;
     this.slash = 0;
@@ -468,11 +471,15 @@ export class PlayerModel {
     this.capeInit = true;
   }
 
-  bladeTip(i, out) { return out.set(0, 0.98, 0).applyMatrix4(this.blades[i].matrixWorld); }
+  bladeTip(i, out) {
+    // Follow the actual tempered edge as gas-gear blades wear and retract.
+    return out.set(0, .47, 0).applyMatrix4(this.bladeSteel[i].matrixWorld);
+  }
   bladeBase(i, out) { return out.set(0, 0.12, 0).applyMatrix4(this.blades[i].matrixWorld); }
   gearPos(side, out) { return out.set(side * 0.26, 0, 0.12).applyMatrix4(this.pelvis.matrixWorld); }
 
   update(dt, pos, quat, st) {
+    if(this.cutIK.mask)this.cutIK.release(this);
     this.animTime += dt;
     this.reloadAnim = Math.max(0, this.reloadAnim - dt);
     this.spearAnim = Math.max(0, this.spearAnim - dt);
@@ -643,6 +650,7 @@ export class PlayerModel {
     D(this.pelvis.rotation,'y',steps.arms * run * -.092 + idle*.093,16);
     this.pelvis.position.y=st.showcase ? .024 : lerp(.02, steps.offset, footBlend);
     r.updateMatrixWorld(true);
+    if (st.contact?.weight && !st.fp) this.cutIK.solve(this,st.contact);
     if (st.camera && this.lightweight) {
       adjustDetail(this, this.pelvis, st.camera, st.quality, 1.8, 6.5, !!st.pistols || st.fp);
     }

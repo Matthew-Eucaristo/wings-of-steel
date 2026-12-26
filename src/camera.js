@@ -5,6 +5,7 @@ import { createRayHit } from './collision.js';
 
 const _v = new THREE.Vector3(), _t = new THREE.Vector3(), _execPos = new THREE.Vector3();
 const _camHit = createRayHit();
+const _cutDir=new THREE.Vector3(), _composed=new THREE.Quaternion(), _cutRotation=new THREE.Quaternion();
 const _reducedMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 
 export class CameraRig {
@@ -84,7 +85,7 @@ export class CameraRig {
     this.t += rdt;
     this.swayYaw = damp(this.swayYaw, 0, 9.5, rdt);
     this.swayPitch = damp(this.swayPitch, 0, 9.5, rdt);
-    const focus=p.run.target;
+    const focus=p.run.target || (p.execLungeT>0 && p.run.cutSide && p.run.chosen===p.execTarget ? p.execTarget:null);
     if (focus?.alive && !this.game.cannon.mounted && dt>0) {
       _v.subVectors(focus.nape.c,p.pos);
       const range=Math.hypot(_v.x,_v.z);
@@ -144,6 +145,7 @@ export class CameraRig {
       this.roll=this.fpKick=this.fpRoll=this.execT=0;
     } else if (fp) {
       this.updateFP(cam, rdt);
+      if(p.contact?.weight && p.run.cutSide && !p.dead && !p.grabbedBy) this.frameCut(cam,p,steady);
     } else {
       const desired = _v.copy(this.target).addScaledVector(this.forward, -this.dist).addScaledVector(this.right, this.shoulder);
       desired.y += 0.35;
@@ -223,6 +225,25 @@ export class CameraRig {
 
   isFP() { const p = this.game.player; return this.fp && this.game.started && !p.dead && !p.grabbedBy; }
 
+  // During a committed orbit the camera rides back along the line of
+  // travel. Profile the real upper body rather than testing the old nape
+  // marker. Preserve free look and keep the static wall test last.
+  frameCut(camera,p,steady) {
+    const cut=p.contact;
+    const weight=cut.weight;
+    const retreat=steady?.82:1.08;
+    camera.position.addScaledVector(this.forward, -weight*retreat);
+    camera.position.y-=weight*.31;
+    _cutDir.subVectors(cut.point,camera.position);
+    if (_cutDir.dot(this.forward)<.2)return;
+    _cutDir.normalize();
+    _cutRotation.setFromUnitVectors(this.forward,_cutDir);
+    _composed.copy(camera.quaternion).premultiply(_cutRotation);
+    const limit=steady?.34:.51;
+    const angle=camera.quaternion.angleTo(_composed);
+    camera.quaternion.slerp(_composed,weight*Math.min(.66,limit/Math.max(.001,angle)));
+  }
+
   updateFP(cam, rdt) {
     const p = this.game.player, m = p.model;
     m.root.updateMatrixWorld(true);
@@ -234,7 +255,11 @@ export class CameraRig {
       this.fpRoll = this.fpKick = 0;
       return;
     }
-    m.head.getWorldPosition(_v);
+    // A full turn of the third-person rig on a cross cut must not swing
+    // the first-person eye around the pelvis. Follow the harness instead.
+    if(p.run.sweep && p.slashT>=0) {
+      _v.set(0,.69,0).applyQuaternion(p.quat).add(p.pos);
+    } else m.head.getWorldPosition(_v);
     const bodyUp = _t.set(0, 1, 0).applyQuaternion(p.quat);
     const targetFpRoll = clamp(-bodyUp.dot(this.right) * 0.42 + this.roll * 0.55, -0.3, 0.3);
     this.fpRoll = damp(this.fpRoll || 0, targetFpRoll, 6.0, rdt);

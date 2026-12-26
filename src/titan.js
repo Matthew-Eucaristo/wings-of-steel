@@ -89,6 +89,8 @@ export class Titan {
     this.fleeT = 0;
     this.regen = 0;
     this.hitFlash = 0;
+    this.recoil = 1;
+    this.lean = 0;
     this.hitTwist = 0;
     this.hitTilt = 0;
     this.blind = 0;
@@ -235,6 +237,8 @@ export class Titan {
   hit(part, dmg, point, dir, side = 0, opts = {}) {
     if (!this.alive) return { result: 'none' };
     this.hitFlash = 1;
+    // Let the blade connect before the upper body pitches away.
+    this.recoil = part === 'nape' ? 0 : 1;
     this.hitTwist = randSign() * 0.45;
     this.hitTilt = 0.35;
     const g = this.game;
@@ -336,6 +340,7 @@ export class Titan {
     const p = g.player;
     this.stateT += dt;
     this.hitFlash = Math.max(0, this.hitFlash - dt * 4);
+    this.recoil = Math.min(1,this.recoil + dt*10);
     this.hitTwist = damp(this.hitTwist, 0, 8, dt);
     this.hitTilt = damp(this.hitTilt, 0, 8, dt);
     this.mat.userData.u.uHit.value = this.hitFlash;
@@ -793,7 +798,10 @@ export class Titan {
       this.shoulders[1].rotation.set(-2.5, -0.4, -0.45);
       this.elbows[1].rotation.set(-1.95, 0, 0);
     }
-    this.spine.rotation.set(lean + k * 0.5 + this.hitTilt, -Math.sin(ph) * 0.1 * amp + this.hitTwist, Math.sin(ph) * 0.04 * amp);
+    // Carry the running inclination into the buckle. Straightening on
+    // frame zero can teleport a tall guard's helmet through a blade camera.
+    this.lean = this.state==='kneel' ? damp(this.lean,lean,7,dt) : lean;
+    this.spine.rotation.set(this.lean + k * 0.5 + this.hitTilt*this.recoil, -Math.sin(ph) * 0.1 * amp + this.hitTwist*this.recoil, Math.sin(ph) * 0.04 * amp);
     this.chest.rotation.x = abn ? 0.25 : 0.05;
     const idleW = 1-this.gait.weight;
     if (idleW > 0.01) {
@@ -821,7 +829,7 @@ export class Titan {
     const look = this.blind > 0 ? 0 : 1;
     this.head.rotation.y = damp(this.head.rotation.y, yaw * look + (this.blind > 0 ? Math.sin(this.stateT * 7) * 0.7 : 0), 3, dt);
     this.headPitch = damp(this.headPitch ?? 0, pitch * look, 3, dt);
-    this.head.rotation.z = Math.sin(this.walkPhase * 0.5) * 0.12 + this.hitTwist * 0.5;
+    this.head.rotation.z = Math.sin(this.walkPhase * 0.5) * 0.12 + this.hitTwist * 0.5*this.recoil;
     poseFace(this,dt,yaw,pitch,breath);
     this.applyArmAim();
   }
