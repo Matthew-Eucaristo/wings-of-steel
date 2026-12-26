@@ -922,7 +922,10 @@ export class Titan {
     const ph=this.walkPhase=advanceGait(this.gait,this.walkPhase,travel,dt);
     const amp = clamp(this.gait.speed / 2, 0, 1.29);
     const idle = Math.max(0,1-amp);
-    const breath = Math.sin(this.game.elapsed*1.7 + this.seed*.13)*idle;
+    // A runner's neck must be in the same place on retry, however long
+    // the pilot spent in the menu. Pose the breathing rig on the race clock.
+    const motionTime = this.exercise ? (this.game.engineers.trial?.time || 0) : this.game.elapsed;
+    const breath = Math.sin(motionTime*1.7 + this.seed*.13)*idle;
     const carriage = this.type === 'crawler' ? .6 : this.type === 'tank' ? .33 : .215;
     const kneel = this.state === 'kneel' ? clamp(this.stateT * 3, 0, 1) * (this.legCut > 0.5 ? 1 : clamp(this.legCut * 2, 0, 1)) : 0;
     this.kneelW = damp(this.kneelW || 0, kneel, 6, dt);
@@ -952,7 +955,7 @@ export class Titan {
     this.chest.rotation.x = abn ? 0.25 : 0.05;
     const idleW = 1-this.gait.weight;
     if (idleW > 0.01) {
-      const br = this.game.elapsed;
+      const br = motionTime;
       this.spine.rotation.z += Math.sin(br * 1.3 + this.walkPhase) * 0.035 * idleW;
       this.chest.rotation.x += Math.sin(br * 1.7) * 0.03 * idleW;
 
@@ -969,7 +972,7 @@ export class Titan {
       this.spine.rotation.x += st * 0.85;
       this.chest.rotation.x += st * 0.2;
     }
-    poseLegs(this,ph,k,st);
+    poseLegs(this,ph,k,st,motionTime);
     const hl = this.neck.worldToLocal(_v.copy(p.pos));
     const yaw = clamp(Math.atan2(hl.x, hl.z), -1.1, 1.1);
     const pitch = clamp(-Math.atan2(hl.y - 0.8, Math.hypot(hl.x, hl.z)), -0.7, 0.5);

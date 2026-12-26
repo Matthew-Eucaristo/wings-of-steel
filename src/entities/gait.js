@@ -76,7 +76,7 @@ export function advanceGait(gait, phase, travel, dt) {
   return newPhase;
 }
 
-export function poseLegs(t, phase, kneel, stoop) {
+export function poseLegs(t, phase, kneel, stoop, motionTime = t.game.elapsed) {
   const { gait: g, hips } = t;
   const stride = g.step;
   const w = g.weight;
@@ -87,7 +87,7 @@ export function poseLegs(t, phase, kneel, stoop) {
   const contactDrop = w * (0.092 + Math.max(0, g.stride - 2.5) * 0.12);
   const standing = 5.096 - 0.046 * w - contactDrop * Math.cos(phase) ** 2;
   hips.position.y =
-    mix(standing, 2.54, kneel) - stoop * 1.53 + 0.028 * (1 - w) * Math.sin(t.game.elapsed * 1.7 + t.seed);
+    mix(standing, 2.54, kneel) - stoop * 1.53 + 0.028 * (1 - w) * Math.sin(motionTime * 1.7 + t.seed);
   hips.rotation.y = -Math.cos(phase) * 0.068 * w;
   const h = hips.position.y - 0.05 + crouch;
   for (let i = 0; i < 2; i++) {

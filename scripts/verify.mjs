@@ -853,7 +853,7 @@ const aerial = await run(`(()=>{
    for(const key of [controls.left,controls.right]){
      g.arena=arena;start();
      const c=g.engineers.trial;
-     const clean=c.kind==='nape'&&c.time===0 && !p.spears && g.titans.length===5;
+     const clean=c.kind==='nape'&&c.time===0 && !p.spears && g.titans.length===5 && p.lock===c.targets[0];
      minY=Infinity;
      let hits=0;
      for(let k=0;k<5;k++){
@@ -874,6 +874,26 @@ const aerial = await run(`(()=>{
      records.push([arena,key.slice(-1),c.index,p.run.best,Math.round(minY),c.medal]);
    }
  }
+ // Previous shoulder bearing used to select the second target at the ramparts.
+ const previousComfort=g.prefs.comfort;
+ g.prefs.comfort=true;
+ g.arena='ramparts';
+ g.cam.camera.position.set(5,15,271);
+ g.cam.camera.lookAt(0,11,237);
+ start();
+ const startsOnFirst=p.lock===g.engineers.trial.targets[0];
+ let manualChain=startsOnFirst;
+ for(let n=0;n<5&&manualChain;n++){
+    I.keys.add(orbit);I.edge.add(orbit);
+    I.keys.add(n%2===0?controls.left:controls.right);
+    for(let f=0;f<265&&!p.run.sweet;f++)tick(1);
+    tick(7);
+    I.mouse.l=I.mouse.lPressed=true;tick(1);I.clear();
+    for(let f=0;f<50&&g.kills<=n;f++)tick(1);
+    tick(28);
+    manualChain=g.kills===n+1 && p.run.best===n+1;
+ }
+ g.prefs.comfort=previousComfort;
  const saved=Object.keys(g.prefs.napeBests).length===5;
  I.edge.add(controls.retryTrial);tick(3);
  const reset=g.engineers.trial.time===0&&g.engineers.trial.index===0&&!p.run.chain&&!p.run.target&&!g.kills;
@@ -891,7 +911,7 @@ const aerial = await run(`(()=>{
  const back=g.engineers.trial.points.length===8 && g.titans.length===0 && p.spears>=2;
  g.prefs.napeBests=prior;
  g.returnToMenu();
- return {routes,records,saved,noAuto,reset,handoff,free,dry,back};
+ return {routes,records,saved,noAuto,reset,handoff,free,dry,back,startsOnFirst,manualChain};
 })()`);
 const {routes,records,...airChecks}=aerial;
 const aerialOk=routes.length===10 && routes.every(Boolean) && Object.values(airChecks).every(Boolean);

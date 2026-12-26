@@ -445,6 +445,12 @@ export class Story {
       g.cam.yaw=Math.atan2(firstGate.x-g.player.pos.x,firstGate.z-g.player.pos.z);
       g.cam.pitch=Math.atan2(firstGate.y-g.player.pos.y,Math.hypot(firstGate.z-g.player.pos.z,firstGate.x-g.player.pos.x));
       g.cam.computeAxes();
+      // The first aim query runs before the chase camera's next update.
+      // Start on the course's bearing, not on the previous run's last target.
+      g.cam.camera.position.copy(g.player.pos);
+      g.cam.camera.position.y += .55;
+      g.cam.camera.lookAt(firstGate);
+      g.cam.camera.updateMatrixWorld();
       $('wave').textContent = g.engineers.trial.route.name.toUpperCase();
       if(course.bladesOnly)course.update(g,0);
       else $('obj').textContent = 'Follow the gold gates or practice strikes on sparring Titans.';

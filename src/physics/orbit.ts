@@ -123,6 +123,63 @@ export function steerOrbit(
   v.y += lift * scale;
 }
 
+// A chain leaves a short, steerable coast between the finishing stroke
+// and the next cable attachment. Test the capsule and the cable separately.
+// The pilot still chooses whether, when and how to fire the second line.
+const from = new Vector3(),
+  to = new Vector3(),
+  exitVelocity = new Vector3();
+function openExit(col: CollisionWorld, p: Vector3, velocity: Vector3, next: Prey) {
+  // Cover the first half-second including the hook's travel and braking.
+  // Probe from the pilot's feet so a low roof can actually block an arc.
+  from.copy(p);
+  from.y -= 0.95;
+  for (let i = 1; i <= 3; i++) {
+    const dt = i * 0.2;
+    to.copy(p).addScaledVector(velocity, dt);
+    to.y -= 10.25 * dt * dt + 0.95;
+    if (!clearLine(col, from, to)) return false;
+    from.copy(to);
+    to.y += 0.95;
+    if (!clearLine(col, to, next.nape.c)) return false;
+  }
+  return true;
+}
+
+function chainExit(
+  col: CollisionWorld,
+  next: Prey,
+  p: Vector3,
+  v: Vector3,
+  x: number,
+  z: number,
+  side: number,
+  speed: number,
+) {
+  const lead = ahead.subVectors(next.nape.c, p).setY(0);
+  const range = lead.length();
+  if (range < 11) return 0;
+  const dx = lead.x / range,
+    dz = lead.z / range;
+  // Preserve the cut direction when possible. The wider exit is preferred
+  // unless it would carry the pilot around a corner or across a ridge.
+  for (const width of [0.58, 0.27, 0]) {
+    for (const sign of [side, -side]) {
+      const vx = z * sign + x * 0.24,
+        vz = -x * sign + z * 0.24;
+      const drift = Math.sign(vx * dz - vz * dx || sign);
+      const bank = drift * width;
+      const travel = Math.min(speed, Math.max(21, range * 1.05)) / Math.hypot(1, bank);
+      const rise = limit(12 + (next.nape.c.y - p.y) * 0.22, 10, 18);
+      exitVelocity.set((dx + dz * bank) * travel, rise, (dz - dx * bank) * travel);
+      if (!openExit(col, p, exitVelocity, next)) continue;
+      v.copy(exitVelocity);
+      return sign;
+    }
+  }
+  return 0;
+}
+
 // Push past the shoulder on a confirmed aerial kill. A held key never earns
 // another strike. A clear second line is marked for a fresh grappling input.
 export function flyThrough(
@@ -133,6 +190,7 @@ export function flyThrough(
   side: number,
   entry: number,
   perfect: boolean,
+  targets?: Prey[],
 ) {
   const basis = delta.subVectors(p, t.nape.c).setY(0);
   if (basis.lengthSq() < 0.25) basis.set(-Math.sin(t.heading), 0, -Math.cos(t.heading));
@@ -141,6 +199,15 @@ export function flyThrough(
     z = basis.z;
   const choice = side || Math.sign(v.x * z - v.z * x || 1);
   const speed = limit(Math.max(entry, v.length()) * (perfect ? 1.12 : 0.91), 21, 51);
+  if (perfect && targets) {
+    // The closest visible neck wins over a distant one straight ahead.
+    ahead.set(z * choice + x * 0.24, 0.25, -x * choice + z * 0.24);
+    const link = nextLine(col, targets, p, ahead, 0.14);
+    if (link) {
+      const sign = chainExit(col, link, p, v, x, z, choice, speed);
+      if (sign) return sign;
+    }
+  }
   // Diamond cut: keep the outward component small enough to keep the
   // next body in sight while clearing the collision rig of the fallen one.
   for (const sign of [choice, -choice]) {
@@ -155,7 +222,7 @@ export function flyThrough(
   return choice;
 }
 
-export function nextLine(col: CollisionWorld, ts: Prey[], p: Vector3, v: Vector3) {
+export function nextLine(col: CollisionWorld, ts: Prey[], p: Vector3, v: Vector3, aimWeight = 0.59) {
   let best = null,
     weight = -Infinity;
   ahead.copy(v).normalize();
@@ -164,7 +231,7 @@ export function nextLine(col: CollisionWorld, ts: Prey[], p: Vector3, v: Vector3
     const d = delta.subVectors(t.nape.c, p).length();
     if (d < 3 || d > ORBIT.linkRange) continue;
     const forward = delta.dot(ahead) / d;
-    const priority = forward * 0.59 - d / ORBIT.linkRange;
+    const priority = forward * aimWeight - d / ORBIT.linkRange;
     if (priority <= weight || !clearLine(col, p, t.nape.c)) continue;
     weight = priority;
     best = t;

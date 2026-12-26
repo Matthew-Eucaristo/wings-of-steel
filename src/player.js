@@ -1442,7 +1442,7 @@ export class Player {
           this.hp = Math.min(100, this.hp + 10);
           for (const h of this.hooks) if (h.owner === t) this.release(h, true);
           if (!this.grounded) {
-            const side=flyThrough(g.world.col,t,this.pos,this.vel,t===run.chosen ? run.cutSide : 0,relV,perfect);
+            const side=flyThrough(g.world.col,t,this.pos,this.vel,t===run.chosen ? run.cutSide : 0,relV,perfect,timed ? g.titans : null);
             run.reward(side,perfect);
             if (perfect) {
               this.gas=Math.min(100,this.gas+6);

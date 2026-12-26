@@ -217,3 +217,41 @@ test('medals require a continuous chain and saved scores must match the bonuses'
   );
   assert.deepEqual(prefs.napeBests, { town: rec });
 });
+
+test('a timed kill keeps speed down a street and the follow-up cable clear of a roof', () => {
+  const t = unit(),
+    next = unit(0, 45),
+    p = v(0, 13, 5);
+  t.alive = false;
+  const col = world([10, 18, 2, 4]);
+  const vel = v(0, 4, -39);
+  const side = flyThrough(col, t, p, vel, 1, 40, true, [t, next]);
+  assert.equal(side, -1);
+  assert.ok(vel.x < 0 && vel.z > 30 && vel.y >= 10);
+  const future = p.clone();
+  for (let k = 1; k <= 36; k++) {
+    const dt = k / 60;
+    future.copy(p).addScaledVector(vel, dt);
+    future.y -= 10.25 * dt * dt;
+    assert.equal(clearLine(col, future, next.nape.c), true);
+  }
+  assert.deepEqual(p.toArray(), [0, 13, 5]);
+});
+
+test('an untimed strike, hidden neck or dead target cannot pull a pilot into a link', () => {
+  const t = unit(),
+    next = unit(0, 42),
+    p = v(0, 13, 5),
+    vel = v(0, 0, -38);
+  t.alive = false;
+  for (const [col, perfect, alive] of [
+    [world(), false, true],
+    [world([0, 23, 9, 2]), true, true],
+    [world(), true, false],
+  ]) {
+    next.alive = alive;
+    vel.set(0, 0, -38);
+    assert.equal(flyThrough(col, t, p, vel, 1, 40, perfect, [t, next]), 1);
+    assert.ok(vel.x > 29 && vel.z < 12);
+  }
+});
