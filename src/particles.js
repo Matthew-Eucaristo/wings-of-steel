@@ -236,6 +236,11 @@ void main(){
 }`;
 
 const RFRAG = `
+#ifdef STEEL_LINE
+  uniform float uPhase;
+  uniform float uTravel;
+  uniform float uTaut;
+#endif
 uniform vec3 uColor;
 uniform vec3 uColor2;
 uniform float uOpacity;
@@ -249,13 +254,25 @@ void main(){
   float edge = max(0.0, 1.0 - d * d);
   vec3 col = max(vec3(0.0), mix(uColor2, uColor, edge));
   float a = clamp(vAlpha * uOpacity * mix(1.0, edge, uAdd), 0.0, 1.0);
+  #ifdef STEEL_LINE
+    // Smooth core and specular thread. Suppress fine ridges when they
+    // become subpixel. The travelling highlight follows the reeling drum.
+    float pitch = vUv.x * uTravel * 6.8;
+    float rib = (.5+.5*cos(6.283185*(pitch+.61*d))) * (1.-smoothstep(.13,.46,fwidth(pitch)));
+    float rho = abs(d-.31);
+    float thread = exp(-27.*rho*rho);
+    float sweep = abs(fract(vUv.x-uPhase+.5)-.5);
+    float glint = 1.-smoothstep(.01,.095,sweep);
+    col = uColor2 + uColor * ((.33+.28*rib)*edge+thread*(.55+.65*uTaut)+glint*(.65+uTaut));
+    a *= 1.-smoothstep(.85,1.,abs(d));
+  #endif
   if (uAdd < 0.5) col = mix(col, uFogColor, vFog); else a *= 1.0 - vFog;
   if (a < 0.002) discard;
   gl_FragColor = vec4(col, a);
 }`;
 
 export class Ribbon {
-  constructor(scene, maxPts, { color = 0x222222, color2, opacity = 1, additive = false, fog } = {}) {
+  constructor(scene, maxPts, { steel = false, color = 0x222222, color2, opacity = 1, additive = false, fog } = {}) {
     this.maxPts = maxPts;
     const geo = new THREE.BufferGeometry();
     this.pos = new Float32Array(maxPts * 2 * 3);
@@ -278,11 +295,13 @@ export class Ribbon {
     geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     geo.setDrawRange(0, 0);
     this.mat = new THREE.ShaderMaterial({
+      defines:steel ? { STEEL_LINE: 1 } : {},
       vertexShader: RVERT,
       fragmentShader: RFRAG,
       uniforms: {
         uColor: { value: new THREE.Color(color) },
         uColor2: { value: new THREE.Color(color2 ?? color) },
+        uPhase:{value:0}, uTravel:{value:1}, uTaut:{value:0},
         uOpacity: { value: opacity },
         uFogColor: { value: fog ? fog.color : new THREE.Color() },
         uFogDensity: { value: fog ? fog.density : 0 },

@@ -1,3 +1,4 @@
+import { NapeRun } from './napeRun.js';
 import { Windlasses } from './winches.js';
 import { artillery } from './entities/ordnance.js';
 import { batteryAim, canEngage } from './combat/artillery.ts';
@@ -124,6 +125,10 @@ export class Engineers {
     this.clearRings();
     const M = getEngMats();
     const g = this.game;
+    if (g.exercise==='nape') {
+      this.trial=new NapeRun(g);
+      return;
+    }
     const trial = this.trial = new TimeTrial(g.arena,g.world,g.prefs);
     for (const [i,pos] of trial.points.entries()) {
       const mesh = new THREE.Mesh(new THREE.TorusGeometry(4.65, .17, 8, 56), i===0 ? M.ringGoal : M.ringIdle);
@@ -301,6 +306,10 @@ export class Engineers {
     if (this.mode === 'training') {
       if (p.dead) return;
       const course=this.trial;
+      if(course.kind==='nape'){
+        course.update(g,realDt);
+        return;
+      }
       if (course.finished) {
         course.resetIn -= realDt;
         if (course.resetIn <= 0) this.spawnTrainingCourse();

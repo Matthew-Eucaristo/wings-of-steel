@@ -64,7 +64,7 @@ function makeSteps(g) {
       title: g.player.combatStyle === 'pistols' ? 'Hit the Nape' : 'Sever the Nape',
       hint: g.player.combatStyle === 'pistols'
         ? `Swing behind the target. Hold <kbd>LMB</kbd> to fire at the nape and tap <kbd>${k('reloadBlade')}</kbd> to reload.`
-        : 'Target acquired! Close in until <b class="r">[LMB] EXECUTE</b> appears, then slash at high speed.',
+        : `Aim at a Titan. Hold <kbd>${k('orbit')}</kbd> to swing behind it. Click <kbd>LMB</kbd> when the nape turns gold.`,
       enter: (st) => st.spawnTutorialTitan(),
       check: (s, p, gm) => gm.kills >= 1,
     },
@@ -125,7 +125,7 @@ export class Story {
     } else if (mode === 'training') {
       g.beginPlay(true);
       this.toPlay(true);
-      g.hud.radio('Fly through the gold gate to start a timed run. Sparring targets are available below.');
+      if(!g.engineers.trial.kind) g.hud.radio('Fly through the gold gate to start a timed run. Sparring targets are available below.');
     } else if (withTutorial) {
       g.beginPlay(true);
       this.startTutorial();
@@ -439,12 +439,14 @@ export class Story {
       $('wave').textContent=STORY_CHAPTERS[g.chapterIdx].title.toUpperCase();
       $('obj').textContent=g.engineers.signals.objective;
     } else if (g.mode === 'training') {
-      const firstGate=g.engineers.trial.points[0];
+      const course=g.engineers.trial;
+      const firstGate=course.points[0];
       g.cam.yaw=Math.atan2(firstGate.x-g.player.pos.x,firstGate.z-g.player.pos.z);
       g.cam.pitch=Math.atan2(firstGate.y-g.player.pos.y,Math.hypot(firstGate.z-g.player.pos.z,firstGate.x-g.player.pos.x));
       g.cam.computeAxes();
       $('wave').textContent = g.engineers.trial.route.name.toUpperCase();
-      $('obj').textContent = 'Follow the gold gates or practice strikes on sparring Titans.';
+      if(course.kind==='nape')course.update(g,0);
+      else $('obj').textContent = 'Follow the gold gates or practice strikes on sparring Titans.';
     } else if (g.mode === 'endless') {
       $('wave').textContent = g.wave ? `WAVE ${g.wave}` : 'ENDLESS DEFENSE';
       if (g.arena === 'airyard') {

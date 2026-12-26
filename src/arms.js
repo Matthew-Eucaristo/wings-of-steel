@@ -245,6 +245,9 @@ export class Arms {
     for (const h of this.hands) {
       const { side, root } = h;
       const kick = gun && st.side === side ? Math.min(st.fireCd / 0.16, 1) ** 3 : 0;
+      const bank = p.run.target && !gun ? p.run.side * side : 0;
+      const follow = !gun && !steady ? Math.sin(p.run.exit * Math.PI / .49) : 0;
+      h.bank = damp(h.bank || 0, bank, 9, dt);
       const pull = p.hooks[side > 0 ? 1 : 0].state === 'attached' ? 1 : 0;
       h.pull = damp(h.pull || 0, pull, 13, dt);
       const oscillation = Math.sin(phase + side * 1.57) * bob;
@@ -269,11 +272,11 @@ export class Arms {
         spin * 0.099 +
         toss * 0.061;
       const z = -0.64 + 0.02 * oscillation + kick * 0.068 - h.pull * 0.093 - lift * 0.05 - cut * 0.13;
-      root.position.set(x + sway * 0.22, y, z);
+      root.position.set(x + sway * 0.22 + side*follow*.057, y + h.bank*.024 - follow*.021, z - h.bank*.036);
       root.rotation.set(
         (gun ? 0.13 : 0.36) + kick * 0.28 + wind * 0.54 - h.pull * 0.1 + lift * 0.32 + toss * 0.52,
         ((gun ? 0.2 : 0.125) + cut * 0.8 - wind * 0.78 + lift * 0.54 + spin * 0.5) * side + sway * 0.31,
-        (-0.18 - 0.22 * ache - 0.39 * lift - 0.18 * p.charge + cut * 0.9) * side,
+        (-0.18 - 0.22 * ache - 0.39 * lift - 0.18 * p.charge + cut * 0.9 + h.bank*.2 + follow*.19) * side,
         'YXZ',
       );
       h.gun.visible = gun;

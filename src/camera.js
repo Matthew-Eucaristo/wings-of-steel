@@ -19,6 +19,7 @@ export class CameraRig {
     this.right = new THREE.Vector3();
     this.rightFlat = new THREE.Vector3();
     this.dist = 4.5;
+    this.shoulder = .55;
     this.fov = 75;
     this.trauma = 0;
     this.hitJoltT = 0;
@@ -82,6 +83,20 @@ export class CameraRig {
     this.t += rdt;
     this.swayYaw = damp(this.swayYaw, 0, 9.5, rdt);
     this.swayPitch = damp(this.swayPitch, 0, 9.5, rdt);
+    const focus=p.run.target;
+    if (focus?.alive && !this.game.cannon.mounted && dt>0) {
+      _v.subVectors(focus.nape.c,p.pos);
+      const range=Math.hypot(_v.x,_v.z);
+      _v.y-=.52;
+      // Smoothly acquire the rope bearing, with angular feed-forward once
+      // attached. The shortest arc prevents a jump at the yaw discontinuity.
+      const err=Math.atan2(_v.x,_v.z)-this.yaw;
+      const error=Math.atan2(Math.sin(err),Math.cos(err));
+      const lead = p.hooked && range>3 ? clamp((p.vel.z*_v.x-p.vel.x*_v.z)/(range*range),-3.4,3.4) : 0;
+      const slew = this.game.prefs.comfort ? 2.54 : 5.65;
+      this.yaw+=clamp(error*(1-Math.exp(-14*dt))+lead*dt, -slew*dt, slew*dt);
+      this.pitch=damp(this.pitch,clamp(Math.atan2(_v.y,range),-1.1,1.14),11,dt);
+    }
     this.computeAxes();
     const cam = this.camera;
 
@@ -94,6 +109,9 @@ export class CameraRig {
     if (p.grabbedBy) wantDist = 6 + p.grabbedBy.height * 0.9;
     if (p.dead) wantDist = 10;
     if (!this.game.started) wantDist = 13.5;
+    const orbitSide=focus ? p.run.side : 0;
+    if (orbitSide) wantDist+=1.05;
+    this.shoulder = damp(this.shoulder, orbitSide ? 2.72*orbitSide : .55, 7, rdt);
     this.dist = damp(this.dist, wantDist, 4.5, rdt);
 
     const lat = p.vel.dot(this.rightFlat);
@@ -126,7 +144,7 @@ export class CameraRig {
     } else if (fp) {
       this.updateFP(cam, rdt);
     } else {
-      const desired = _v.copy(this.target).addScaledVector(this.forward, -this.dist).addScaledVector(this.right, 0.55);
+      const desired = _v.copy(this.target).addScaledVector(this.forward, -this.dist).addScaledVector(this.right, this.shoulder);
       desired.y += 0.35;
       const d = _t.subVectors(desired, this.target);
       const L = d.length();
@@ -136,7 +154,7 @@ export class CameraRig {
       if (hit && hit.t < L + 0.3) dd = Math.max(0.6, hit.t - 0.35);
       cam.position.copy(this.target).addScaledVector(d, dd);
       if (cam.position.y < 0.3) cam.position.y = 0.3;
-      _v.copy(this.target).addScaledVector(this.right, 0.55).addScaledVector(this.forward, 10);
+      _v.copy(this.target).addScaledVector(this.right, this.shoulder*.53).addScaledVector(this.forward, 10);
       cam.lookAt(_v);
       cam.rotateZ(this.roll);
 
@@ -152,6 +170,15 @@ export class CameraRig {
         );
         if (_execPos.y < 0.5) _execPos.y = 0.5;
         cam.position.lerp(_execPos, blend * 0.78);
+        // Recheck after blending. A turn close to a chimney can otherwise
+        // interpolate through the wall even if the chase pose was clear.
+        const trace = _t.subVectors(cam.position, p.pos);
+        const length=trace.length();
+        if (length > .01) {
+          trace.multiplyScalar(1/length);
+          const obstruction = this.game.world.col.raycast(p.pos,trace,length+.22,{dynamics:false},_camHit);
+          if (obstruction) cam.position.copy(p.pos).addScaledVector(trace,Math.max(.04,obstruction.t-.23));
+        }
         _v.lerpVectors(p.pos, this.execNape, 0.52);
         _t.copy(this.target).addScaledVector(this.forward, 8).lerp(_v, blend * 0.82);
         cam.lookAt(_t);

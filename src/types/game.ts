@@ -63,6 +63,7 @@ export interface KeyBinds {
   right: string;
   hookL: string;
   hookR: string;
+  orbit: string;
   reel: string;
   boost: string;
   reloadBlade: string;

@@ -51,9 +51,11 @@
 
   <div id="lock">
     <div></div>
+    <i id="orbit-meter"></i>
     <span id="locktxt">NAPE</span>
     <b id="lockbar"><i id="lockhp"></i><em id="lockarmor"></em></b>
   </div>
+  <div id="next-line" class="hidden"><i></i><span></span></div>
   <div id="threats"></div>
   <div id="counter" class="hidden"><span></span><i></i></div>
   <div id="dmgdir"></div>
@@ -180,7 +182,7 @@
   <div id="help" class="hidden">
     <div class="help-title">CONTROLS <small id="help-close-hint">[H] Close</small></div>
     <div id="help-grid" class="help-grid"></div>
-    <div class="help-pad"><b>Gamepad:</b> LT/RT Hooks · LB/RB Vector Boost · A Reel/Jump · X Slash · B Mode · Y Gas · D-Pad ↑Blade ↓Spear →Squad</div>
+    <div class="help-pad"><b>Gamepad:</b> LT/RT Hooks · L3 Orbit · LB/RB Vector Boost · A Reel/Jump · X Slash · B Mode · Y Gas · D-Pad ↑Blade ↓Spear →Squad</div>
   </div>
 </div>
 
@@ -226,6 +228,10 @@
     </div>
 
     <div id="pane-arena" class="deploy-pane">
+      <div id="trial-switch" class="hidden" role="group" aria-label="Exercise">
+        <button data-exercise="flight" type="button"><b>Flight Trial</b> <small>8 gates · Free sparring</small></button>
+        <button data-exercise="nape" type="button"><b>Nape Run</b> <small>5 targets · Air chains</small></button>
+      </div>
       <div class="section-label">BATTLEFIELD ARENA</div>
       <div id="arena-list" class="card-row quad"></div>
       <div class="section-label">ATMOSPHERE &amp; WEATHER</div>
@@ -236,6 +242,9 @@
         <button class="ghost sm" type="button" id="yard-shuffle">RANDOMIZE</button>
         <small>Reuse a seed to replay the same layout.</small>
       </div>
+      <div id="nape-options" class="hidden">
+        <b>NAPE RUN</b><span>Orbit with <kbd id="run-orbit">Z</kbd> or middle mouse. Click on gold. Gold needs a chain of five in 14s after bonuses. Each link saves 0.45s and each perfect cut saves 0.24s.</span><strong id="run-best"></strong>
+      </div>
       <div id="range-options" class="hidden"><span>MARKSMAN TRIAL <small>30s · Fixed position</small></span>
         <button class="ghost sm" type="button" id="range-play">START DESKTOP</button>
         <button class="ghost sm" type="button" id="range-xr" disabled>VR UNAVAILABLE</button>
@@ -243,7 +252,7 @@
       </div>
     </div>
 
-    <div class="section-label">CORPS CLASS &amp; ODM LOADOUT</div>
+    <div class="section-label" id="class-label">CORPS CLASS &amp; ODM LOADOUT</div>
     <div id="classes" class="card-row quad">
       <button type="button" data-class="light">
         <b>SURVEY VANGUARD</b>
@@ -483,7 +492,7 @@
       </div>
       <div class="guide-col">
         <h3>COMBAT &amp; SQUAD</h3>
-        <p>Aim near a Titan's nape to engage soft-lock. Your own momentum drives blade damage: <b>EXECUTE!</b> means the strike is lethal, <b>NEED xx m/s</b> means swing in faster or strike from behind. Hold <b>Left-Click</b> mid-air for a Spiral Slash.</p>
+        <p>Aim at a Titan and hold <b>Z or Middle Mouse</b> to circle its shoulders. Start with A / D to choose a side. Hold Space for a tighter arc. Slash from behind when <b>EXECUTE</b> lights up. A fast <b>PERFECT CUT</b> refunds gas and dash. Release and press Z again at the next marker to chain kills before landing.</p>
         <p>Face an incoming rock and tap <b>Left-Click</b> on PARRY to send it back. Mark a Titan with <b>T</b> for squad and cannon support. Use <b>X</b> to fire a Thunder Spear, then tap again to detonate.</p>
       </div>
     </div>

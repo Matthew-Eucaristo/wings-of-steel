@@ -605,6 +605,14 @@ export class Titan {
       }
     }
 
+    if (this.exercise && this.alive) {
+      this.speed=0;
+      const elapsed=g.engineers.trial?.time || 0;
+      this.heading=this.root.rotation.y=this.exercise.yaw + Math.sin(this.exercise.phase+elapsed*1.27)*.48;
+      this.animate(dt,0);
+      this.updateHitboxes();
+      return;
+    }
     if (this.huntId !== undefined && this.alive) {
       this.speed = 0;
       this.heading = 0;

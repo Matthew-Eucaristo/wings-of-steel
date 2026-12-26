@@ -1,3 +1,4 @@
+import { AttackRun, ORBIT, bladeAccess, clearLine, clearance, chooseFlank, flyThrough, nextLine, rearAngle, steerOrbit } from './physics/orbit.ts';
 import { blockAt } from './ramparts.js';
 import { healthy, bruise, recover, location, strideFactor, gasFactor, cableFactor } from './combat/trauma.ts';
 import { sidestep } from './combat/evade.ts';
@@ -176,6 +177,8 @@ export class Player {
     this.comboT = 0;
     this.airTime = 0;
     this.strikeSpeed = 0;
+    this.lungeFrom = -1;
+    this.run = new AttackRun();
     this.smoothLat = 0;
     this.smoothFwd = 0;
     this.pistols = createPistolState(12, 8);
@@ -218,7 +221,7 @@ export class Player {
   }
 
   get maxCylinders() { return this.classDef.cylinders + (this.mods?.cylinderBonus || 0); }
-  get maxSpears() { return this.classDef.spears + (this.mods?.maxSpearBonus || 0); }
+  get maxSpears() { return this.game.engineers?.trial?.kind==='nape' ? 0 : this.classDef.spears + (this.mods?.maxSpearBonus || 0); }
   get maxRange() { return TUNE.hookRange + this.mods.hookRangeBonus; }
   get execRange() { return TUNE.execRange + this.mods.execRangeBonus; }
 
@@ -377,11 +380,20 @@ export class Player {
     }
   }
 
-  fire(h) {
+  fire(h, orbit = null) {
     const g = this.game;
     const idx = h.side < 0 ? 0 : 1;
-    this.computeCandidate(idx);
     const cand = this.cand[idx];
+    if (orbit) {
+      const from = this.model.gearPos(h.side, _v2);
+      // Pin the upper back in the animated neck's local space. The cable
+      // travels at regular speed and tracks the joint even while in flight.
+      cand.point.set(h.side * .41, .39, -.28).applyMatrix4(orbit.neck.matrixWorld);
+      cand.ok = clearLine(g.world.col, from, cand.point);
+      cand.surface = 'flesh';
+      cand.collider = cand.winch = null;
+      cand.lockOwner = orbit;
+    } else this.computeCandidate(idx);
     if (!cand.ok) { g.hud.flash('no-anchor'); g.audio.click(); return; }
     const from = this.model.gearPos(h.side, _v2);
     let pairSource = null;
@@ -390,7 +402,7 @@ export class Player {
     let surf = cand.surface;
     let lockOwn = cand.lockOwner;
 
-    if (this.hookMode === 'focus' && !cand.winch) {
+    if (this.hookMode === 'focus' && !cand.winch && !orbit) {
       const other = this.hooks[1 - idx];
       if (other.state === 'fly' || other.state === 'attached') {
         const otherAnchor = this.anchorOf(other, _v3);
@@ -418,6 +430,11 @@ export class Player {
       h.owner = col.owner;
       h.local.copy(targetPt);
       col.ja.worldToLocal(h.local);
+    }
+    if (orbit) {
+      h.joint = orbit.neck;
+      h.local.copy(targetPt);
+      orbit.neck.worldToLocal(h.local);
     }
     h.surface = surf;
     g.audio.hookFire(h.side);
@@ -470,7 +487,8 @@ export class Player {
         if (db > 1e-3) s = Math.max(s, _v2.dot(_n) / db);
       }
       const thresh = pd < 24 ? 0.42 : pd < 48 ? 0.62 : below ? 0.76 : 0.83;
-      const closeBoost = pd < 38 ? (38 - pd) * 0.0045 : 0;
+      const closeBoost = pd < 38 ? (38 - pd) * 0.0045 :
+        -Math.min(.148, (pd - 38) * .00132);
       return { d: pd, s: s + closeBoost, thresh };
     };
 
@@ -486,6 +504,7 @@ export class Player {
       const s = r.s + (t === this.lock ? 0.07 : 0);
       if (s > bestS) { bestS = s; best = t; }
     }
+    if (this.run.target?.alive) best = this.run.target;
     // The aim assist must not bend a shot through an intervening rooftop.
     if (best) {
       _v.subVectors(best.nape.c, this.pos);
@@ -494,7 +513,7 @@ export class Player {
     }
     this.lock = best;
     const lockDist = best ? best.nape.c.distanceTo(this.pos) : Infinity;
-    this.canExecute = !!(this.combatStyle !== 'pistols' && best && lockDist < this.execRange && this.blade > 0 && best.armor <= 0);
+    this.canExecute = !!(this.combatStyle !== 'pistols' && best && lockDist < this.execRange && this.blade > 0 && best.armor <= 0 && bladeAccess(best, this.pos));
     if (this.canExecute) this.predictExecution(best);
     else { this.execLethal = false; this.execNeedSpeed = 0; }
     this.computeCandidate(0);
@@ -502,6 +521,8 @@ export class Player {
   }
 
   grab(t) {
+    this.run.end();
+    this.run.land();
     this.grabbedBy = t; this.struggle = 0;
     for (const h of this.hooks) this.release(h, true);
     this.vel.set(0, 0, 0);
@@ -536,6 +557,8 @@ export class Player {
   }
   die(why) {
     if (this.dead) return;
+    this.run.end();
+    this.run.land();
     this.dead = true;
     for (const h of this.hooks) this.release(h, true);
     this.game.onPlayerDeath(why);
@@ -551,7 +574,7 @@ export class Player {
     if (this.hurtAgo > 3.8 / this.mods.regenBonus && !this.dead && this.hp < 100) {
       this.hp = Math.min(100, this.hp + dt * 4.5 * this.mods.regenBonus);
     }
-    if (this.spears <= 0 && !this.dead) {
+    if (this.spears <= 0 && !this.dead && this.maxSpears > 0) {
       this.spearRegenT += dt;
       if (this.spearRegenT >= 20) {
         this.spearRegenT = 0;
@@ -573,6 +596,52 @@ export class Player {
     areas.left=areas.right=areas.legs=areas.chest=0;
   }
 
+  // Engage one live cable. Releasing the assist preserves manual Q/E
+  // and RMB ownership of that cable, including a mid-turn handoff.
+  orbitControl(dt) {
+    const g = this.game, inp = g.input, run = this.run, col = g.world.col;
+    run.tick(dt, this.grounded);
+    if (run.time > 0 && !run.target && (run.scan <= 0 || run.next && !run.next.alive)) {
+      run.next = nextLine(col, g.titans, this.pos, this.vel);
+      run.scan = .12;
+    }
+    const held = inp.action('orbit');
+    if (!held) run.lockedOut = false;
+    const clear = t => t?.alive && t.state !== 'emerge' &&
+      t.nape.c.distanceToSquared(this.pos) <= ORBIT.reach ** 2 && clearLine(col,this.pos,t.nape.c);
+    if (run.target) {
+      const h = this.hooks[run.hook];
+      if (!held || h.owner !== run.target || !clear(run.target) || this.gas <= 0 ||
+        this.gasReload > 0 || !clearLine(col, this.pos, this.anchorOf(h,_v))) {
+        if (held) this.release(h,true);
+        run.end();
+      }
+    }
+    if (!held || run.lockedOut || run.target || this.execLungeT > 0) return;
+    const manual = this.hooks.find(h => h.state === 'attached' && clear(h.owner));
+    const t = manual?.owner || (clear(run.next) ? run.next : this.lock);
+    if (!clear(t) || this.gas < ORBIT.launch || this.gasReload > 0) {
+      if (inp.actionPressed('orbit')) {
+        const reason = this.gas < ORBIT.launch || this.gasReload > 0 ? 'SWAP GAS' :
+          this.lock ? 'ORBIT RANGE · ' + ORBIT.reach + ' m' : 'AIM AT A TITAN';
+        g.hud.toast(reason,.88);
+      }
+      return;
+    }
+    const mx = Number(inp.action('right')) - Number(inp.action('left'));
+    const side = chooseFlank(col,t,this.pos,this.vel,mx);
+    const hook = manual || this.hooks[side > 0 ? 0 : 1];
+    for (const h of this.hooks) if (h !== manual) this.release(h,true);
+    if (!manual) this.fire(hook,t);
+    if (hook.owner !== t) { run.lockedOut=true; return; }
+    run.begin(t,this.hooks.indexOf(hook),side);
+    run.lockedOut=true;
+    this.lock = t;
+    this.gas -= ORBIT.launch;
+    this.vaultTime = this.jumpBuffer = 0;
+    g.cam.execT = 0;
+  }
+
   update(dt) {
     const g = this.game, inp = g.input;
     this.updateVitals(dt);
@@ -583,8 +652,10 @@ export class Player {
     }
     if (this.dead) { this.physics(dt, false); this.animate(dt); return; }
 
-    const want0 = inp.action('hookL') || inp.mouse.r;
-    const want1 = inp.action('hookR') || inp.mouse.r;
+    this.orbitControl(dt);
+    const run=this.run;
+    const want0 = run.target ? run.hook === 0 : inp.action('hookL') || inp.mouse.r;
+    const want1 = run.target ? run.hook === 1 : inp.action('hookR') || inp.mouse.r;
     this.autoCycleT = Math.max(0, this.autoCycleT - dt);
     const autoCycleOn = g.prefs.autoCycle !== false;
     if (autoCycleOn && !this.hooks[0].winch && !this.hooks[1].winch && this.hookMode === 'auto' && want0 && want1 && this.speed > 7 && this.autoCycleT <= 0 && (!this.lock || this.pos.distanceTo(this.lock.nape.c) > 85)) {
@@ -617,6 +688,8 @@ export class Player {
       if (!w) { h.cool = false; this.release(h); }
     }
 
+    const wasReady=run.ready;
+    run.evaluate(this.pos, this.hooks[run.hook]?.state === 'attached');
     const m = inp.mouse;
     updatePistols(this, dt);
     if (this.combatStyle === 'pistols') {
@@ -642,7 +715,7 @@ export class Player {
       }
       if (inp.actionPressed('reloadBlade')) this.swapBlades();
     }
-    if (inp.actionPressed('spear')) this.handleSpearInput();
+    if (inp.actionPressed('spear') && g.engineers.trial?.kind!=='nape') this.handleSpearInput();
     if (g.mode !== 'training' && !g.net.active && inp.actionPressed('command')) g.squad?.issueCommand();
     updateParkour(this, dt, true);
 
@@ -680,6 +753,8 @@ export class Player {
         this.stride%=1;
       }
     } else this.stride=.65;
+    run.evaluate(this.pos, this.hooks[run.hook]?.state === 'attached');
+    if (run.ready && !wasReady && run.target.armor<=0) g.audio.bladeReady();
     if (this.combatStyle !== 'pistols') this.combat(dt);
     this.depot(dt);
     this.animate(dt);
@@ -864,6 +939,9 @@ export class Player {
     const reel = control && inp.action('reel');
     const jumpQueued = control && this.jumpBuffer > 0 && !this.hooked;
     this.jumpBuffer = this.hooked ? 0 : Math.max(0, this.jumpBuffer - dt);
+    const run = this.run;
+    const orbit = control && run.target && this.hooks[run.hook].state === 'attached' &&
+      this.execLungeT <= 0 && this.gas > 0 && this.gasReload <= 0;
     const gasHeld = control && inp.action('boost');
     const gasPressed = control && first && inp.actionPressed('boost');
     let gasUse = 0;
@@ -961,7 +1039,14 @@ export class Player {
     this.braking = brake && this.gas > 0;
     this.diving = false;
 
-    if (this.vaultTime>0 && !this.braking) {
+    if (orbit) {
+      this.braking = false;
+      this.gasOn = this.reeling = true;
+      this.gasSide = -run.side;
+      gasUse += ORBIT.cost * dt * (reel ? 1.3 : 1);
+      if (first) run.clearance=clearance(g.world.col, run.target, p, v, run.side);
+      steerOrbit(run.target, p, v, dt, run.side, thrustMult, reel, g.prefs.comfort, run.clearance);
+    } else if (this.vaultTime>0 && !this.braking) {
       steerVault(p,v,this.vault,dt,TUNE.gravity);
     } else if (this.braking) {
       const rate = 56 * dt, hs = Math.hypot(v.x, v.z);
@@ -1025,6 +1110,7 @@ export class Player {
     // Either key order works, including a fresh stick flick while holding boost.
     const evadePressed = first && mx && gasHeld && (gasPressed || inp.actionPressed(mx < 0 ? 'left' : 'right'));
     if (evadePressed && sidestep(g.world.col, g.titans, this, cam.rightFlat, mx)) {
+      if (run.target) { this.release(this.hooks[run.hook], true); run.end(); }
       this.grounded = false;
       this.gasOn = true;
       this.coyoteT = 0;
@@ -1032,7 +1118,7 @@ export class Player {
       g.triggerImpact(.033, .12, .33, .23, .42);
       g.vfx.impactRing(p, UP, 3.1, 0xffdb8b, .31);
       g.hud.toast('PERFECT EVADE<br><span>Counter while the guard is down</span>', 1.25);
-    } else if (gasPressed && !this.braking && !this.diving && this.dashCD <= 0 && this.gas > 4 && !this.grounded) {
+    } else if (!orbit && gasPressed && !this.braking && !this.diving && this.dashCD <= 0 && this.gas > 4 && !this.grounded) {
       let dir;
       if (combatBoost && mx === 0 && mz >= 0) {
         const t = this.lock;
@@ -1068,6 +1154,11 @@ export class Player {
       const dist = _n.length();
       if (dist < 1e-3) continue;
       _n.divideScalar(dist);
+      if (orbit && i === run.hook) {
+        h.len = dist;
+        h.tension = Math.min(1, v.length() * .05);
+        continue;
+      }
       const rangePull = dist > 125 ? clamp(1 - (dist - 125) / 80, 0.55, 1) : 1;
 
       const basePull = (attCount > 1 ? TUNE.swingPull * 1.25 : TUNE.swingPull * 0.85) * rangePull / attCount;
@@ -1260,7 +1351,12 @@ export class Player {
     if (this.lock?.alive) {
       _v.subVectors(this.lock.nape.c, this.pos);
       const d = _v.length();
-      if (d < this.execRange && d > 0.6) {
+      if (d < this.execRange && d > 0.6 && clearLine(this.game.world.col,this.pos,this.lock.nape.c)) {
+        this.run.attack(this.lock);
+        if (this.run.target) {
+          this.release(this.hooks[this.run.hook], true);
+          this.run.end();
+        }
         this.lungeFrom = this.vel.length();
         this.execTarget = this.lock;
         this.execLungeT = clamp(d / 44, 0.14, 0.34);
@@ -1306,9 +1402,12 @@ export class Player {
       const t = g.titans[i];
       if (!t.alive || this.slashHits.has(t)) continue;
       const dN = t.nape.c.distanceTo(this.pos);
-      if (dN < t.nape.r + reach) {
+      if (dN < t.nape.r + reach && bladeAccess(t,this.pos) && clearLine(g.world.col,this.pos,t.nape.c)) {
         this.slashHits.add(t);
         this.execLungeT = 0;
+        const run = this.run;
+        const perfect = !this.grounded && relV >= 28 && (rearAngle(t,this.pos)>ORBIT.sweet ||
+          (t===run.chosen && run.timed && rearAngle(t,this.pos)>ORBIT.rear));
         const { dmg } = this.napeDamage(t, relV, this.spin > 0);
         const heavy = relV > 28 || this.spin > 0;
         const r = t.hit('nape', dmg, t.nape.c, this.vel, 0, { heavy });
@@ -1316,18 +1415,23 @@ export class Player {
         if (r.result === 'kill') {
           this.gas = Math.min(100, this.gas + 16);
           this.hp = Math.min(100, this.hp + 10);
-          t.head.getWorldPosition(_v2);
-          _v.subVectors(this.pos, _v2).setY(0);
-          if (_v.lengthSq() > 1e-4) {
-            _v.normalize();
-            const into = this.vel.dot(_v);
-            if (into < 0) this.vel.addScaledVector(_v, -into * 0.85);
+          for (const h of this.hooks) if (h.owner === t) this.release(h, true);
+          if (!this.grounded) {
+            const side=flyThrough(g.world.col,t,this.pos,this.vel,t===run.chosen ? run.cutSide : 0,relV,perfect);
+            run.reward(side,perfect);
+            if (perfect) {
+              this.gas=Math.min(100,this.gas+6);
+              this.dashCD=0;
+            }
           }
-          if (!this.grounded) this.vel.y = Math.max(this.vel.y, 9);
+          if (this.lock === t) this.lock = null;
         }
         g.onStrike(t, r.result, r.armorDmg || r.dealt || dmg, t.nape.c.clone());
         continue;
       }
+      // Let a clear, committed attack reach the back before a hand can
+      // consume it. A frontal approach still strikes the face or the arm.
+      if (this.execLungeT > 0 && this.execTarget === t && bladeAccess(t,this.pos)) continue;
       let best = null, bestD = reach;
       for (let k = 0; k < t.parts.length; k++) {
         const c = t.parts[k];
@@ -1335,7 +1439,7 @@ export class Player {
         const d = _v.distanceTo(this.pos) - c.r;
         if (d < bestD) { bestD = d; best = c; _v3.copy(_v); }
       }
-      if (best && best.part !== 'torso') {
+      if (best && best.part !== 'torso' && clearLine(g.world.col,this.pos,_v3)) {
         this.slashHits.add(t);
         const dmg = Math.round((85 + relV * 9) * this.classDef.damage * this.mods.damageBonus);
         const r = t.hit(best.part, dmg, _v3, this.vel, best.side);
@@ -1460,6 +1564,8 @@ export class Player {
       fwdVel: this.smoothFwd,
       lookSwayX: this.game.cam.swayYaw || 0,
       lookSwayY: this.game.cam.swayPitch || 0,
+      bank: this.run.target && this.hooked ? this.run.side : 0,
+      flyby: this.run.exitSide * Math.sin(Math.PI*this.run.exit/.49),
       charge: this.charge,
       wall: this.climbing ? 'climb' : this.wallRun ? 'run' : null,
       hooked: att,

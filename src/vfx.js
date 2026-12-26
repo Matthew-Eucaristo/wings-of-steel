@@ -3,6 +3,7 @@ import { Particles, Ribbon, ShockwavePool } from './particles.js';
 import { smokeSprite, glowSprite } from './textures.js';
 import { rand, clamp, lerp } from './util.js';
 
+const iron = new THREE.Color('#8198a1'), lit = new THREE.Color('#d5f3ff'), perfect = new THREE.Color(1.9,1.03,.22);
 const C = (h) => new THREE.Color(h);
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _d = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
 const STEAM = C('#f2eee8'), STEAM_E = C('#c9c4bf'), GAS = C('#ffffff'), GAS_E = C('#d8dde2');
@@ -27,7 +28,7 @@ export class VFX {
     this.blood = new Particles(scene, { max: 2000, texture: glow, lit: true, fog });
     this.waves = new ShockwavePool(scene, 32);
     this.bladeAura = new THREE.Color('#7ac8ff');
-    this.cables = [0, 1].map(() => new Ribbon(scene, 24, { color: 0x2a2826, opacity: 1, fog }));
+    this.cables = [0, 1].map(() => new Ribbon(scene, 24, { steel:true, color:0x8198a1, color2:0x1b2027, opacity: 1, fog }));
     this.trails = [0, 1].map(() => new Ribbon(scene, 16, { color: 0xe6f6ff, color2: 0x7ac4ff, additive: true, opacity: 0.92, fog }));
     this.trailPool = [0, 1].map(() => Array.from({ length: 16 }, () => new THREE.Vector3()));
     this.trailHead = [0, 0];
@@ -392,7 +393,16 @@ export class VFX {
         if (h.state === 'fly') pts[k].x += Math.sin(u * 20 - tNow * 40) * 0.08 * Math.sin(u * Math.PI);
         else if (ret) { const w = Math.sin(u * 9 - tNow * 55) * 0.25 * Math.sin(u * Math.PI); pts[k].x += w; pts[k].z += w * 0.6; }
       }
-      rb.set(pts, cam.position, (k, nn) => 0.06 + (k === nn - 1 ? 0.08 : 0), 1);
+      const u = rb.mat.uniforms;
+      const locked = p.run.target && p.run.hook===i;
+      u.uColor.value.copy(locked && p.run.sweet ? perfect : p.reeling || h.winch ? lit : iron);
+      u.uPhase.value = (ret || p.reeling ? -tNow*2.7 : tNow*.75) + h.side*.14;
+      u.uTravel.value=L;
+      u.uTaut.value=clamp(h.tension,0,1);
+      // Avoid losing distant anchors to the pixel grid. Keep the thin
+      // section near the camera to avoid a band across first-person view.
+      const width=locked ? .071 : .051;
+      rb.set(pts, cam.position, (k, nn) => width + Math.min(.105,L*.0014)*(k/nn)+ (k===nn-1?.065:0),1);
       if (h.state === 'fly' && Math.random() < 0.5) this.add.spawn(h.tip, _d.set(0, 0, 0), { life: 0.08, size0: 0.25, size1: 0.1, color: SPARK, alpha: 0.8 });
       if (h.state === 'attached' && Math.random() < dt * 20) this.add.spawn(h.tip, _d.set(0, 0, 0), { life: 0.18, size0: 0.32, size1: 0.06, color: SPARK, alpha: 0.5 });
     }

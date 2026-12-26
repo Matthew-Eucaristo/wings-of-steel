@@ -1,3 +1,4 @@
+import { rankRun, validResult } from './combat/runScore.js';
 // Treat browser storage as input. Preserve each valid field independently so
 // that one bad option or a partially migrated save cannot erase a campaign.
 const choices = {
@@ -86,6 +87,12 @@ export function readSave(defaults, raw, appearancePresets) {
         splits.every((s, i) => validNumber(s) && (!i || s >= splits[i - 1]))
       )
         result.trialBests[id] = { time: t.time, splits };
+    }
+  result.napeBests = {};
+  if (isRecord(parsed.napeBests))
+    for (const id of ['town', 'ramparts', 'forest', 'airyard', 'aqueduct']) {
+      const record = parsed.napeBests[id];
+      if (validResult(record)) result.napeBests[id] = rankRun(record.time, record.chain, record.perfects);
     }
   for (const k of ['rangeBest', 'rangeBestXR'])
     result[k] = Number.isSafeInteger(parsed[k]) && parsed[k] >= 0 ? parsed[k] : 0;

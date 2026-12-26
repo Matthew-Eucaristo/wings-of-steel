@@ -576,12 +576,15 @@ export class PlayerModel {
     const air = st.grounded || st.wall ? 0 : 1;
     if (st.grounded && this.wasAir && (this.prevVy || 0) < -5) this.landK = clamp(-this.prevVy / 20, 0.3, 1);
     this.wasAir = !st.grounded; this.prevVy = st.vel ? st.vel.y : 0;
+    const bank = this.bank = damp(this.bank || 0, st.bank || 0, 12, dt);
+    const glide = st.flyby || 0;
     const lk = (this.landK = damp(this.landK || 0, 0, 4.5, dt));
     for (let i = 0; i < 2; i++) {
       const sore = (st.injuries?.legs || 0) * (i ? .08 : .47);
       const sw = Math.sin(ph + i * Math.PI) * (1-sore);
-      const airTh = st.hooked ? -0.25 - i * 0.35 : -0.6 + i * 0.25;
-      const airKn = st.hooked ? 0.5 + i * 0.4 : 1.1 - i * 0.2;
+      const inside = (i ? 1 : -1) * (bank + glide);
+      const airTh = (st.hooked ? -0.25 - i * 0.35 : -0.6 + i * 0.25) + inside*.34;
+      const airKn = (st.hooked ? 0.5 + i * 0.4 : 1.1 - i * 0.2) - inside*.37;
       D(this.th[i].rotation, 'x', lerp(-sw * 0.9 * run, airTh, air) - lk * (1.0 + i * 0.25));
       D(this.kn[i].rotation, 'x', lerp(Math.max(0, -Math.sin(ph + i * Math.PI + 0.9)) * 1.3 * run + 0.05, airKn, air) + lk * (1.6 + i * 0.3));
       D(this.th[i].rotation, 'z', (i ? -1 : 1) * (air * 0.12));
@@ -615,6 +618,15 @@ export class PlayerModel {
         }
         if (i === 0 && this.spearAnim > 0) sx -= Math.sin((this.spearAnim / 0.32) * Math.PI) * 0.48;
         if (i === 1 && this.flareAnim > 0) { sx = -1.85; sz = 0.18; ex = -0.2; }
+      }
+      if (!st.fp && !st.wall && sl < 0 && !st.grabbed) {
+        // The leading arm folds on the line. The trailing blade opens to
+        // counterbalance the hips, then both blades spread on release.
+        const pull=Math.max(0,bank*sg), trail=Math.max(0,-bank*sg);
+        sx += trail * .58 - pull * 1.49;
+        sz += sg*(trail*.39+pull*.57+Math.abs(glide)*.93);
+        ex -= pull*.59;
+        hx -= trail*.58 + Math.abs(glide)*1.68;
       }
       if (st.spin) { sx = -0.2; sz = sg * 1.45; ex = -0.05; hx = 0.1; }
       else if (sl >= 0 && st.fp) {

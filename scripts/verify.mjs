@@ -832,6 +832,66 @@ const gatesOk = Object.values(gates).every(Boolean);
 failed ||= !gatesOk;
 console.log(`${gatesOk ? 'PASS' : 'FAIL'} winches + shutter  ${JSON.stringify(gates)}`);
 
+const aerial = await run(`(()=>{
+ const g=window.game,p=g.player,I=g.input;
+ const prior=g.prefs.napeBests;
+ g.prefs.napeBests={};g.mode='training';g.exercise='nape';
+ const routes=[], records=[];
+ let minY=Infinity;
+ const tick=frames=>{for(let i=0;i<frames;i++){g.step(1/60);I.endFrame();if(g.kills>0)minY=Math.min(minY,p.pos.y)}};
+ const controls=g.prefs.binds, orbit=controls.orbit;
+ const start=()=>{g.restart();g.locked=true;g.syncPause();tick(18)};
+ let noAuto=true;
+ for(const arena of ['town','forest','ramparts','aqueduct','airyard']){
+   for(const key of [controls.left,controls.right]){
+     g.arena=arena;start();
+     const c=g.engineers.trial;
+     const clean=c.kind==='nape'&&c.time===0 && !p.spears && g.titans.length===5;
+     minY=Infinity;
+     let hits=0;
+     for(let k=0;k<5;k++){
+       const prev=g.kills;
+       if(key===controls.right)I.mouse.m=I.mouse.mPressed=true;
+       else {I.keys.add(orbit);I.edge.add(orbit)}
+       I.keys.add(key);
+       for(let f=0;f<263&&!p.run.sweet;f++)tick(1);
+       noAuto&&=g.kills===prev;
+       if(p.run.ready){
+         I.mouse.l=I.mouse.lPressed=true;
+         tick(1);hits++;
+       }
+       I.clear();tick(34);
+       if(g.kills===prev)break;
+     }
+     routes.push(clean&&c.finished&&c.index===5&&p.run.best===5&&hits===5&&minY>3&&c.medal==='GOLD');
+     records.push([arena,key.slice(-1),c.index,p.run.best,Math.round(minY),c.medal]);
+   }
+ }
+ const saved=Object.keys(g.prefs.napeBests).length===5;
+ I.edge.add(controls.retryTrial);tick(3);
+ const reset=g.engineers.trial.time===0&&g.engineers.trial.index===0&&!p.run.chain&&!p.run.target&&!g.kills;
+ g.arena='town';start();
+ I.keys.add(orbit);I.edge.add(orbit);tick(120);
+ const h=p.hooks[p.run.hook],attached=h?.state==='attached'&&h.owner===p.run.target&&p.run.target?.alive;
+ I.keys.delete(orbit);I.keys.add(h?.side>0 ? controls.hookR : controls.hookL);tick(2);
+ const handoff=attached&&!p.run.target&&h.state==='attached';
+ I.clear();tick(1);
+ const free=!p.hooked&&!p.run.target;
+ start();
+ p.gas=1;I.keys.add(orbit);I.edge.add(orbit);tick(2);
+ const dry=!p.run.target&&p.gas===1;
+ g.exercise='flight';start();
+ const back=g.engineers.trial.points.length===8 && g.titans.length===0 && p.spears>=2;
+ g.prefs.napeBests=prior;
+ g.returnToMenu();
+ return {routes,records,saved,noAuto,reset,handoff,free,dry,back};
+})()`);
+const {routes,records,...airChecks}=aerial;
+const aerialOk=routes.length===10 && routes.every(Boolean) && Object.values(airChecks).every(Boolean);
+failed ||= !aerialOk;
+console.log(`${aerialOk ? 'PASS' : 'FAIL'} airborne chains    ${JSON.stringify(airChecks)}  ${routes.filter(Boolean).length}/10 courses`);
+if(!aerialOk) console.log(records);
+
 if (shotDir) {
   await run(`(() => { const g = window.game; g.mode = 'campaign'; g.returnToMenu(); g.step(1/60); g.post.render(g.elapsed); })()`);
   await snap('title');
@@ -851,6 +911,26 @@ if (shotDir) {
   })()`);
   await snap('marksman-trial');
   await run(`game.drill.exit()`);
+  await run(`document.querySelector('[data-exercise=nape]').click()`);
+  await snap('nape-run-menu');
+  await run(`(() => {
+    const g=game; g.arena='town'; __fresh('training',true);
+    for (let i=0;i<30;i++)g.step(1/60);
+    g.input.keys.add(g.prefs.binds.orbit);
+    for (let i=0;i<180&&!g.player.run.sweet;i++){g.step(1/60);g.input.endFrame()}
+    g.post.render(g.elapsed);
+  })()`);
+  await snap('orbit');
+  await run(`(() => {
+    const g=game;
+    g.input.mouse.lPressed=true;
+    g.step(1/60);
+    g.input.clear();g.cam.fp=false;
+    for(let i=0;i<28;i++)g.step(1/60);
+    g.post.render(g.elapsed);
+  })()`);
+  await snap('follow-through');
+  await run(`game.exercise='flight';game.returnToMenu();document.getElementById('openplay').click()`);
   await run(`(() => { document.getElementById('closedeploy').click(); document.getElementById('openstory').click(); })()`);
   await snap('storybook');
   await run(`(() => { document.getElementById('closestory').click(); document.getElementById('openmp').click(); })()`);

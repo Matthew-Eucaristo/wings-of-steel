@@ -30,7 +30,7 @@ export function projection(zone) {
 }
 function objective(g) {
   const e = g.engineers;
-  if (e.trial?.goal && g.mode === 'training') return [e.trial.goal, 'Next gate'];
+  if (e.trial?.goal && g.mode === 'training') return [e.trial.goal, e.trial.kind==='nape' ? 'Target' : 'Next gate'];
   if (e.rescue?.goal) return [e.rescue.goal, e.rescue.name];
   if (e.batteries?.goal) return [e.batteries.goal, e.batteries.name];
   if (e.signals?.goal) return [e.signals.goal, 'Signal tower'];
@@ -347,7 +347,8 @@ export class Atlas {
         line(...toMap(route.points[i - 1]), ...toMap(route.points[i]), i <= route.index ? '#558e92' : gold, 2);
       for (const [i, pt] of route.points.entries()) {
         const [x, y] = toMap(pt);
-        circle(x, y, 10, '#16202b', i < route.index ? '#558e92' : gold, 2);
+        const past=route.kind==='nape' ? !route.targets[i].alive : i<route.index;
+        circle(x, y, 10, '#16202b', past ? '#558e92' : gold, 2);
         text(x, y + 5, i + 1);
       }
     }

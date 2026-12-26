@@ -1,3 +1,4 @@
+import { ORBIT, bladeAccess } from './physics/orbit.ts';
 import { strongest, TRAUMA } from './combat/trauma.ts';
 import { EVADE, nearestStrike } from './combat/evade.ts';
 import * as THREE from 'three';
@@ -26,6 +27,8 @@ export class HUD {
       candLKey: $('cand-l-key'),
       candRKey: $('cand-r-key'),
       lock: $('lock'),
+      link: $('next-line'), linkText: $('next-line').querySelector('span'),
+      arc: $('orbit-meter'),
       locktxt: $('locktxt'),
       marks: $('marks'),
       pops: $('pops'),
@@ -142,6 +145,7 @@ export class HUD {
     $('radar-map-key').textContent=k('map');
     const helpItems = [
       [`<kbd>${k('hookL')}</kbd><kbd>${k('hookR')}</kbd> / <kbd>RMB</kbd>`, 'Left / Right / Dual Hooks'],
+      [`<kbd>${k('orbit')}</kbd> / <kbd>MMB</kbd>`, 'Hold to orbit · A / D choose side'],
       [`<kbd>${k('reel')}</kbd>`, 'Winch Reel / Jump / Wall-Kick'],
       [`<kbd>${k('boost')}</kbd>+<kbd>${k('forward')}${k('left')}${k('back')}${k('right')}</kbd>`, 'Momentum Boost & Steer'],
       [`<kbd>${k('back')}</kbd>+<kbd>${k('boost')}</kbd>`, 'Air Brake'],
@@ -354,7 +358,7 @@ export class HUD {
     const g = this.game, eng = g.engineers, e = this.el, p = g.player;
     const beacon = eng.signals?.goal;
     const op=eng.rescue || eng.batteries || eng.winches;
-    const gate = eng.trial?.goal || beacon || op?.goal;
+    const gate = (eng.trial?.kind!=='nape' && eng.trial?.goal) || beacon || op?.goal;
     const show = (eng.activeConvoy || !!gate) && !p.dead;
     e.objm.classList.toggle('hidden', !show);
     if (!show) return;
@@ -418,6 +422,7 @@ export class HUD {
     e.sight.classList.add('hidden');
     e.cross.classList.remove('emplaced');
     e.lock.style.display = 'none';
+    e.link.classList.add('hidden');
     e.candL.classList.add('hidden');
     e.candR.classList.add('hidden');
     e.depot.classList.add('hidden');
@@ -654,6 +659,7 @@ export class HUD {
     const mountedCannon = !activeShot && !!g.cannon?.mounted;
     const downedMate = !activeShot && !mountedCannon && sq?.members?.find((m) => m.downed);
     e.spearMini.classList.toggle('active', activeShot);
+    e.spearMini.classList.toggle('hidden',eng?.trial?.kind==='nape');
     e.spearAlert.classList.toggle('hidden', !activeShot && !nearCannon && !mountedCannon && !downedMate);
     if (activeShot) {
       this.setText(e.spearKeyAlert, 'spkey', formatKey(b.spear));
@@ -672,7 +678,13 @@ export class HUD {
     const trial = eng?.trial;
     e.trial.classList.toggle('hidden', !trial);
     e.squadBox.classList.toggle('hidden', !!trial || !sq || g.net.active);
-    if (trial) {
+    if (trial?.kind==='nape') {
+      const phase=trial.finished ? trial.medal : trial.started ? 'NAPE RUN' : 'READY';
+      this.setText(e.trialLabel,'trialLabel',phase+'  ·  '+trial.index+'/5');
+      this.setText(e.trialTime,'trialTime',clockTime(trial.result?.score ?? trial.time));
+      this.setText(e.trialBest,'trialBest',clockTime(trial.record?.score));
+      this.setText(e.trialRetry,'trialRetry',`[${formatKey(b.retryTrial)}] Retry   ·   Chain ×${p.run.best}   ·   ${p.run.perfects} perfect`);
+    } else if (trial) {
       const label=trial.finished ? trial.medal : trial.index ? 'IN FLIGHT' : 'READY';
       this.setText(e.trialLabel, 'trialLabel',label+'  ·  '+trial.index+'/'+trial.points.length);
       this.setText(e.trialTime,'trialTime',clockTime(trial.time));
@@ -743,7 +755,8 @@ export class HUD {
       e.hk[i].classList.toggle('on', on);
       const cEl = i === 0 ? e.candL : e.candR;
       const cand = p.cand[i];
-      if (!on && cand.ok && !p.dead && !focus) {
+      const nape = (cand.lockOwner || cand.collider?.owner);
+      if (!on && cand.ok && !p.dead && !focus && !p.run.target && (!nape || nape !== p.lock)) {
         const o = this.project(cand.point);
         if (o.z < 1 && o.x > 24 && o.x < innerWidth - 24 && o.y > 24 && o.y < innerHeight - 24) {
           cEl.classList.remove('hidden');
@@ -774,14 +787,30 @@ export class HUD {
     const aim = p.aim;
     e.cross.classList.toggle('ok', !!aim);
     e.cross.classList.toggle('flesh', !!(aim && aim.collider && aim.collider.owner));
-    this.setText(e.range, 'range', aim ? Math.round(aim.t) + 'm' : '');
+    this.setText(e.range, 'range', !p.run.target && aim ? Math.round(aim.t) + 'm' : '');
 
     if (this.hitmarkT > 0) {
       this.hitmarkT -= dt;
       if (this.hitmarkT <= 0) e.hitmark.className = '';
     }
 
-    if (p.lock) {
+    const run = p.run;
+    const next = run.next?.alive && !run.target && !p.dead && !p.grabbedBy && !mountedCannon ? run.next : null;
+    e.link.classList.toggle('hidden', !next);
+    if (next) {
+      const marker = this.project(next.nape.c);
+      let dx=marker.x-innerWidth*.5, dy=marker.y-innerHeight*.5;
+      if (marker.z>1) { dx=-dx; dy=-dy; }
+      let scale=Math.min(1,(innerWidth*.5-108)/Math.max(1,Math.abs(dx)),(innerHeight*.28)/Math.max(1,Math.abs(dy)));
+      if (marker.z>1) scale=Math.min((innerWidth*.5-108)/Math.max(1,Math.abs(dx)),(innerHeight*.28)/Math.max(1,Math.abs(dy)));
+      const edge=marker.z>1 || scale<1;
+      e.link.style.transform=`translate(${innerWidth*.5+dx*scale}px,${innerHeight*.5+dy*scale}px)`;
+      e.link.style.setProperty('--left', String(run.time/ORBIT.linkWindow));
+      e.link.classList.toggle('edge-link',edge);
+      e.link.style.setProperty('--angle', Math.atan2(dy,dx)+'rad');
+      this.setText(e.linkText,'linkText',`[${formatKey(b.orbit)}] CHAIN ×${run.chain+1}  ·  ${Math.round(p.pos.distanceTo(next.nape.c))} m`);
+    }
+    if (p.lock && p.lock !== next && !p.dead && !mountedCannon) {
       const o = this.project(p.lock.nape.c);
       if (o.z < 1) {
         e.lock.style.display = 'block';
@@ -792,21 +821,30 @@ export class HUD {
         this.setWidth(e.lockhp, 'lockhp', Math.max(0, (p.lock.hp / p.lock.napeHP) * 100));
         this.setWidth(e.lockarmor, 'lockarmor', p.lock.maxArmor ? (p.lock.armor / p.lock.maxArmor) * 100 : 0);
         const guarded = p.lock.guardT > 0;
+        const active=!!run.target;
+        const exposed=bladeAccess(p.lock,p.pos);
+        const orbitKey=formatKey(b.orbit);
+        const inReach=p.pos.distanceToSquared(p.lock.nape.c) <= ORBIT.reach**2;
+        e.lock.classList.toggle('bank',active);
+        e.lock.classList.toggle('sweet',run.sweet);
+        if (active) {
+          e.arc.style.setProperty('--travel',Math.round((1+run.rear)*50)+'%');
+          e.arc.style.transform=run.side<0?'scaleX(-1)':'';
+        }
         const weak = p.canExecute && !p.execLethal && !p.lock.isBoss;
-        e.lock.classList.toggle('exec', !armored && p.canExecute && !weak);
+        e.lock.classList.toggle('exec', !armored && p.canExecute && !weak && (!active || run.ready));
         e.lock.classList.toggle('weak', !armored && weak);
         this.setText(
           e.locktxt,
           'locktxt',
-          armored
-            ? `ARMOR [${formatKey(b.spear)}]`
-            : guarded
-              ? 'GUARDED!'
-              : !p.canExecute
-                ? 'NAPE'
-                : weak
-                  ? `NEED ${p.execNeedSpeed} m/s`
-                  : p.lock.isBoss && !p.execLethal ? '[LMB] STRIKE!' : '[LMB] EXECUTE!',
+          active && !run.ready ? (run.side>0?'ORBIT   ››':'‹‹   ORBIT') :
+          armored ? (active && !isGun && p.speed>20 ? '[LMB] BREAK ARMOR' : `ARMOR [${formatKey(b.spear)}]`) :
+          guarded && p.speed<19 ? 'GUARDED' :
+          isGun ? exposed ? '[LMB] NAPE' : inReach ? `[${orbitKey}] FLANK` : 'NAPE' :
+          !p.canExecute ? inReach && p.blade<=0 ? `[${formatKey(b.reloadBlade)}] BLADES` :
+            inReach ? `[${orbitKey}] ORBIT` : 'NAPE' :
+          weak ? `NEED ${p.execNeedSpeed} m/s` :
+          p.lock.isBoss && !p.execLethal ? '[LMB] STRIKE!' : run.sweet ? '[LMB] PERFECT CUT' : '[LMB] EXECUTE!',
         );
       } else e.lock.style.display = 'none';
     } else e.lock.style.display = 'none';
@@ -823,7 +861,7 @@ export class HUD {
     let mIdx = 0;
     for (let i = 0; i < g.titans.length; i++) {
       const t = g.titans[i];
-      if (!t.alive) continue;
+      if (!t.alive || t === next) continue;
       const m = this.marks[mIdx++];
       _v.copy(t.nape.c).project(g.cam.camera);
       const behind = _v.z > 1;

@@ -4,7 +4,7 @@ import { Wardrobe } from './wardrobe.js';
 import { PrecisionRange } from './range.js';
 import { sector, reinforcementSite } from './field.js';
 import { upgradesFor } from './combat/upgrades.js';
-import { course, findClearSpot } from './trials.js';
+import { clockTime, course, findClearSpot } from './trials.js';
 import { Atlas } from './atlas.js';
 import { bindPointer } from './controls.js';
 import { defaults, bindGraphics } from './graphics.js';
@@ -69,10 +69,15 @@ class Input {
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('mousedown', (e) => {
       if (!game.locked) return;
+      if (e.button === 1) {
+        e.preventDefault();
+        if (!this.mouse.m) this.mouse.mPressed = true;
+        this.mouse.m = true;
+      }
       if (e.button === 0) { this.buttonDown = this.mouse.l = true; this.mouse.lPressed = true; }
       if (e.button === 2) this.mouse.r = true;
     });
-    addEventListener('mouseup', (e) => { if (e.button === 0) this.buttonDown = this.mouse.l = false; if (e.button === 2) this.mouse.r = false; });
+    addEventListener('mouseup', (e) => { if (e.button === 0) this.buttonDown = this.mouse.l = false; if (e.button === 1) this.mouse.m = false; if (e.button === 2) this.mouse.r = false; });
     addEventListener('contextmenu', (e) => { if (game.locked) e.preventDefault(); });
     addEventListener('mousemove', (e) => { if (game.locked) { this.mouse.dx += e.movementX; this.mouse.dy += e.movementY; } });
   }
@@ -80,7 +85,7 @@ class Input {
     this.keys.clear();
     this.padActions.clear();
     this.padKeys.clear();
-    this.buttonDown = this.padSlash = this.mouse.l = this.mouse.r = false;
+    this.buttonDown = this.padSlash = this.mouse.l = this.mouse.m = this.mouse.r = false;
     this.endFrame();
   }
   pollGamepad(dt) {
@@ -100,6 +105,7 @@ class Input {
       if (ax[1] < -dead) nextA.add('forward'); if (ax[1] > dead) nextA.add('back');
       if (bt[6]?.value > 0.25) nextA.add('hookL'); if (bt[7]?.value > 0.25) nextA.add('hookR');
       if (bt[4]?.pressed || bt[5]?.pressed) nextA.add('boost');
+      if (bt[10]?.pressed) nextA.add('orbit');
       if (bt[0]?.pressed) nextA.add('reel');
       if (bt[1]?.pressed) nextA.add('hookMode');
       if (bt[3]?.pressed) nextA.add('reloadGas');
@@ -130,18 +136,20 @@ class Input {
   key(c) { return this.keys.has(c) || this.padKeys.has(c); }
   pressed(c) { return this.edge.has(c); }
   action(name) {
+    if (name === 'orbit' && this.mouse.m) return true;
     const code = this.game.prefs?.binds?.[name] || DEFAULT_BINDS[name];
     if (this.keys.has(code) || this.padActions.has(name)) return true;
     if (name === 'boost' && code === 'ShiftLeft' && this.keys.has('ShiftRight')) return true;
     return false;
   }
   actionPressed(name) {
+    if (name === 'orbit' && this.mouse.mPressed) return true;
     const code = this.game.prefs?.binds?.[name] || DEFAULT_BINDS[name];
     if (this.edge.has(code) || this.padEdge.has(name)) return true;
     if (name === 'boost' && code === 'ShiftLeft' && this.edge.has('ShiftRight')) return true;
     return false;
   }
-  endFrame() { this.edge.clear(); this.padEdge.clear(); this.mouse.lPressed = false; this.mouse.dx = this.mouse.dy = 0; }
+  endFrame() { this.edge.clear(); this.padEdge.clear(); this.mouse.lPressed = this.mouse.mPressed = false; this.mouse.dx = this.mouse.dy = 0; }
 }
 
 class Game {
@@ -183,6 +191,7 @@ class Game {
 
     this.scene = new THREE.Scene();
     this.mode = 'campaign';
+    this.exercise = 'flight';
     this.arena = 'town';
     this.yardSeed=RACE_SEED;
     this.weather = 'dusk';
@@ -278,7 +287,24 @@ class Game {
       document.getElementById('yard-options').classList.toggle('hidden', this.arena!=='airyard' || this.mode!=='endless');
       seed.value=this.yardSeed;
       const isCamp = this.mode === 'campaign';
-      document.getElementById('range-options').classList.toggle('hidden', this.mode !== 'training');
+      const training = this.mode==='training';
+      const cutting = training && this.exercise==='nape';
+      document.getElementById('trial-switch').classList.toggle('hidden',!training);
+      document.getElementById('nape-options').classList.toggle('hidden',!cutting);
+      document.getElementById('range-options').classList.toggle('hidden', !training || cutting);
+      document.getElementById('classes').classList.toggle('hidden',cutting);
+      document.getElementById('class-label').classList.toggle('hidden',cutting);
+      document.getElementById('start').textContent=cutting ? 'START NAPE RUN' : 'DEPLOY';
+      for (const btn of document.querySelectorAll('[data-exercise]')){
+        const on=btn.dataset.exercise===this.exercise;
+        btn.classList.toggle('selected',on);
+        btn.setAttribute('aria-pressed',String(on));
+      }
+      if (cutting) {
+        document.getElementById('run-orbit').textContent=formatKey(this.prefs.binds.orbit);
+        const rec=this.prefs.napeBests?.[this.arena];
+        document.getElementById('run-best').textContent=rec ? 'BEST '+clockTime(rec.score) : 'SCOUT · DUAL BLADES';
+      }
       document.getElementById('pane-campaign').classList.toggle('active', isCamp);
       document.getElementById('pane-arena').classList.toggle('active', !isCamp);
       document.querySelectorAll('#modes button').forEach((x) => {
@@ -336,6 +362,9 @@ class Game {
       optTut.textContent = `FIELD TUTORIAL: ${this.prefs.fieldTutorial ? 'ON' : 'OFF'}`;
       optTut.classList.toggle('toggle-on', !!this.prefs.fieldTutorial);
     };
+    for (const btn of document.querySelectorAll('[data-exercise]')){
+      btn.onclick=()=>{this.exercise=btn.dataset.exercise;renderDeployOptions();};
+    }
     this.renderDeployOptions = renderDeployOptions;
 
     document.getElementById('openplay').onclick = () => {
@@ -1071,6 +1100,7 @@ class Game {
     this.cam.computeAxes();
     this.cam.target.copy(this.player.pos);
     this.cam.killCam = 0;
+    this.cam.shoulder = .55;
     this.cam.execT = 0;
     this.cam.impactFov = 0;
     this.cam.trauma = 0;
@@ -1113,6 +1143,10 @@ class Game {
     this.hud.show(true);
     if (this.net.active) {
       this.net.start();
+      this.syncPause();
+      return;
+    }
+    if (this.engineers.trial?.kind==='nape') {
       this.syncPause();
       return;
     }
@@ -1338,13 +1372,15 @@ class Game {
       this.hud.hitmarker('kill');
       const lbl = source === 'pistol' ? 'PRECISION SHOT!' : source === 'counter' ? 'RETURN TO SENDER!' :
         source === 'cannon' ? 'DIRECT HIT!' : source === 'spear' ? 'THUNDER STRIKE!' :
-        p.speed > 40 ? 'LIGHTNING EXECUTION!' : p.spin > 0 ? 'SPIRAL SEVER!' : p.combo >= 3 ? 'UNSTOPPABLE!' : 'CLEAN SEVER!';
+        p.run.exit > .46 && p.run.chain > 1 ? 'AIR CHAIN ×' + p.run.chain + '!' :
+        p.run.exit > .46 && p.run.perfect ? 'PERFECT CUT!' : p.speed > 40 ? 'LIGHTNING EXECUTION!' : p.spin > 0 ? 'SPIRAL SEVER!' : p.combo >= 3 ? 'UNSTOPPABLE!' : 'CLEAN SEVER!';
       this.hud.toast(lbl, 1.15);
       this.hud.combo(p.combo);
       if (p.combo >= 3) this.audio.comboSting(p.combo);
       if (p.combo === 2) this.audio.samples?.say('hit');
       this.hud.killFeed(`<b>YOU</b> eliminated <em>${t.label}</em>${p.combo >= 2 ? ` · ${p.combo}×` : ''}`);
       this.stats.bestCombo = Math.max(this.stats.bestCombo, p.combo);
+      if (p.run.chain > 1) this.stats.bestAir = Math.max(this.stats.bestAir || 0, p.run.chain);
       if (melee) {
         this.triggerImpact(0.11, 0.008, 0.36, 0.18, 0.85);
         this.flash = 0.2;
@@ -1615,7 +1651,7 @@ class Game {
   statsHTML() {
     const s = this.stats, m = Math.floor(s.time / 60), sec = Math.floor(s.time % 60);
     const dist = Math.round(this.engineers.districtHP);
-    return `<span>Titans <b>${this.kills}</b></span><span>Squad Kills <b>${this.squadKills}</b></span><span>Phase <b>${this.wave}</b></span><span>District Integrity <b>${dist}%</b></span><span>Peak Speed <b>${Math.round(s.maxSpeed)} m/s</b></span><span>Best Streak <b>${s.bestCombo}×</b></span><span>Time <b>${m}:${String(sec).padStart(2, '0')}</b></span>`;
+    return `<span>Titans <b>${this.kills}</b></span><span>Squad Kills <b>${this.squadKills}</b></span><span>Phase <b>${this.wave}</b></span><span>District Integrity <b>${dist}%</b></span><span>Peak Speed <b>${Math.round(s.maxSpeed)} m/s</b></span><span>Best Streak <b>${s.bestCombo}×</b></span>${s.bestAir ? '<span>Air Chain <b>'+s.bestAir+'×</b></span>' : ''}<span>Time <b>${m}:${String(sec).padStart(2, '0')}</b></span>`;
   }
 
   victory() {
@@ -1805,7 +1841,7 @@ class Game {
       if (this.started) {
         let alive = 0;
         for (let i = 0; i < this.titans.length; i++) if (this.titans[i].alive) alive++;
-        const waves = this.story.allowWaves();
+        const waves = this.story.allowWaves() && this.engineers.trial?.kind!=='nape';
         const playing = waves && !this.player.dead && !this.won;
         const before = this.titans.length;
         if (playing) this.updateSpawns(dt, alive);

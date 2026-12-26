@@ -60,6 +60,8 @@ export class CannonController {
     this.game.cam.execT = 0;
     const p = this.game.player;
     for (const h of p.hooks) p.release(h, true);
+    p.run?.end();
+    p.run?.land();
     p.vel.set(0, 0, 0);
     p.lock = p.aim = null;
     p.charge = p.spin = p.impactT = 0;
