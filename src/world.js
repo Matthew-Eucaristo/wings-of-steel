@@ -1,3 +1,4 @@
+import { armoredShutter } from './winches.js';
 import {address,glaze} from './windows.js';
 import {applyProbes} from './irradiance.js';
 import { illuminate } from './climate.js';
@@ -491,7 +492,8 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
       this.sealGroup.add(brace);
       this.sealBlocks.push({ block, brace, targetY: th * (t + 0.5), braceY: th * (t + 1) - 0.3 });
     }
-    this.scene.add(this.sealGroup);
+    this.shutter = armoredShutter(gw, H * .52, T, R);
+    this.scene.add(this.sealGroup, this.shutter);
 
     gateway(this);
     for(const sign of [-1,1]) {
@@ -550,8 +552,12 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
     }
   }
 
-  setSealProgress(p) {
+  setSealProgress(p, steel = this.gateArmored) {
     const prog = clamp(p, 0, 1);
+    this.gateArmored = !!steel;
+    this.shutter.visible = this.gateArmored && prog > 0;
+    this.shutter.position.y = prog * WALL_H * .52;
+    this.sealGroup.visible = !this.gateArmored;
     const n = this.sealBlocks.length;
     for (let i = 0; i < n; i++) {
       const sb = this.sealBlocks[i];
@@ -1139,7 +1145,7 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
     }
     this.chunks.length = 0;
     this.debris.sync(this.chunks);
-    this.setSealProgress(0);
+    this.setSealProgress(0, false);
   }
 
   buildForest() {

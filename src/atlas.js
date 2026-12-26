@@ -34,6 +34,7 @@ function objective(g) {
   if (e.rescue?.goal) return [e.rescue.goal, e.rescue.name];
   if (e.batteries?.goal) return [e.batteries.goal, e.batteries.name];
   if (e.signals?.goal) return [e.signals.goal, 'Signal tower'];
+  if (e.winches?.goal) return [e.winches.goal,e.winches.name];
   if (e.wagon.visible) return [e.convoyPos, 'Engineer convoy'];
   const boss = g.titans.find((t) => t.alive && t.isBoss);
   if (boss) return [boss.nape.c, 'Boss'];
@@ -44,6 +45,11 @@ function fixes(g) {
     .map((d) => ({ pos: d.pos, name: d.name, color: depot }));
   if (g.engineers.batteries) for (const post of g.engineers.batteries.posts){
     if(post.hp && post!==g.engineers.batteries.priority) points.push({pos:post.pos,name:post.name+' gun',color:gold});
+  }
+  const drive=g.engineers.winches;
+  if(drive?.goal){
+    for(const post of drive.posts)if(post.travel<1&&post!==drive.priority)points.push({pos:post.point,name:post.name,color:gold});
+    points.push({pos:g.engineers.convoyPos,name:'Engineer convoy',color:gold});
   }
   const goal = objective(g);
   if (goal) points.unshift({ pos: goal[0], name: goal[1], color: gold, mission: true });

@@ -868,7 +868,7 @@ class Game {
   resetObjective() {
     const chapter=STORY_CHAPTERS[this.chapterIdx];
     const mission=chapter?.signals ? 'signals' : chapter?.rescue ? 'rescue' : chapter?.batteries ? 'batteries' : chapter?.convoy ? 'campaign' : 'endless';
-    this.engineers.reset(this.mode==='campaign' ? mission : this.mode);
+    this.engineers.reset(this.mode==='campaign' ? mission : this.mode, this.mode==='campaign' && !!chapter?.winches);
   }
 
   startSession(withCutscene = false, withTutorial = false) {
@@ -1255,6 +1255,10 @@ class Game {
     this.audio.comboSting(3);
     this.triggerImpact(0.24, 0.35, 0.45, 1, 0);
     if (this.mode === 'campaign' && this.wave >= this.maxWave) {
+      if(this.engineers.winches && !this.engineers.winches.ready){
+        this.hud.radio('DAX · The road is clear. Hook and reel the gold wheels to close the breach.');
+        return;
+      }
       if (this.engineers.activeConvoy) {
         const atGate = this.engineers.atGate;
         document.getElementById('obj').textContent = atGate
@@ -1630,7 +1634,7 @@ class Game {
     this.recordScore(rank);
     const next = STORY_CHAPTERS[this.chapterIdx + 1];
     document.getElementById('wintitle').textContent = `CHAPTER ${ch.num} CLEARED`;
-    document.getElementById('windesc').textContent = this.engineers.batteries ? 'The road is clear. '+this.engineers.batteries.status : this.engineers.rescue ? 'All three couriers are back at HQ. Their list gives the rescue team a place to start.' : this.engineers.signals ? 'All three beacons are alight. The last thirty refugees made it across.' : `${ch.title} — ${ch.subtitle}`;
+    document.getElementById('windesc').textContent = this.engineers.winches ? 'The iron seal is in place. Veya still has thirty names on her list.' : this.chapterIdx===0 ? 'A timber barricade buys the city one night. Three couriers are missing in the market.' : this.engineers.batteries ? 'The road is clear. '+this.engineers.batteries.status : this.engineers.rescue ? 'All three couriers are back at HQ. Their list gives the rescue team a place to start.' : this.engineers.signals ? 'All three beacons are alight. The last thirty refugees made it across.' : `${ch.title} — ${ch.subtitle}`;
     document.getElementById('winreward').textContent = firstClear ? `REWARD UNLOCKED · ${ch.unlockReward.label}` : '';
     document.getElementById('nextch').classList.toggle('hidden', !next);
     document.getElementById('nextch').textContent = next ? `NEXT: CH. ${next.num} ${next.title.toUpperCase()}` : '';

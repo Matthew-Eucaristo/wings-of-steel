@@ -787,6 +787,51 @@ const opsOk=Object.values(operations).every(Boolean);
 failed ||= !opsOk;
 console.log(`${opsOk?'PASS':'FAIL'} courier + guns     ${JSON.stringify(operations)}`);
 
+const gates = await run(`(()=>{
+ const g=window.game,p=g.player,down=g.input.keys,I=g.input;
+ g.mode='campaign';g.arena='town';g.chapterIdx=4;g.maxWave=5;
+ g.restart();g.locked=true;g.syncPause();
+ let minY=Infinity,track=false;
+ const tick=(frames)=>{for(let i=0;i<frames;i++){g.step(1/60);I.endFrame();if(track)minY=Math.min(minY,p.pos.y)}};
+ const e=g.engineers,d=e.winches;
+ g.wave=5;e.convoyPos.z=e.convoyTargetZ;tick(160);
+ const blocked= !g.won && e.sealProgress===.24&&!d.ready;
+ const activate=post=>{
+   const v=post.point.clone().sub(p.pos);
+   g.cam.yaw=Math.atan2(v.x,v.z);
+   g.cam.pitch=Math.atan2(v.y,Math.hypot(v.x,v.z));
+   g.cam.computeAxes();tick(2);
+   I.mouse.r=true;down.add(g.prefs.binds.reel);tick(10);
+   const cable=p.hooks.some(h=>h.winch===post);
+   tick(38);I.clear();tick(3);
+   return cable && post.travel===1;
+ };
+ p.pos.set(3,22,322);p.vel.set(0,0,0);
+ track=true;
+ const first=activate(d.posts[0]);
+
+ const second=activate(d.posts[1]);
+
+ track=false;
+ tick(248);
+ const victory=g.won && e.objectiveComplete && e.sealProgress===1;
+ const plate=g.world.shutter;
+ const shut=plate.visible&&!g.world.sealGroup.visible&&Math.abs(plate.position.y-g.world.gateCollision.planes[2][3])<.001;
+ const noLanding=minY>12;
+ g.restart();
+ const restart=e.winches===d && d.count===0 && !d.ready && !e.sealProgress&&!plate.visible;
+ p.pos.set(0,.92,387);p.vel.setScalar(0);
+ for (let i=0;i<100;i++){g.world.setSealProgress((i+1)*.01);p.collide(1/60)}
+ const ridesLift=p.grounded && Math.abs(p.pos.y-plate.position.y-.92)<.01;
+ g.chapterIdx=0;g.maxWave=3;g.restart();
+ const original=!e.winches&&!d.group.visible&&g.world.sealGroup.visible;
+ g.returnToMenu();
+ return {blocked,first,second,victory,restart,original,shut,noLanding,ridesLift};
+})()`);
+const gatesOk = Object.values(gates).every(Boolean);
+failed ||= !gatesOk;
+console.log(`${gatesOk ? 'PASS' : 'FAIL'} winches + shutter  ${JSON.stringify(gates)}`);
+
 if (shotDir) {
   await run(`(() => { const g = window.game; g.mode = 'campaign'; g.returnToMenu(); g.step(1/60); g.post.render(g.elapsed); })()`);
   await snap('title');

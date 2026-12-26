@@ -78,7 +78,7 @@ class Hook {
     this.joint = null;
     this.local = new THREE.Vector3();
     this.owner = null;
-    this.house = null;
+    this.house = this.winch = null;
     this.t = 0;
     this.tension = 0;
     this.cool = false;
@@ -87,7 +87,7 @@ class Hook {
     this.state = 'none';
     this.joint = null;
     this.owner = null;
-    this.house = null;
+    this.house = this.winch = null;
     this.len = 0;
     this.t = 0;
     this.tension = 0;
@@ -272,8 +272,21 @@ export class Player {
     out.ok = false;
     out.collider = null;
     out.lockOwner = null;
+    out.winch=null;
     const range = this.maxRange;
     const from = this.model.gearPos(side, _v2);
+
+    const drive=g.engineers?.winches;
+    if(drive && !drive.ready && g.story.allowWaves()){
+      const wheel=drive.acquire(from,cam.camera.position,cam.forward,g.world.col,range);
+      if(wheel){
+        out.winch=wheel;
+        out.ok=true;
+        out.surface='iron';
+        out.point.copy(wheel.point);
+        return;
+      }
+    }
 
     if (this.lock) {
       const aimAtStatic = this.aim && !this.aim.collider?.owner && this.aim.surface !== 'ground' && this.aim.t < 95;
@@ -377,7 +390,7 @@ export class Player {
     let surf = cand.surface;
     let lockOwn = cand.lockOwner;
 
-    if (this.hookMode === 'focus') {
+    if (this.hookMode === 'focus' && !cand.winch) {
       const other = this.hooks[1 - idx];
       if (other.state === 'fly' || other.state === 'attached') {
         const otherAnchor = this.anchorOf(other, _v3);
@@ -395,6 +408,7 @@ export class Player {
     h.t = 0;
     h.tip.copy(from);
     h.target.copy(targetPt);
+    h.winch=cand.winch || pairSource?.winch || null;
     h.joint = pairSource?.joint || null;
     h.owner = pairSource?.owner || lockOwn || null;
     h.house = pairSource?.house || col?.house || blockAt(col, targetPt);
@@ -426,7 +440,7 @@ export class Player {
     h.t = 0;
     h.joint = null;
     h.owner = null;
-    h.house = null;
+    h.house = h.winch = null;
     h.tension = 0;
     this.game.audio.hookRetract(h.side);
   }
@@ -573,7 +587,7 @@ export class Player {
     const want1 = inp.action('hookR') || inp.mouse.r;
     this.autoCycleT = Math.max(0, this.autoCycleT - dt);
     const autoCycleOn = g.prefs.autoCycle !== false;
-    if (autoCycleOn && this.hookMode === 'auto' && want0 && want1 && this.speed > 7 && this.autoCycleT <= 0 && (!this.lock || this.pos.distanceTo(this.lock.nape.c) > 85)) {
+    if (autoCycleOn && !this.hooks[0].winch && !this.hooks[1].winch && this.hookMode === 'auto' && want0 && want1 && this.speed > 7 && this.autoCycleT <= 0 && (!this.lock || this.pos.distanceTo(this.lock.nape.c) > 85)) {
       if (this.hooks[0].state === 'attached' && this.hooks[1].state === 'attached') {
         const mx = (inp.action('right') ? 1 : 0) - (inp.action('left') ? 1 : 0);
         const mz = (inp.action('forward') ? 1 : 0) - (inp.action('back') ? 1 : 0);

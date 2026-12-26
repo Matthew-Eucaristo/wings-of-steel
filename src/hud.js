@@ -353,7 +353,7 @@ export class HUD {
   updateObjective() {
     const g = this.game, eng = g.engineers, e = this.el, p = g.player;
     const beacon = eng.signals?.goal;
-    const op=eng.rescue || eng.batteries;
+    const op=eng.rescue || eng.batteries || eng.winches;
     const gate = eng.trial?.goal || beacon || op?.goal;
     const show = (eng.activeConvoy || !!gate) && !p.dead;
     e.objm.classList.toggle('hidden', !show);
@@ -523,6 +523,14 @@ export class HUD {
       ctx.fillRect(-2.5,-2.5,5,5);ctx.strokeRect(-5,-5,10,10);
       ctx.restore();
     } else if (eng?.wagon.visible) {
+      if(eng.winches){
+        for(const post of eng.winches.posts){
+          const [x,y]=toR(post.point.x,post.point.z);
+          ctx.strokeStyle=post.travel===1?'#56eed1':'#ffce51';
+          ctx.lineWidth=1.5;
+          ctx.beginPath();ctx.arc(x,y,3.6,0,Math.PI*2);ctx.stroke();
+        }
+      }
       const [sx, sy] = toR(eng.convoyPos.x, eng.convoyPos.z);
       ctx.fillStyle = eng.pinned ? '#ff4d3a' : '#ffd97a';
       ctx.fillRect(sx - 3.5, sy - 3.5, 7, 7);
@@ -705,7 +713,7 @@ export class HUD {
         e.engWrap.classList.toggle('hidden', eng.mode !== 'campaign');
         if (eng.mode === 'campaign') {
           const atGate = eng.atGate;
-          this.setText(e.englbl, 'elbl', eng.pinned ? 'PINNED' : atGate ? 'SEALING' : 'CONVOY');
+          this.setText(e.englbl, 'elbl', eng.pinned ? 'PINNED' : atGate ? eng.winches&&!eng.winches.ready&&eng.sealProgress>=eng.winches.cap ? 'PULL WINCH' : 'SEALING' : 'CONVOY');
           const pct = atGate ? Math.round(eng.sealProgress * 100) : Math.round(((eng.convoyPos.z - 52) / (eng.convoyTargetZ - 52)) * 100);
           this.setWidth(e.engb, 'engb', pct);
           e.engBar.classList.toggle('pinned', eng.pinned);

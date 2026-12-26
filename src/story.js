@@ -462,7 +462,7 @@ export class Story {
       $('obj').textContent = g.arena === 'aqueduct' ? 'Defend the aqueduct against incoming waves.' : 'Defend Halvard District against escalating Titan waves.';
     } else {
       $('wave').textContent = g.wave ? `PHASE ${g.wave} / ${g.maxWave}` : STORY_CHAPTERS[g.chapterIdx].title.toUpperCase();
-      $('obj').textContent = g.engineers.mode === 'campaign' ? 'Escort the Engineer Convoy until the South Gate is sealed.' : STORY_CHAPTERS[g.chapterIdx].subtitle;
+      $('obj').textContent = STORY_CHAPTERS[g.chapterIdx].subtitle;
     }
   }
 

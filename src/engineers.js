@@ -1,3 +1,4 @@
+import { Windlasses } from './winches.js';
 import { artillery } from './entities/ordnance.js';
 import { batteryAim, canEngage } from './combat/artillery.ts';
 import { engineer, animateEngineer, reinforceWagon } from './entities/crew.js';
@@ -134,8 +135,15 @@ export class Engineers {
     this.ringsCleared = 0;
   }
 
-  reset(mode = 'campaign') {
+  reset(mode = 'campaign', permanent=false) {
     this.mode = mode;
+    if(permanent){
+      this.drive??=new Windlasses(this.group);
+      this.drive.reset();
+      this.drive.pose(0);
+    }
+    this.winches=permanent?this.drive:null;
+    if(this.drive)this.drive.group.visible=permanent;
     if(mode==='rescue') {
       this.runners??=new RescueTeam(this.game.world,this.group);
       this.runners.reset();
@@ -184,11 +192,12 @@ export class Engineers {
     }
     if (mode === 'training') this.spawnTrainingCourse();
     else this.clearRings();
-    this.game.world.setSealProgress(this.signals ? 1 : 0);
+    this.game.world.setSealProgress(this.signals ? 1 : 0, !!this.signals || permanent);
   }
 
   get atGate() { return this.convoyPos.z >= this.convoyTargetZ - .01; }
   get objectiveComplete() {
+    if(this.winches && !this.winches.ready)return false;
     if(this.batteries)return !this.batteries.lost;
     if(this.rescue)return this.rescue.done;
     if (this.signals) return this.signals.done;
@@ -377,7 +386,8 @@ export class Engineers {
       }
     }
 
-    if (!this.activeConvoy) return;
+    if(!this.activeConvoy)return;
+    this.winches?.update(g,dt);
 
     let threatCount = 0;
     for (let i = 0; i < g.titans.length; i++) {
@@ -409,8 +419,11 @@ export class Engineers {
         const moveSpd = (clear ? 17 : 6.2) * boost;
         this.convoyPos.z = Math.min(this.convoyTargetZ, this.convoyPos.z + moveSpd * dt);
         if (this.atGate) {
-          g.hud.radio('We’re at the gate. Cover the engineers while they seal the breach!');
-          document.getElementById('obj').textContent = 'Protect the gate. Stay within 32 m to speed up repairs.';
+          if(this.winches && !this.winches.ready)g.hud.radio('DAX · We need both wheels wound. Hook and reel the gold rings above the gate!');
+          else {
+            g.hud.radio('DAX · At the gate. Keep them off us!');
+            document.getElementById('obj').textContent = 'Protect the gate. Stay within 32 m to speed up repairs.';
+          }
         }
         this.walkT += dt * Math.min(17,moveSpd*2.2);
         this.steamT=(this.steamT||0)-dt;
@@ -423,7 +436,7 @@ export class Engineers {
         this.walkT += dt * 5 * boost;
         const waveCap = clear ? 1 : Math.min(.94, g.wave / g.maxWave);
         const rate = (clear ? .21 : .032) * boost;
-        this.sealProgress = Math.min(waveCap, this.sealProgress + rate * dt);
+        this.sealProgress = Math.min(waveCap,this.winches?.cap??1,this.sealProgress + rate * dt);
         g.world.setSealProgress(this.sealProgress);
         if (Math.random() < dt * 6) {
           _v.set((Math.random() - 0.5) * 18, 4 + this.sealProgress * 22, 382);
