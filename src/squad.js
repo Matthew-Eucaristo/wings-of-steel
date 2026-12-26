@@ -262,7 +262,7 @@ export class Squad {
         return;
       }
       if (r.result === 'armor-break') {
-        g.vfx.armorShatter(t.nape.c, m.vel);
+        g.vfx.armorShatter(t.nape.c, m.vel, t);
         g.audio.armorShatter(t.nape.c);
         g.hud.radio('CPL. DAX: Thunder Spear landed — nape armor shattered! Move in!');
       } else {
@@ -275,7 +275,7 @@ export class Squad {
     if (t.type === 'armored' && t.armor > 0) {
       const r = t.hit('nape', 145, t.nape.c, m.vel, 0, { heavy: true });
       if (r.result === 'armor-break') {
-        g.vfx.armorShatter(t.nape.c, m.vel);
+        g.vfx.armorShatter(t.nape.c, m.vel, t);
         g.audio.armorShatter(t.nape.c);
         g.hud.radio(`${m.name.toUpperCase()}: Armored nape cracked open! Finish it!`);
       } else if (t.legCut <= 0 && Math.random() < 0.7) {

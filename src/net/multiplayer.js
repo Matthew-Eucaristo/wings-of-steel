@@ -223,7 +223,7 @@ export class MultiplayerClient {
       if(t.alive && (t.armor>s.armor || t.hp>s.hp)) t.hitFlash=1;
       if(t.alive && t.armor>0 && s.armor===0) {
         t.stagger();
-        g.vfx.armorShatter(t.nape.c,axis);
+        g.vfx.armorShatter(t.nape.c,axis,t);
       }
       t.armor=s.armor;
       if(t.napePlateMesh) t.napePlateMesh.visible=s.armor>0;

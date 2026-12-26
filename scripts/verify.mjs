@@ -132,8 +132,13 @@ await run(`(() => {
 const cases = {
   'kill 3rd person': `__fresh('campaign', false); const t = __titan('normal', 60, 14); g.player.pos.copy(t.nape.c).add(new THREE.Vector3(0, 0.4, -6)); g.player.vel.set(0, 0, 30); g.cam.yaw = 0; g.cam.pitch = -0.05; g.step(1/60); g.input.mouse.l = true; g.input.mouse.lPressed = true; return { ...__frames(45), kills: g.kills };`,
   'kill 1st person': `__fresh('campaign', true); const t = __titan('normal', 60, 14); g.player.pos.copy(t.nape.c).add(new THREE.Vector3(0, 0.4, -6)); g.player.vel.set(0, 0, 30); g.cam.yaw = 0; g.cam.pitch = -0.05; g.step(1/60); g.input.mouse.l = true; g.input.mouse.lPressed = true; return { ...__frames(45), kills: g.kills };`,
-  'limb cut': `__fresh(); const t = __titan('tank', 60, 18); const a = t.parts.find(p => p.part === 'arm'); g.player.pos.copy(a.a).add(new THREE.Vector3(0, 0, -1.2)); g.input.mouse.l = true; g.input.mouse.lPressed = true; return __frames(30);`,
-  'armor + spear blast': `__fresh(); const t = __titan('armored', 60, 20); g.player.pos.copy(t.nape.c).add(new THREE.Vector3(0, 1, -9)); g.explode(t.nape.c.clone()); return __frames(30);`,
+  'limb cut': `__fresh(); const t = new g.TitanClass(g,new THREE.Vector3(0,0,60),{height:18,type:'tank',instant:true,seed:710});
+     t.heading=t.root.rotation.y=0;t.update(.016);g.titans.push(t);
+     const a=t.parts.find(p=>p.part==='arm'&&p.side===-1);g.player.pos.copy(a.b).add(new THREE.Vector3(-1.3,0,-1.4));
+     g.cam.yaw=.45;g.cam.pitch=.23;g.input.mouse.l=g.input.mouse.lPressed=true;
+     const r=__frames(30);return {...r,severed:t.armCut[0]>0&&!t.elbows[0].visible&&t.elbows[1].visible};`,
+  'armor + spear blast': `__fresh(); const t = __titan('armored', 60, 20); g.player.pos.copy(t.nape.c).add(new THREE.Vector3(0, 1, -9)); g.explode(t.nape.c.clone());
+     const r=__frames(30);return {...r,broken:t.armor===0&&!t.napePlateMesh.visible&&g.vfx.fragments.metal.mesh.count===8};`,
   'gunslinger shot': `__fresh(); g.player.applyClass('gunslinger', true); const t = __titan('normal', 60, 14); g.player.pos.copy(t.nape.c).add(new THREE.Vector3(0, 0.2, -16)); g.cam.yaw = 0; g.cam.pitch = 0; g.step(1/60); g.input.mouse.l = true; g.input.mouse.lPressed = true; const r = __frames(18); return { ...r, ammo: g.player.pistols.ammo };`,
   'parkour roll': `__fresh(); g.player.pos.set(0, 5, 22); g.player.vel.set(0, -32, 8); g.input.keys.add('ControlLeft'); const r = __frames(20); g.input.keys.clear(); return { ...r, hp: Math.round(g.player.hp), rolled: g.player.parkour.rollAnimT > 0 };`,
   'warhammer spikes': `__fresh(); const t = __titan('warhammer', 55, 20); g.shifters.castWarhammerSpikes(t, g.player.pos.clone().add(new THREE.Vector3(12, 0, 12))); const r = __frames(25); return { ...r, spikes: g.shifters.spikes.length };`,
@@ -145,6 +150,8 @@ let failed = false;
 for (const [name, body] of Object.entries(cases)) {
   const r = await run(`(() => { const g = window.game; ${body} })()`);
   let ok = r.maxBlack < 0.05 && r.minAvg > 0.25 && (!('kills' in r) || r.kills >= 1);
+  if (name === 'limb cut') ok &&= r.severed;
+  if (name === 'armor + spear blast') ok &&= r.broken;
   if (name === 'hard landing') ok &&= r.hp < 100 && r.hp > 50 && !r.dead;
   if (name === 'gunslinger shot') ok &&= r.ammo < 12;
   if (name === 'parkour roll') ok &&= r.hp === 100 && r.rolled;
@@ -964,6 +971,8 @@ if (shotDir) {
   })()`);
   await snap('marksman-trial');
   await run(`game.drill.exit()`);
+  await run(`document.querySelector('[data-exercise=duel]').click()`);
+  await snap('crown-duel-menu');
   await run(`document.querySelector('[data-exercise=nape]').click()`);
   await snap('nape-run-menu');
   await run(`(() => {

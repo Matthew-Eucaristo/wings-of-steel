@@ -1,3 +1,4 @@
+import { Fragments } from './fragments.js';
 import * as THREE from 'three';
 import { Particles, Ribbon, ShockwavePool } from './particles.js';
 import { smokeSprite, glowSprite } from './textures.js';
@@ -27,6 +28,13 @@ export class VFX {
     this.add = new Particles(scene, { max: 2600, texture: glow, additive: true, lit: false, fog });
     this.blood = new Particles(scene, { max: 2000, texture: glow, lit: true, fog });
     this.waves = new ShockwavePool(scene, 32);
+    this.fragments=new Fragments(scene);
+    // Keep a constant light count. Toggling visibility per hit would recompile
+    // every PBR program at the exact moment a strike connects.
+    this.light = new THREE.PointLight(0xffba78,0,12,2);
+    this.light.name='Local strike light';
+    this.flareTime=0;
+    scene.add(this.light);
     this.bladeAura = new THREE.Color('#7ac8ff');
     this.cables = [0, 1].map(() => new Ribbon(scene, 24, { steel:true, color:0x8198a1, color2:0x1b2027, opacity: 1, fog }));
     this.trails = [0, 1].map(() => new Ribbon(scene, 16, { color: 0xe6f6ff, color2: 0x7ac4ff, additive: true, opacity: 0.92, fog }));
@@ -156,7 +164,18 @@ export class VFX {
       this.add.spawn(p, _d, { life: rand(0.15, 0.45), size0: rand(0.06, 0.14), size1: 0.01, color: col, colorEnd: SPARK_E, alpha: 1, drag: 2, buoy: -2, stretch: 0.03, fadeIn: 0.0 });
     }
   }
+  illuminate(p,size,col) {
+    if(!this.game.prefs.quality || this.game.prefs.comfort)return;
+    const brightness=Math.min(69,size*size*2.85);
+    if(this.light.intensity > brightness)return;
+    this.light.color.set(col);
+    this.light.position.copy(p);
+    this.light.distance=Math.min(19,6+size*2.1);
+    this.flarePower = this.light.intensity=brightness;
+    this.flareTime = this.flareSpan = Math.min(.214,.08+size*.025);
+  }
   flash(p, size = 3, col = SLASH) {
+    this.illuminate(p,size,col);
     this.add.spawn(p, _d.set(0, 0, 0), { life: 0.11, size0: size * 0.65, size1: size * 1.45, color: col, alpha: 0.85, drag: 0, fadeIn: 0 });
   }
   slashArc(pos, quat, scale = 2.6, col = null) {
@@ -177,10 +196,11 @@ export class VFX {
     const n = dir && dir.lengthSq() > 1e-4 ? _v.copy(dir).normalize() : _v.set(0, 0, 1);
     this.waves.spawn(pos, n, { s0: radius * 0.18, s1: radius, dur, color: col, arc: false });
   }
-  armorShatter(p, dir) {
+  armorShatter(p, dir, t) {
     this.sparks(p, 32, ARMOR_C);
     this.impactRing(p, dir, 6.5, ARMOR_C, 0.24);
-    this.debris(p, 11, 12);
+    if(t?.neck)this.fragments.breakGuard(t.neck);
+    this.illuminate(p,3.45,ARMOR_C);
     for (let i = 0; i < 16; i++) {
       _d.set(rand(-1, 1), rand(-0.2, 1.2), rand(-1, 1)).normalize().multiplyScalar(rand(6, 18));
       this.smoke.spawn(p, _d, { life: rand(0.5, 1.1), size0: 0.35, size1: 1.4, color: ARMOR_C, colorEnd: ARMOR_E, alpha: 0.55, drag: 2.2, buoy: -1.5, fadeIn: 0.02 });
@@ -244,36 +264,7 @@ export class VFX {
   }
 
   debris(p, n = 10, power = 8) {
-    this._debris ||= { pool: [], live: [] };
-    const D = this._debris;
-    if (!this.debrisGeo) this.debrisGeo = new THREE.BoxGeometry(1, 1, 1);
-    if (!this.debrisMats) {
-      this.debrisMats = [
-        new THREE.MeshStandardMaterial({ color: 0x7a6a55, roughness: 0.95 }),
-        new THREE.MeshStandardMaterial({ color: 0x4a3424, roughness: 0.92 }),
-        new THREE.MeshStandardMaterial({ color: 0x8a8078, roughness: 0.9 }),
-      ];
-    }
-    for (let i = 0; i < n; i++) {
-      let item = D.pool.pop();
-      if (!item) {
-        const m = new THREE.Mesh(this.debrisGeo, this.debrisMats[i % 3]);
-        m.castShadow = true;
-        this.game.scene.add(m);
-        item = { m, v: new THREE.Vector3(), rv: new THREE.Vector3(), t: 0 };
-      }
-      const m = item.m;
-      m.material = this.debrisMats[i % 3];
-      m.visible = true;
-      m.position.set(p.x + rand(-1, 1), p.y + rand(0, 2), p.z + rand(-1, 1));
-      const sc = rand(0.15, 0.85);
-      m.scale.set(sc * rand(0.6, 1.6), sc, sc * rand(0.6, 1.6));
-      m.rotation.set(rand(0, 6), rand(0, 6), rand(0, 6));
-      item.v.set(rand(-1, 1), rand(0.4, 1.4), rand(-1, 1)).multiplyScalar(power * rand(0.5, 1.2));
-      item.rv.set(rand(-6, 6), rand(-6, 6), rand(-6, 6));
-      item.t = rand(2.0, 3.2);
-      D.live.push(item);
-    }
+    this.fragments.debris(p,n,power);
   }
 
   clear() {
@@ -296,30 +287,18 @@ export class VFX {
       this.limbPool.push(this.limbs[i]);
     }
     this.limbs.length = 0;
-    if (this._debris) {
-      for (let i = this._debris.live.length - 1; i >= 0; i--) {
-        const d = this._debris.live[i];
-        d.m.visible = false;
-        this._debris.pool.push(d);
-      }
-      this._debris.live.length = 0;
-    }
+    this.fragments.reset();
+    this.light.intensity = this.flareTime = 0;
   }
 
   update(dt, rdt) {
     const g = this.game, p = g.player, cam = g.cam.camera;
     const wind = g.world.windDir;
     const vfxDt = lerp(dt, rdt, 0.68);
-    if (this._debris) {
-      for (let i = this._debris.live.length - 1; i >= 0; i--) {
-        const d = this._debris.live[i];
-        d.t -= dt;
-        d.v.y -= 22 * dt;
-        d.m.position.addScaledVector(d.v, dt);
-        d.m.rotation.x += d.rv.x * dt; d.m.rotation.y += d.rv.y * dt; d.m.rotation.z += d.rv.z * dt;
-        if (d.m.position.y < 0.2) { d.m.position.y = 0.2; d.v.multiplyScalar(0.3); d.rv.multiplyScalar(0.4); }
-        if (d.t <= 0) { d.m.visible = false; this._debris.pool.push(d); this._debris.live.splice(i, 1); }
-      }
+    this.fragments.update(dt,g.world.col);
+    if(this.flareTime>0){
+      this.flareTime = Math.max(0,this.flareTime - vfxDt);
+      this.light.intensity=this.flarePower*(this.flareTime/this.flareSpan)**2;
     }
     for (let i = this.limbs.length - 1; i >= 0; i--) {
       const lm = this.limbs[i];

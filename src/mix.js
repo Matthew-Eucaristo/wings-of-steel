@@ -30,6 +30,10 @@ export function bootCue(surface, index) {
 }
 
 export function encounterMix(game, active) {
-  if (!active || game.mode === 'training' || game.net.active || game.won || game.player.dead) return false;
+  if (!active || game.net.active || game.won || game.player.dead) return false;
+  if (game.mode === 'training') {
+    const c = game.engineers?.trial;
+    return c?.kind === 'duel' && c.started && !c.finished;
+  }
   return game.titans.some((t) => t.alive && t.isBoss);
 }

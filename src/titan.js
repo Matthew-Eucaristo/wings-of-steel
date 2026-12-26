@@ -1,3 +1,4 @@
+import { neckGuard } from './entities/plate.js';
 import { trackingRate } from './combat/approach.ts';
 import { buildHand, poseHand } from './entities/grasp.js';
 import { sculptFace, poseFace } from './entities/visage.js';
@@ -227,9 +228,7 @@ export class Titan {
     this.napeScar = napeScar;
     keepSet.add(napeScar);
     if (this.maxArmor > 0) {
-      const np = mk(new THREE.BoxGeometry(1.15, 1.05, 0.46), S.armor, neck);
-      np.position.set(0, 0.42, -0.46);
-      np.rotation.x = 0.18;
+      const np=neckGuard(neck);
       this.napePlateMesh = np;
       keepSet.add(np);
     }
@@ -277,7 +276,7 @@ export class Titan {
     }
     mergeStaticMeshes(root, keepSet);
     const shadowMats = new Set([mat, S.armor, S.rock]);
-    root.traverse((o) => { if (o.isMesh) o.castShadow = shadowMats.has(o.material); });
+    root.traverse((o) => { if (o.isMesh) o.castShadow = o===this.napePlateMesh || shadowMats.has(o.material); });
     kit(this);
     this.batches=batchSentinel(this,keepSet);
     this.distanceMesh = buildSentinel(this);

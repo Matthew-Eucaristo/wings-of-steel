@@ -1402,7 +1402,7 @@ class Game {
       this.engineers.onNearKill(point);
       t.root.updateMatrixWorld();
     } else if (result === 'armor-break') {
-      this.vfx.armorShatter(point, dir);
+      this.vfx.armorShatter(point, dir, t);
       this.audio.armorShatter(point);
       this.audio.samples?.say('armor');
       this.hud.pop(point, 'ARMOR BROKEN!', 'kill');

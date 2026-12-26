@@ -280,7 +280,7 @@ export class Engineers {
     } else if (target.armor > 0) {
       const r = target.hit('nape', dmg, aimPt, _v2.set(0, 0, -1), 0, { explosive: true });
       if (r.result === 'armor-break') {
-        g.vfx.armorShatter(aimPt, _v2.set(0, 1, 0));
+        g.vfx.armorShatter(aimPt, _v2.set(0, 1, 0), target);
         g.audio.armorShatter(aimPt);
         g.hud.pop(aimPt, 'ARMOR SHATTERED!', 'kill');
         g.hud.radio('GARRISON ARTILLERY: Armored Titan nape plating shattered! Move in!');
