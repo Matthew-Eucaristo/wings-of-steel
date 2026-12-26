@@ -41,7 +41,7 @@ export class FrameBudget {
   target(requested) {
     return this.panel ? Math.min(requested, this.panel) : requested;
   }
-  adjust(dt, requested, current) {
+  adjust(dt, requested, current, gpuSeconds = null) {
     if (!(dt > 0) || dt > 0.75) {
       this.reset();
       return current;
@@ -62,12 +62,19 @@ export class FrameBudget {
     const misses = this.slow / this.frames;
     this.frames = this.window = this.cost = this.slow = 0;
     if (this.panel && load < 0.8 && this.panel < requested) this.panel = 0;
+    // A late CPU or display refresh with plenty of GPU headroom is not
+    // fixed by throwing pixels away. Conversely, avoid buying a higher
+    // scale while the GPU is already very close to its deadline. The
+    // optional measurement must agree with actual missed refreshes.
+    const gpu = gpuSeconds > 0 ? gpuSeconds / limit : null;
+    const headroom = gpu === null || gpu < 0.85;
+    const over = load > 1.125 || misses > 0.15;
     let direction = 0;
-    if (load > 1.125 || misses > 0.15) {
+    if (over && (gpu === null || gpu >= 0.73)) {
       this.stable = 0;
       this.waitToRaise = 4;
       direction = load > 1.55 ? -0.15 : load > 1.25 ? -0.1 : -0.05;
-    } else if (load < 1.045 && misses < 0.045 && this.waitToRaise === 0) {
+    } else if (headroom && load < 1.045 && misses < 0.045 && this.waitToRaise === 0) {
       if (++this.stable >= 3) {
         direction = 0.05;
         this.stable = 0;

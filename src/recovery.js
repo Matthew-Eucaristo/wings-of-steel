@@ -98,6 +98,7 @@ export function launch(Game) {
   canvas.addEventListener('webglcontextlost', (event) => {
     event.preventDefault();
     game.contextLost = true;
+    game.gpuTimer.lost();
     game.replay?.close(false);
     game.unlock();
     if (game.drill.session) game.drill.exit();
@@ -115,6 +116,7 @@ export function launch(Game) {
   canvas.addEventListener('webglcontextrestored', () => {
     clearTimeout(timer);
     try {
+      game.gpuTimer.restore();
       game.world.bakeEnvironment();
       game.post.air.uniforms.tSun.value = null;
       game.post.air.uniforms.tAmbient.value = null;

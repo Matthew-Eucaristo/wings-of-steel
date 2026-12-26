@@ -2,9 +2,8 @@ import { Arms } from './arms.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { RadiancePyramid, DisplayTransform } from './bloom.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 
 import { AtmospherePass } from './atmosphere.js';
@@ -114,10 +113,9 @@ export class Post {
     this.view.clear = false;
     this.view.clearDepth = true;
     this.composer.addPass(this.view);
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.24, 0.5, 1.05);
-    for (const target of this.bloomTargets()) target.depthBuffer = false;
+    this.bloom = new RadiancePyramid();
     this.composer.addPass(this.bloom);
-    this.composer.addPass(new OutputPass());
+    this.composer.addPass(new DisplayTransform(this.bloom));
     this.grade = new ShaderPass(GradeShader);
     this.composer.addPass(this.grade);
     this.fxaa = new ShaderPass(FXAAShader);
@@ -129,8 +127,7 @@ export class Post {
     this.resize();
   }
   bloomTargets() {
-    return [this.bloom.renderTargetBright,
-      ...this.bloom.renderTargetsVertical, ...this.bloom.renderTargetsHorizontal];
+    return this.bloom.targets;
   }
   configure(prefs, quality) {
     this.dirty = true;
@@ -170,7 +167,6 @@ export class Post {
     // The composer uses physical pixels. Fractional dimensions such as
     // 1365 × 0.65 would otherwise resize the depth texture on each frame.
     this.composer.setSize(w, h);
-    this.bloom.resolution.set(w, h);
     this.u.uRes.value.set(w, h);
     this.fxaa.material.uniforms.resolution.value.set(1 / w, 1 / h);
   }

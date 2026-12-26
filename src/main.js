@@ -1,6 +1,7 @@
 import { objective } from './locale/mission.js';
 import { chapter, place, sky, outcomes, falls, tactics } from './locale/archive.js';
 import { Interface, clientLanguage, ui, toggle } from './locale/interface.js';
+import { GpuTimer } from './gpuTimer.js';
 import { FrameBudget, drawingRatio } from './frameBudget.js';
 import ForgeWorker from './entities/forge.worker.js?worker&inline';
 import { RigLibrary } from './entities/rigLibrary.js';
@@ -211,6 +212,7 @@ class Game {
     const canvas = document.getElementById('c');
     const renderer = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }));
     this.frameBudget = new FrameBudget();
+    this.gpuTimer = new GpuTimer(renderer.getContext());
     this.adaptiveScale = 1;
     renderer.setDrawingBufferSize(innerWidth, innerHeight, this.drawingRatio());
     renderer.info.autoReset = false;
@@ -1019,6 +1021,7 @@ class Game {
     this.staticFrame = false;
     this.hud.stats.reset();
     this.frameBudget.reset();
+    this.gpuTimer.reset();
     this.wardrobe?.leave();
     document.getElementById('customize').classList.add('hidden');
     document.getElementById('deploy').classList.add('hidden');
@@ -1264,6 +1267,7 @@ class Game {
     this.staticFrame = false;
     this.hud.stats.reset();
     this.frameBudget.reset();
+    this.gpuTimer.reset();
     this.world.applyAtmosphere(this.weather||'dusk');
     this.won = false;
     this.endless = this.mode === 'endless';
@@ -1894,6 +1898,7 @@ class Game {
     this.prefs.quality = q;
     this.adaptiveScale = 1;
     this.frameBudget.reset();
+    this.gpuTimer.reset();
     this.updateScale();
     this.post.configure(this.prefs, q);
     this.world.sun.castShadow = q > 0 && this.prefs.shadows;
@@ -1916,6 +1921,7 @@ class Game {
   updateScale(force = false) {
     const ratio = this.drawingRatio();
     if (!force && ratio === this.post.maxPR && ratio === this.renderer.getPixelRatio()) return;
+    this.gpuTimer.reset();
     this.post.maxPR = ratio;
     this.renderer.setDrawingBufferSize(innerWidth, innerHeight, ratio);
     this.post.resize();
@@ -1945,11 +1951,12 @@ class Game {
     }
     if (paused !== this.staticFrame) {
       this.frameBudget.reset();
+      this.gpuTimer.reset();
       this.hud.stats.reset();
     }
     this.staticFrame = paused;
     if (!paused && this.started && this.locked && this.prefs.dynamicScale && !this.story.active) {
-      const scale = this.frameBudget.adjust(raw, this.prefs.targetFPS, this.adaptiveScale);
+      const scale = this.frameBudget.adjust(raw, this.prefs.targetFPS, this.adaptiveScale, this.gpuTimer.seconds);
       if (scale !== this.adaptiveScale) { this.adaptiveScale = scale; this.updateScale(); }
     }
     if (this.locked && this.input.pressed('KeyG')) { this.setQuality((this.quality + 2) % 3, true); savePrefs(this.prefs); }
@@ -1960,7 +1967,11 @@ class Game {
       this.input.endFrame();
     }
     if (this.replay.active) { this.replay.frame(0); return; }
-    this.post.render(this.elapsed);
+    const measure = !paused && this.started && this.locked && !this.story.active &&
+      (this.prefs.dynamicScale || this.prefs.showFps);
+    if (measure) this.gpuTimer.begin(raw);
+    try { this.post.render(this.elapsed); }
+    finally { this.gpuTimer.end(); }
     if (!paused) this.hud.performance(raw, this.renderer);
   }
 

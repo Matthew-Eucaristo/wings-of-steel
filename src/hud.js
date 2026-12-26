@@ -677,9 +677,10 @@ export class HUD {
     if (!sample) return;
     const { calls, triangles } = renderer.info.render;
     const { width, height } = renderer.domElement;
+    const gpu = this.game.gpuTimer.seconds;
     const low = sample.low === null ? '' : '  ·  1% LOW ' + sample.low;
     fps.textContent = [
-      sample.fps+' FPS'+low, sample.ms+' MS', width+'×'+height,
+      sample.fps+' FPS'+low, sample.ms+' MS'+(gpu ? '  ·  GPU '+(gpu*1000).toFixed(1)+' MS' : ''), width+'×'+height,
       calls+' DRAWS', Math.round(triangles/1000)+'K TRI'
     ].join('  ·  ');
   }
