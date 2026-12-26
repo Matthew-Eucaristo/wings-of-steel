@@ -332,21 +332,32 @@ kbd{display:inline-block;min-width:20px;padding:1px 5px;margin-right:3px;border:
 #cap h3{font-family:Cinzel,serif;font-weight:800;font-size:clamp(26px,3.2vw,38px);letter-spacing:7px;color:#f6e2b0}
 #cap p{font:600 clamp(18px,1.6vw,24px)/1.35 var(--label);letter-spacing:.35px;color:#fffbf6;margin-top:7px;text-shadow:0 1px 4px #000}
 #skip{position:fixed;right:4vw;bottom:3.5vh;font-size:13px;opacity:.75;z-index:16}
-#tut{position:fixed;left:18px;top:96px;width:316px;padding:12px 15px;background:linear-gradient(90deg,rgba(10,12,15,.88),rgba(10,12,15,.55));border:1px solid rgba(255,228,170,.16);border-left:2.5px solid #c59a4f;backdrop-filter:blur(5px);pointer-events:none;text-shadow:0 1px 2px #000;z-index:10}
-#tut.in{animation:tin .38s cubic-bezier(.2,.8,.2,1)}
+#tut{--ribbon:#f1c06e;position:fixed;z-index:10;left:18px;top:96px;width:clamp(236px,24vw,336px);padding:13px 18px 13px 16px;background:linear-gradient(112deg,#081727f5,#102435e3);border-left:3px solid var(--ribbon);box-shadow:inset 0 1px #b6dbff3a;clip-path:polygon(0 0,100% 0,100% calc(100% - 13px),calc(100% - 13px) 100%,0 100%);pointer-events:none}
+#tut.in{animation:tin .24s cubic-bezier(.2,.8,.2,1)}
 @keyframes tin{from{opacity:0;transform:translateX(-18px)}}
-#tut small{letter-spacing:3.5px;font-size:10.5px;color:#c9b089}
-#tut h3{font-family:Cinzel,serif;font-size:18px;letter-spacing:2px;margin:2px 0 5px}
-#tut p{font-size:13.5px;line-height:1.4}
-#tut b.g{color:#7dffbf}
-#tut b.r{color:#ff7a66}
-#tut .dots{display:flex;gap:5px;margin:9px 0 5px}
-#tut .dots i{width:20px;height:4px;background:rgba(255,255,255,.2)}
-#tut .dots i.d{background:#c59a4f}
-#tut .dots i.c{background:#f6e2b0}
-#tut em{font-size:11.5px;opacity:.65;font-style:normal}
-#tut.done{border-left-color:#7dffbf}
-#tut.done h3::after{content:'  ✓';color:#7dffbf}
+#tut header{display:flex;justify-content:space-between;font-size:12px;color:var(--ribbon);font-weight:700;letter-spacing:.18em}
+#tut h3{font-family:Cinzel,serif;font-size:clamp(16px,1.38vw,21px);letter-spacing:.015em;margin:5px 0 6px;line-height:1.22;color:#f5f4ec}
+#tut p{font-size:clamp(15px,1.22vw,18px);font-weight:600;line-height:1.37;color:#dfebf4;min-height:2.74em}
+#tut kbd{font-family:inherit;letter-spacing:.04em;background:#102235;border:1px solid #afc7d791;border-radius:3px;padding:0 .37em;display:inline-block;font-size:.88em;line-height:1.25;font-weight:700;color:#f6f8ff;white-space:nowrap}
+#tut p kbd{background:#ffe6ae;color:#18212a;border-color:#ffdaa1}
+#tut .dots{display:flex;gap:4px;margin:11px 0 10px}
+#tut .dots i{flex:1;height:3px;background:#c2d2ec42;transform:skew(-32deg)}
+#tut .dots i.d,#tut.done .dots i.c{background:#70e8cc}
+#tut .dots i.c{background:var(--ribbon)}
+#tut footer{display:flex;gap:6px;align-items:center;color:#d3dfeb;font-weight:600;font-size:14px}
+#tut footer kbd+ kbd{margin-left:10px}
+#tut.now{--ribbon:#ffdb74;background:linear-gradient(115deg,#452d14f7,#231f18ed)}
+#tut.now p{color:var(--ribbon);font-weight:700}
+#tut.done{--ribbon:#70e8cc}
+#tut.done h3::after{content:'  ✓';color:var(--ribbon)}
+#hud:has(#help:not(.hidden))~#tut,body:has(#paused:not(.hidden),#settings:not(.hidden)) #tut{display:none}
+@media (max-height:610px),(max-width:950px){
+ #tut{top:78px;padding:8px 12px 8px 11px;left:12px;width:232px}
+ #tut header,#tut footer{font-size:12px}
+ #tut .dots{margin:7px 0}
+ #tut h3{font-size:16px;margin-block:3px}
+ #tut p{font-size:14px}
+}
 
 @media (max-width:1100px){
   #left-stack{width:190px}
@@ -439,9 +450,6 @@ kbd{display:inline-block;min-width:20px;padding:1px 5px;margin-right:3px;border:
 .up-card b{font-size:15px}
 .up-card small{font-size:13.5px}
 .up-card kbd{display:inline-grid;place-content:center;width:21px;color:#16121a;background:var(--gold);border:0;box-shadow:none;border-radius:2px;padding:2px;font-size:14px;font-weight:700;margin:0 3px 3px 0}
-#tut{background:linear-gradient(108deg,#0c111bf0,#10161fc7);box-shadow:0 6px 28px #0004}
-#tut p{font-size:15px}
-#tut em{opacity:.91}
 @media(max-height:670px){
   #top{padding-top:7px}
   #toast{top:calc(100% + 2px);padding:5px 18px}

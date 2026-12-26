@@ -133,6 +133,7 @@ export class HUD {
   }
 
   syncBindHints() {
+    if (this.game.story?.school) this.game.story.school.binds=null;
     const b = this.game.prefs?.binds || {};
     const k = (act) => formatKey(b[act]);
     const e = this.el;
@@ -296,6 +297,10 @@ export class HUD {
     if (danger && danger.seconds < seconds) {
       const key = (name) => formatKey(g.prefs.binds[name]);
       const ready = danger.seconds <= EVADE.timing;
+      if (!ready && g.mode === 'campaign' && !g.stats.evadeWarning) {
+        g.audio.dialogue.say('sidestep');
+        g.stats.evadeWarning = g.audio.dialogue.key === 'sidestep';
+      }
       const binding = g.input.padActions.size ? 'LB + STICK' : key('boost') + ' + ' + key('left') + '/' + key('right');
       const attack = danger.attacker.state === 'reach' ? 'GRAB' : danger.attacker.state.toUpperCase();
       this.setText(el.firstElementChild, 'incoming', (ready ? 'EVADE' : attack) + '  ·  ' + binding);
@@ -365,7 +370,8 @@ export class HUD {
     const g = this.game, eng = g.engineers, e = this.el, p = g.player;
     const beacon = eng.signals?.goal;
     const op=eng.rescue || eng.batteries || eng.winches;
-    const gate = (!eng.trial?.bladesOnly && eng.trial?.goal) || beacon || op?.goal;
+    const lesson = g.story.school;
+    const gate = lesson ? lesson.guide : (!eng.trial?.bladesOnly && eng.trial?.goal) || beacon || op?.goal;
     const show = (eng.activeConvoy || !!gate) && !p.dead;
     e.objm.classList.toggle('hidden', !show);
     if (!show) return;
@@ -383,7 +389,7 @@ export class HUD {
     e.objm.style.left = sx + 'px';
     e.objm.style.top = (gate ? Math.max(96,sy - 36) : sy) + 'px';
     e.objm.classList.toggle('alert', !!(eng.pinned||eng.batteries?.priority?.danger));
-    this.setText(e.objtxt, 'objtxt', (op?.goal ? op.name.toUpperCase()+' · ' : beacon ? eng.signals.name.toUpperCase()+' LIGHT · ' : gate ? (eng.ringsCleared === 0 ? 'START ' : 'GATE ' + (eng.ringsCleared + 1) + ' · ') : eng.pinned ? 'CONVOY PINNED ' : 'CONVOY ') + dist + 'm');
+    this.setText(e.objtxt, 'objtxt', (lesson ? (g.prefs.subtitles === 'id' ? 'SASARAN ' : 'TARGET ') : op?.goal ? op.name.toUpperCase()+' · ' : beacon ? eng.signals.name.toUpperCase()+' LIGHT · ' : gate ? (eng.ringsCleared === 0 ? 'START ' : 'GATE ' + (eng.ringsCleared + 1) + ' · ') : eng.pinned ? 'CONVOY PINNED ' : 'CONVOY ') + dist + 'm');
   }
 
   toast(text, dur = 1.6) {
@@ -674,7 +680,7 @@ export class HUD {
     const mountedCannon = !activeShot && !!g.cannon?.mounted;
     const downedMate = !activeShot && !mountedCannon && sq?.members?.find((m) => m.downed);
     e.spearMini.classList.toggle('active', activeShot);
-    e.spearMini.classList.toggle('hidden',!!eng?.trial?.bladesOnly);
+    e.spearMini.classList.toggle('hidden',!!eng?.trial?.bladesOnly || !!g.story.school);
     e.spearAlert.classList.toggle('hidden', !activeShot && !nearCannon && !mountedCannon && !downedMate);
     if (activeShot) {
       this.setText(e.spearKeyAlert, 'spkey', formatKey(b.spear));
@@ -692,7 +698,7 @@ export class HUD {
 
     const trial = eng?.trial;
     e.trial.classList.toggle('hidden', !trial);
-    e.squadBox.classList.toggle('hidden', !!trial || !sq || g.net.active);
+    e.squadBox.classList.toggle('hidden', !!trial || !sq || g.net.active || !!g.story.school);
     const rival = !!trial && !trial.bladesOnly;
     e.gap.classList.toggle('hidden', !rival);
     if (rival) {
@@ -902,7 +908,7 @@ export class HUD {
           e.arc.style.transform=run.side<0?'scaleX(-1)':'';
         }
         const weak = p.canExecute && !p.execLethal && !p.lock.isBoss;
-        const attack=g.input.padActions.size ? '[X]':'[LMB]';
+        const attack=g.input.padActions.size || g.input.padSlash ? '[X]':'[LMB]';
         e.lock.classList.toggle('exec', !armored && p.canExecute && !weak && (!active || run.ready));
         e.lock.classList.toggle('weak', !armored && weak);
         this.setText(
@@ -975,7 +981,7 @@ export class HUD {
     this.setText(
       e.left,
       'left',
-      g.net.active ? g.net.roomCode+'  ·  '+(g.net.peers.size+1)+' ONLINE'+ (g.net.dueling ? '' : '  ·  '+aliveCount+' TARGETS LEFT')
+      g.story.school ? '' : g.net.active ? g.net.roomCode+'  ·  '+(g.net.peers.size+1)+' ONLINE'+ (g.net.dueling ? '' : '  ·  '+aliveCount+' TARGETS LEFT')
         : g.mode === 'training'
         ? (trial?.finished ? 'RUN COMPLETE' : '')
         : eng?.rescue?.pending && !aliveCount && !queued

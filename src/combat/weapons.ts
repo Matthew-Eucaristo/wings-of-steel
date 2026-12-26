@@ -127,6 +127,10 @@ export function firePistolShot(player: any) {
     const speedBonus = clamp(player.speed * 2.8, 0, 120);
     const baseDmg = Math.round(((isNape ? 165 : 115) + speedBonus) * player.mods.damageBonus);
     const r = t.hit(isNape ? 'nape' : part, baseDmg, hit.point.clone(), _dir, hit.collider.side || 0, { heavy: player.speed > 26 });
+    const run = player.run;
+    if (r.result === 'kill' && isNape && !player.grounded && run?.target === t && run.ready) {
+      player.exitStrike(t, run.side, player.speed, run.sweet, run.sweet);
+    }
     g.onStrike(t, r.result, r.armorDmg || r.dealt || baseDmg, hit.point.clone(), 'pistol');
   } else if (hit?.collider?.house) {
     g.world.damageHouse(hit.collider.house, hit.point, _dir, 24);

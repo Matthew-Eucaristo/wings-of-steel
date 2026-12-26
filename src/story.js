@@ -2,13 +2,12 @@ import { subtitle, chapterTitle } from './dialogue.js';
 import { setGape } from './entities/visage.js';
 import { briefing } from './briefing.js';
 import { Crossing } from './entities/crossing.js';
-import { confine } from './field.js';
-import { findClearSpot } from './trials.js';
+import { FieldSchool } from './fieldSchool.js';
 import { STORY_CHAPTERS } from './progression.js';
 import { WALL_R } from './world.js';
 import * as THREE from 'three';
 import { Titan } from './titan.js';
-import { clamp, lerp, formatKey, savePrefs } from './util.js';
+import { clamp, lerp, savePrefs } from './util.js';
 
 const $ = (id) => document.getElementById(id);
 const V = (a) => new THREE.Vector3(...a);
@@ -34,51 +33,12 @@ const CROSSING = [
   [3.93,8.1,'VEYA', 'sister'],
 ];
 
-function makeSteps(g) {
-  const k = (act) => formatKey(g.prefs?.binds?.[act]);
-  return [
-    {
-      title: 'Survey the District',
-      hint: 'Move the <kbd>MOUSE</kbd> to scan the rooftops and horizons.',
-      check: (s) => s.lookAmt > 480,
-    },
-    {
-      title: 'Fire ODM Grapples',
-      hint: `Aim at a building and hold <kbd>${k('hookL')}</kbd> / <kbd>${k('hookR')}</kbd> or <kbd>RMB</kbd> (dual cables).`,
-      check: (s, p) => p.hooked,
-    },
-    {
-      title: 'Winch Reel & Pendulum Swing',
-      hint: `Hold <kbd>${k('reel')}</kbd> while anchored to winch forward and build swing speed.`,
-      check: (s) => s.reelT > 0.55,
-    },
-    {
-      title: 'Chain Rooftop Swings',
-      hint: 'Release and re-hook <b>2×</b> in the air. Let go on gold for a faster slingshot.',
-      check: (s) => s.airAttach >= 2,
-    },
-    {
-      title: 'Momentum Vector Boost',
-      hint: `While swinging, hold <kbd>${k('boost')}</kbd> + steer to amplify and curve your momentum.`,
-      check: (s) => s.gasT > 0.4 || s.dashed,
-    },
-    {
-      title: g.player.combatStyle === 'pistols' ? 'Hit the Nape' : 'Sever the Nape',
-      hint: g.player.combatStyle === 'pistols'
-        ? `Swing behind the target. Hold <kbd>LMB</kbd> to fire at the nape and tap <kbd>${k('reloadBlade')}</kbd> to reload.`
-        : `Aim at a Titan. Hold <kbd>${k('orbit')}</kbd> to swing behind it. Click <kbd>LMB</kbd> when the nape turns gold.`,
-      enter: (st) => st.spawnTutorialTitan(),
-      check: (s, p, gm) => gm.kills >= 1,
-    },
-  ];
-}
-
 export class Story {
   constructor(game) {
     this.game = game;
     this.phase = 'title';
     this.wantTutorial = false;
-    this.steps = [];
+    this.school = null;
     this.el = { bars: $('bars'), cap: $('cap'), fade: $('fade'), skip: $('skip'), tut: $('tut') };
   }
   get active() { return this.phase==='briefing' || this.phase === 'intro' || this.phase === 'approach' || this.phase === 'crossing'; }
@@ -98,11 +58,11 @@ export class Story {
       }
       this.introTitans = [];
     }
-    this.practiceTarget = null;
+    this.school = null;
     if(this.crossing)this.crossing.group.visible=false;
     this.phase = phase;
     this.t = 0; this.breached = false; this.colGone = false; this.cap = null;
-    this.step = -1; this.doneT = 0; this.s = null; this.endYaw = undefined;
+    this.endYaw = undefined;
     g.cam.override = null; g.cam.fovOverride = null;
     g.world.breachPlug.visible = phase === 'title';
     this.el.bars.classList.remove('on');
@@ -369,58 +329,21 @@ export class Story {
   }
 
   startTutorial() {
-    this.phase = 'tut'; this.step = -1;
-    this.steps = makeSteps(this.game);
-    this.s = { lookAmt: 0, reelT: 0, airAttach: 0, gasT: 0, dashed: false, prevAtt: 0 };
-    this.el.tut.classList.remove('hidden');
-    $('wave').textContent = 'FIELD TRAINING';
-    this.next();
+    this.phase = 'tut';
+    this.school = new FieldSchool(this.game, this.el.tut);
   }
 
-  next() {
-    this.step++;
-    if (this.step >= this.steps.length) { this.finishTutorial(); return; }
-    const st = this.steps[this.step];
-    this.el.tut.innerHTML = `<small>TRAINING ${this.step + 1}/${this.steps.length}</small><h3>${st.title}</h3><p>${st.hint}</p>` +
-      `<div class="dots">${this.steps.map((_, i) => `<i class="${i < this.step ? 'd' : i === this.step ? 'c' : ''}"></i>`).join('')}</div><em><kbd>ENTER</kbd> Skip Training</em>`;
-    this.el.tut.classList.remove('done'); void this.el.tut.offsetWidth; this.el.tut.classList.add('in');
-    $('obj').textContent = 'Training: ' + st.title;
-    if (st.enter) st.enter(this);
-    this.doneT = 0;
-  }
-
-  spawnTutorialTitan() {
-    const g = this.game, p = g.player;
-    const f = g.cam.forwardFlat;
-    const desired = new THREE.Vector3(p.pos.x + f.x * 48, 0, p.pos.z + f.z * 48);
-    confine(desired,g.arena,44);
-    const pos = findClearSpot(g.world,desired.setY(4.5),4.2,true,g.arena).setY(0);
-    const ti = new Titan(g, pos, { height: 9.5, instant: true, passive: true });
-    ti.heading = ti.wanderH = Math.atan2(pos.x - p.pos.x, pos.z - p.pos.z);
-    ti.root.rotation.y = ti.heading;
-    ti.updateHitboxes();
-    this.practiceTarget = ti;
-    g.titans.push(ti);
-    g.audio.roar(pos, 9.5, 0.9);
-  }
-
-  retireTutorial() {
+  finishTutorial(skipped) {
     const g = this.game;
-    if (this.practiceTarget?.alive) {
-      const i = g.titans.indexOf(this.practiceTarget);
-      if (i >= 0) { this.practiceTarget.dispose(); g.titans.splice(i,1); }
-    }
-    this.practiceTarget = null;
+    this.school = null;
+    g.clearTransientState();
+    g.stats = { maxSpeed: 0, bestCombo: 0, time: 0 };
+    g.resetObjective();
+    this.toPlay(false);
     g.prefs.fieldTutorial = false;
     savePrefs(g.prefs);
-  }
-
-  finishTutorial() {
-    const g = this.game;
-    this.retireTutorial();
-    this.el.tut.classList.add('hidden');
     g.hud.toast('OPERATION LIVE<br><span>' + STORY_CHAPTERS[g.chapterIdx].subtitle + '</span>', 2.4);
-    this.toPlay(false);
+    if (!skipped) g.audio.dialogue.say('flyHome', true);
   }
 
   toPlay(quick) {
@@ -483,8 +406,6 @@ export class Story {
     }
   }
 
-  onDash() { if (this.s) this.s.dashed = true; }
-
   update(rdt) {
     const g = this.game, inp = g.input;
     if(this.phase==='briefing')return this.updateBriefing(rdt);
@@ -525,29 +446,6 @@ export class Story {
       if (t >= END_T || skip) this.endIntro();
       return;
     }
-    if (this.phase === 'tut' && g.started && !g.player.dead) {
-      const p = g.player, s = this.s;
-      if (inp.pressed('Enter')) {
-        this.retireTutorial();
-        this.toPlay(false);
-        g.hud.toast('<span style="font-size:18px">Training skipped — Operation live!</span>', 1.3);
-        return;
-      }
-      s.lookAmt += Math.abs(inp.mouse.dx) + Math.abs(inp.mouse.dy);
-      const att = p.attachedCount;
-      if (att && inp.action('reel')) s.reelT += rdt;
-      if (p.grounded) s.airAttach = 0;
-      else if (att > s.prevAtt) s.airAttach++;
-      s.prevAtt = att;
-      if (inp.action('boost')) s.gasT += rdt;
-      if (this.doneT > 0) {
-        this.doneT -= rdt;
-        if (this.doneT <= 0) this.next();
-      } else if (this.steps[this.step]?.check(s, p, g)) {
-        this.el.tut.classList.add('done');
-        g.audio.click();
-        this.doneT = this.step === this.steps.length - 1 ? 1.1 : 0.75;
-      }
-    }
+    if (this.school && g.started && !g.player.dead) this.school.update(rdt);
   }
 }

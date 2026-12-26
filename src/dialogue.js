@@ -91,8 +91,76 @@ const operations = {
   lastGun: [42.65, 46.23, 'One gun down. Protect the other!', 'Satu meriam hancur. Lindungi yang tersisa!'],
 };
 
+const coach = {
+  aimHigh: [
+    0.12,
+    3.61,
+    'See that giant? Hook high, just below the head.',
+    'Lihat raksasa itu? Kaitkan kabel tepat di bawah kepalanya.',
+  ],
+  holdLine: [
+    3.97,
+    7.42,
+    'Hold the line. Let it swing you round.',
+    'Tahan kabelnya. Biarkan ayunanmu membawamu ke belakang.',
+  ],
+  waitGold: [
+    7.72,
+    11.41,
+    'Wait for gold. Then cut across the nape.',
+    'Tunggu tanda emas. Lalu tebas tengkuknya.',
+  ],
+  catchNext: [
+    11.79,
+    15.13,
+    'Good! Catch the next one before you land!',
+    'Bagus! Sambar yang satu lagi sebelum mendarat!',
+  ],
+  twinCable: [15.63, 19.43, 'Pick a rooftop. Fire both cables.', 'Bidik atap. Tembakkan kedua kabel.'],
+  reelIn: [
+    19.78,
+    23.7,
+    'Reel in. Use the gas to build speed.',
+    'Tarik kabelnya. Pakai gas untuk menambah kecepatan.',
+  ],
+  letGo: [
+    24.08,
+    27.87,
+    'Let go at the bottom. Feel that lift?',
+    'Lepas di titik terendah. Terasa dorongannya?',
+  ],
+  fireNape: [
+    28.54,
+    32.45,
+    'Behind the neck. Keep firing as you pass.',
+    'Bidik tengkuknya. Terus tembak sambil melintas.',
+  ],
+  flyHome: [
+    32.94,
+    36.6,
+    'You’ve got it. Now bring them home.',
+    'Kamu sudah siap. Sekarang bawa mereka pulang.',
+  ],
+  tryAgain: [
+    37.05,
+    40.74,
+    'Lost the angle? Release, and hook again.',
+    'Sudutnya meleset? Lepas, lalu kaitkan lagi.',
+  ],
+  otherSide: [41.02, 45.16, 'Other side! The armor’s gone!', 'Sisi satunya! Zirahnya sudah hancur!'],
+  doubleCut: [45.4, 49.31, 'Two in one swing. That’s how it’s done.', 'Dua dalam sekali ayun. Begitu caranya.'],
+  sidestep: [49.82, 53.5, 'Incoming! Cut left or right, now!', 'Awas! Mengelak ke kiri atau kanan, sekarang!'],
+  loaded: [54.05, 57.77, 'Those guns are still loaded. Use them.', 'Pistolmu masih terisi. Gunakan!'],
+  sendBack: [
+    58.24,
+    62.27,
+    'Catch the rock with your blades. Send it back.',
+    'Tangkis batunya dengan pedang. Pantulkan balik.',
+  ],
+};
+
 export const lines = new Map();
-for (const [track, entries] of Object.entries({ command, operations, veya })) {
+for (const [track, entries] of Object.entries({ command, operations, veya, coach })) {
   for (const [key, [start, end, en, id]] of Object.entries(entries)) {
     lines.set(key, { track, start, duration: end - start, en, id });
   }
@@ -106,6 +174,8 @@ export function subtitle(key, language) {
 
 export function voiceName(key, language) {
   switch (lines.get(key)?.track) {
+    case 'coach':
+      return 'RHEA';
     case 'operations':
       return 'DAX';
     case 'veya':

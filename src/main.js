@@ -120,6 +120,10 @@ class Input {
       if (bt[13]?.pressed) nextA.add('spear');
       if (bt[15]?.pressed) nextA.add('command');
       if (bt[9]?.pressed) nextK.add('Escape');
+      if (this.game.story.school || this.game.mode==='training') {
+        if (bt[11]?.pressed) nextA.add('retryTrial');
+        if (this.game.story.school && bt[8]?.pressed) nextK.add('Enter');
+      }
       if (this.game.pendingUpgrades) {
         if (bt[14]?.pressed) nextK.add('Digit1');
         if (bt[13]?.pressed) { nextA.delete('spear'); nextK.add('Digit2'); }
@@ -993,7 +997,10 @@ class Game {
   }
 
   spawnBoulder(from, targetPos, radius = 1.4, source = null) {
-    this.audio.dialogue.say('incoming');
+    if (source && this.mode === 'campaign' && !this.stats.rockWarning && this.player.combatStyle !== 'pistols') {
+      this.audio.dialogue.say('sendBack');
+      this.stats.rockWarning = this.audio.dialogue.key === 'sendBack';
+    } else this.audio.dialogue.say('incoming');
     if (!this.boulderGeo) this.boulderGeo = new THREE.DodecahedronGeometry(1, 1);
     if (!this.boulderMat) this.boulderMat = new THREE.MeshStandardMaterial({ color: '#6e655a', roughness: 0.94 });
     let b = this.boulderPool.pop();
@@ -1133,6 +1140,7 @@ class Game {
     this.pendingUpgrades = null;
     this.hud.showUpgrades(null);
     this.input.clear();
+    this.world.col.dynamics.length = 0;
     this.audio.dialogue.cancel();
     this.kills = 0;
     this.squadKills = 0;
@@ -1162,6 +1170,7 @@ class Game {
     this.cam.target.copy(this.player.pos);
     this.cam.killCam = 0;
     this.cam.shoulder = .55;
+    this.cam.roll = this.cam.fpRoll = this.cam.fpKick = this.cam.swayYaw = this.cam.swayPitch = 0;
     this.cam.execT = 0;
     this.cam.impactFov = 0;
     this.cam.trauma = 0;
@@ -1435,14 +1444,15 @@ class Game {
       this.audio.flesh(point, true);
       this.hud.pop(point, dmg, 'kill');
       this.hud.hitmarker('kill');
-      const lbl = source === 'pistol' ? 'PRECISION SHOT!' : source === 'counter' ? 'RETURN TO SENDER!' :
+      const lbl = source === 'pistol' ?
+        (p.run.exit > .46 && p.run.chain > 1 ? 'AIR SHOT ×' + p.run.chain + '!' : 'PRECISION SHOT!') : source === 'counter' ? 'RETURN TO SENDER!' :
         source === 'cannon' ? 'DIRECT HIT!' : source === 'spear' ? 'THUNDER STRIKE!' :
         p.run.exit > .46 && p.run.chain > 1 ? 'AIR CHAIN ×' + p.run.chain + '!' :
         p.run.exit > .46 && p.run.perfect ? 'PERFECT CUT!' : p.speed > 40 ? 'LIGHTNING EXECUTION!' : p.spin > 0 ? 'SPIRAL SEVER!' : p.combo >= 3 ? 'UNSTOPPABLE!' : 'CLEAN SEVER!';
       this.hud.toast(lbl, 1.15);
       this.hud.combo(p.combo);
       if (p.combo >= 3) this.audio.comboSting(p.combo);
-      if (p.combo === 2) this.audio.dialogue.say('hit');
+      if (p.combo === 2 && !this.story.school) this.audio.dialogue.say(p.run.chain >= 2 ? 'doubleCut' : 'hit');
       this.hud.killFeed(`<b>YOU</b> eliminated <em>${t.label}</em>${p.combo >= 2 ? ` · ${p.combo}×` : ''}`);
       this.stats.bestCombo = Math.max(this.stats.bestCombo, p.combo);
       if (p.run.chain > 1) this.stats.bestAir = Math.max(this.stats.bestAir || 0, p.run.chain);
@@ -1462,7 +1472,7 @@ class Game {
     } else if (result === 'armor-break') {
       this.vfx.armorShatter(point, dir, t);
       this.audio.armorShatter(point);
-      this.audio.dialogue.say('armor');
+      this.audio.dialogue.say(p.run.opening && this.mode!=='training' ? 'otherSide' : 'armor');
       this.hud.pop(point, 'ARMOR BROKEN!', 'kill');
       this.hud.hitmarker('kill');
       this.hud.toast(p.run.opening===t ?
@@ -1681,7 +1691,7 @@ class Game {
     }
     return n;
   }
-  onDash(dir) { this.story.onDash(); this.audio.dash(); this.vfx.burst(this.player.pos, dir, 12); this.cam.shake(0.09); this.cam.impactFov = Math.max(this.cam.impactFov, 1.5); }
+  onDash(dir) { this.audio.dash(); this.vfx.burst(this.player.pos, dir, 12); this.cam.shake(0.09); this.cam.impactFov = Math.max(this.cam.impactFov, 1.5); }
   onPlayerHurt(d) { this.hud.hurt(d); this.audio.hurt(); this.cam.shake(0.38); }
   onGrabbed() { this.audio.roar(this.player.pos, 10, 0.6); this.cam.shake(0.5); }
 
@@ -1900,6 +1910,7 @@ class Game {
       this.timeScale = 1.0;
     }
 
+    if (this.story.school) this.timeScale = Math.min(this.timeScale, this.story.school.pace);
     const dt = rdt * this.timeScale;
 
     if (this.started && this.mode==='training' && inp.actionPressed('retryTrial')) {
@@ -1915,7 +1926,7 @@ class Game {
       savePrefs(this.prefs);
     }
     if (inp.actionPressed('help')) document.getElementById('help').classList.toggle('hidden');
-    if (inp.actionPressed('interact') && this.started && !this.player.dead) {
+    if (inp.actionPressed('interact') && !this.story.school && this.started && !this.player.dead) {
       this.cannon.toggleMount();
     }
     if (inp.actionPressed('viewToggle') && this.started) {
@@ -1959,8 +1970,10 @@ class Game {
         const waveDone = !this.engineers.signals?.pending && !this.engineers.rescue?.pending && alive === 0 && this.spawnQueue.length === 0 && this.titans.length === before;
         if (waveDone && !this._waveDone && this.wave > 0 && !this.player.dead && waves) this.onWaveCleared();
         this._waveDone = waveDone;
-        this.stats.time += dt;
-        this.stats.maxSpeed = Math.max(this.stats.maxSpeed, this.player.speed);
+        if (!this.story.school) {
+          this.stats.time += dt;
+          this.stats.maxSpeed = Math.max(this.stats.maxSpeed, this.player.speed);
+        }
         if (waveDone && playing) {
           if (this.mode === 'campaign' && this.wave >= this.maxWave) {
             if (this.engineers.objectiveComplete) { this.victory(); return; }
@@ -1988,9 +2001,11 @@ class Game {
           this.player.updateVitals(dt);
           this.player.animate(dt);
         }
-        this.cannon.update(dt);
-        this.engineers.update(dt, rdt);
-        this.squad.update(dt);
+        if (!this.story.school) {
+          this.cannon.update(dt);
+          this.engineers.update(dt, rdt);
+          this.squad.update(dt);
+        }
         this.shifters.update(dt);
         this.updateBoulders(dt);
         this.net.update(rdt);

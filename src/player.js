@@ -618,7 +618,7 @@ export class Player {
     if (this.dead || d <= 0) return;
     this.hurtAgo = 0;
     this.run.forget();
-    if (this.game.mode === 'training') {
+    if (this.game.mode === 'training' || this.game.story.school) {
       this.hp = Math.max(30, this.hp - d * 0.35);
       this.game.onPlayerHurt(d * 0.35);
       return;
@@ -813,8 +813,8 @@ export class Player {
       }
       if (inp.actionPressed('reloadBlade')) this.swapBlades();
     }
-    if (inp.actionPressed('spear') && !g.engineers.trial?.bladesOnly) this.handleSpearInput();
-    if (g.mode !== 'training' && !g.net.active && inp.actionPressed('command')) g.squad?.issueCommand();
+    if (inp.actionPressed('spear') && !g.story.school && !g.engineers.trial?.bladesOnly) this.handleSpearInput();
+    if (g.mode !== 'training' && !g.net.active && !g.story.school && inp.actionPressed('command')) g.squad?.issueCommand();
     updateParkour(this, dt, true);
 
 
@@ -1494,6 +1494,22 @@ export class Player {
     }
   }
 
+  // Only a close, airborne nape hit can turn a kill into the next swing.
+  // Distant shots must never propel the pilot or forcibly release the hooks.
+  exitStrike(t, side, speed, perfect, link) {
+    const g = this.game;
+    for (const h of this.hooks) if (h.owner === t) this.release(h);
+    if (!this.grounded) {
+      const exit = flyThrough(g.world.col, t, this.pos, this.vel, side, speed, perfect, link ? g.titans : null);
+      this.run.reward(exit, perfect);
+      if (perfect) {
+        this.gas = Math.min(100, this.gas + 6);
+        this.dashCD = 0;
+      }
+    }
+    if (this.lock === t) this.lock = null;
+  }
+
   combat(dt) {
     const g = this.game;
     if (this.slashT >= 0) {
@@ -1557,16 +1573,7 @@ export class Player {
         if (r.result === 'kill') {
           this.gas = Math.min(100, this.gas + 16);
           this.hp = Math.min(100, this.hp + 10);
-          for (const h of this.hooks) if (h.owner === t) this.release(h);
-          if (!this.grounded) {
-            const side=flyThrough(g.world.col,t,this.pos,this.vel,t===run.chosen ? run.cutSide : 0,relV,perfect,timed ? g.titans : null);
-            run.reward(side,perfect);
-            if (perfect) {
-              this.gas=Math.min(100,this.gas+6);
-              this.dashCD=0;
-            }
-          }
-          if (this.lock === t) this.lock = null;
+          this.exitStrike(t, t===run.chosen ? run.cutSide : 0, relV, perfect, timed);
         } else if (!this.grounded && this.blade>0 && t.alive && !g.net.active &&
             (r.result==='armor-break' || (r.result==='nape' && perfect && t.isBoss))) {
           const departing=kickAway(g.world.col,t,this.pos,this.vel,t===run.chosen?run.cutSide:0);

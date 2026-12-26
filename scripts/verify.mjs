@@ -466,6 +466,48 @@ failed ||= !flowOk;
 console.log(`${flowOk ? 'PASS' : 'FAIL'} story flow           ${JSON.stringify({ introLums, ...flow.afterIntro, skip: flow.afterSkip })}`);
 for (const p of flow.phases) console.log(`     t=${p.t} cap="${p.cap}" fade=${p.fade} lum=${p.lum}`);
 
+const tutorial = await run(`(() => {
+  const g=game, i=g.input, p=g.player;
+  const before=[g.playerClass,g.arena,g.cam.fp,g.prefs.fieldTutorial,g.prefs.subtitles,g.prefs.binds.orbit];
+  const tick=frames=>{for(let n=0;n<frames;n++){g.step(1/60);i.endFrame();}};
+  const records=[];
+  g.prefs.subtitles='id';
+  g.prefs.binds.orbit='KeyU';
+  for(const [loadout,arena,fp] of [['balanced','town',false],['gunslinger','forest',true]]){
+    g.playerClass=loadout;g.arena=arena;g.startSession(false,true);
+    g.locked=true;g.cam.fp=fp;g.syncPause();tick(20);
+    const s=g.story.school;
+    const tut=document.getElementById('tut');
+    const rebound=tut.lang==='id' && tut.querySelector('p kbd')?.textContent==='U';
+    const alone=g.squad.members.every(m=>!m.model.root.visible);
+    i.edge.add('KeyY');tick(5);
+    const retry=s.targets.length===2 && g.titans.length===2 && s.stage===0;
+    for(const side of ['KeyA','KeyD']){
+      i.keys.add('KeyU');i.keys.add(side);i.edge.add('KeyU');
+      for(let n=0;n<230&&!p.run.sweet;n++)tick(1);
+      if(!p.run.sweet)break;
+      tick(5);
+      if(g.timeScale>.4)break;
+      i.mouse.l=i.mouse.lPressed=true;tick(1);i.clear();tick(27);
+    }
+    const pair=g.kills===2 && p.run.best===2;
+    tick(98);
+    const roof=s.stage===2 && !g.titans.length && !g.kills;
+    i.mouse.r=true;tick(38);i.keys.add('Space');tick(20);
+    const release=s.canRelease;
+    i.clear();tick(90);
+    const clear=g.story.phase==='play'&&!g.story.school&&tut.classList.contains('hidden')&&!g.kills&&
+      !g.stats.bestCombo&&p.hp===100&&p.gas===100&&!p.hooked&&p.className===loadout;
+    records.push({loadout,arena,rebound,alone,retry,pair,roof,release,clear});
+  }
+  [g.playerClass,g.arena,g.cam.fp,g.prefs.fieldTutorial,g.prefs.subtitles,g.prefs.binds.orbit]=before;
+  g.hud.syncBindHints();__fresh();
+  return records;
+})()`);
+const tutOk=tutorial.every(result=>Object.values(result).every(Boolean));
+failed ||= !tutOk;
+console.log(`${tutOk?'PASS':'FAIL'} guided first flight  ${JSON.stringify(tutorial)}`);
+
 const mission = await run(`(() => {
   const g = window.game;
   const advance=n=>{for (let j=0;j<n;j++){g.step(1/60);g.input.endFrame();}};
