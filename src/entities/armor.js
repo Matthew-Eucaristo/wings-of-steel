@@ -97,6 +97,49 @@ class Smith {
       }
     }
   }
+  // A row is the outer edge of a folded plate, followed by the sharp
+  // crease and the burnished lip. Work from the centre out on each side.
+  ridge(side, rows) {
+    const start = this.position.length / 3;
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      for (let j = 0; j < row.length; j++) {
+        const [x, y, z, c, shine] = row[j];
+        this.point(x * side, y, z, c, shine);
+        if (i && j) {
+          const k = start + i * row.length + j,
+            a = k - row.length - 1;
+          if (side > 0) this.indices.push(a, a + 1, k - 1, k, k - 1, a + 1);
+          else this.indices.push(a, k - 1, a + 1, k, a + 1, k - 1);
+        }
+      }
+    }
+  }
+  // Dome fitted over the temple plates, with a flared lower rolled seam.
+  casque(steel, edge) {
+    const rows = [];
+    for (let i = 0; i <= 28; i++) {
+      const a = (i * Math.PI) / 14;
+      const x = Math.sin(a),
+        z = Math.cos(a);
+      const y = 0.745 + 0.135 * x * x - 0.113 * Math.max(0, -z) - 0.064 * Math.max(0, z) ** 6;
+      rows.push([
+        [0.004 * x, 1.658, 0.004 * z - 0.037, steel, 0.94],
+        [0.296 * x, 1.594, 0.36 * z - 0.034, steel, 1.1],
+        [0.553 * x, 1.472, 0.626 * z - 0.031, steel, 1.05],
+        [0.67 * x, 1.343, 0.754 * z - 0.03, steel, 1.02],
+        [0.753 * x, 1.177, 0.852 * z - 0.026, steel, 0.97],
+        [0.784 * x, 1.05, 0.891 * z - 0.024, steel, 0.73],
+        [0.795 * x, 1.021, 0.909 * z - 0.021, edge, 0.78],
+        [0.791 * x, 0.995, 0.893 * z - 0.024, steel, 0.57],
+        [0.815 * x, y + 0.055, 0.921 * z - 0.027, steel, 0.87],
+        [0.818 * x, y + 0.025, 0.926 * z - 0.026, edge, 1.05],
+        [0.803 * x, y, 0.889 * z - 0.031, steel, 0.62],
+        [0.606 * x, y + 0.03, 0.723 * z - 0.028, steel, 0.43],
+      ]);
+    }
+    this.ridge(1, rows);
+  }
   piece(geo, x, y, z, w, h, d, c, rx = 0, ry = 0, rz = 0) {
     const start = this.position.length / 3;
     const p = geo.attributes.position;
@@ -188,6 +231,24 @@ export function kit(t) {
     }
     mantle.piece(unit, 0, 1.08, 0.83 * g, 0.28, 0.28, 0.12, RIM, 0, 0, 0.785);
   }
+  // A quilted collar follows the neck, leaving the rear weak point exposed.
+  const gorget = new Smith();
+  for (let i = 0; i < 3; i++)
+    gorget.shell(
+      0,
+      0.054 + 0.099 * i,
+      0,
+      0.577 - i * 0.019,
+      0.178,
+      0.578 - i * 0.018,
+      0,
+      1.69,
+      cloth,
+      i === 2 ? trim : ASH,
+      0.097,
+      12,
+    );
+  gorget.attach(t.neck);
   mantle.shell(0, 2.51, 0, 0.93 * g, 0.39, 0.81 * g, 0, Math.PI, cloth, trim, 0.23, 16);
   if (!heavy) {
     // A leather brigandine with a raised centre buckle.
@@ -248,15 +309,74 @@ export function kit(t) {
   }
   mantle.attach(t.spine);
   const helmet = new Smith();
-  helmet.shell(0, 1.08, -0.04, 0.78, 0.68, 0.9, 0, Math.PI, iron, trim, 0.1, 20);
-  helmet.piece(rivet, 0, 1.36, -0.04, 1.42, 0.63, 1.55, iron);
+  helmet.casque(iron, trim);
   for (const s of [-1, 1]) {
-    helmet.shell(0, 0.44, 0.015, 0.78, 0.89, 0.87, s * 1.39, 0.54, iron, trim, 0.17, 7);
-    helmet.piece(unit, s * 0.32, 0.805, 0.78, 0.68, 0.135, 0.17, trim, 0, s * 0.23, s * 0.23);
-    helmet.piece(rivet, s * 0.735, 0.56, 0.3, 0.18, 0.27, 0.27, trim);
+    helmet.shell(0, 0.424, -0.04, 0.755, 0.96, 0.82, s * 1.5, 0.54, iron, trim, 0.21, 9);
+    const brow = [];
+    for (let i = 0; i <= 10; i++) {
+      const a = i * 0.118,
+        f = Math.sin(a);
+      const z = Math.cos(a) * 0.922 - 0.012;
+      const y = 0.58 + 0.344 * f - 0.065 * f * f;
+      brow.push([
+        [f * 0.799, y + 0.211 - 0.095 * f, z - 0.066, iron, 0.8],
+        [f * 0.832, y + 0.141 - 0.064 * f, z + 0.013, iron, 1.1],
+        [f * 0.852, y + 0.098 - 0.044 * f, z + 0.03, trim, 1.22],
+        [f * 0.849, y + 0.056 - 0.036 * f, z + 0.016, trim, 0.83],
+        [f * 0.812, y + 0.008, z - 0.029, iron, 0.57],
+        [f * 0.724, y + 0.012, z - 0.101, ASH, 0.4],
+      ]);
+    }
+    helmet.ridge(s, brow);
+    // Fine ears of brass spring from the central ridge.
+    for (let i = 0; i < 5; i++) {
+      const a = 0.28 + i * 0.306;
+      helmet.piece(
+        rivet,
+        s * Math.sin(a) * 0.775,
+        1.114,
+        0.881 * Math.cos(a) - 0.039,
+        0.071,
+        0.069,
+        0.066,
+        trim,
+      );
+    }
+    for (let i = 0; i < 3; i++) {
+      const y = 0.365 - i * 0.136;
+      helmet.shell(0, y, -0.04, 0.773, 0.151, 0.841, s * 1.526, 0.512, iron, i === 2 ? trim : ASH, 0.178, 8);
+      helmet.piece(rivet, s * 0.72, y - 0.094, 0.259, 0.076, 0.069, 0.072, trim);
+    }
+    helmet.piece(rivet, s * 0.716, 0.581, 0.251, 0.204, 0.285, 0.295, trim);
+    helmet.piece(rivet, s * 0.777, 0.581, 0.265, 0.111, 0.148, 0.155, iron);
+    const bridge = [
+      [
+        [0, 1.49, 0.576, trim],
+        [0, 1.486, 0.631, trim],
+        [0, 1.46, 0.667, iron],
+      ],
+      [
+        [0.057, 1.307, 0.789, trim, 0.7],
+        [0.067, 1.289, 0.811, trim],
+        [0.061, 1.211, 0.83, iron],
+      ],
+      [
+        [0.129, 1.098, 0.832, trim, 0.73],
+        [0.142, 1.076, 0.883, trim],
+        [0.105, 1.01, 0.915, iron],
+      ],
+      [
+        [0.096, 0.863, 0.91, trim],
+        [0.118, 0.825, 0.93, iron],
+        [0.081, 0.637, 0.889, iron],
+      ],
+    ];
+    helmet.ridge(s, bridge);
     if (heavy) {
       helmet.piece(spike, s * 0.87, 1.25, 0.02, 0.53, 1.21, 0.48, trim, -0.17, 0, -s * 0.61);
-      helmet.piece(unit, s * 0.355, 0.18, 0.711, 0.38, 0.48, 0.13, iron, 0.12, s * 0.42, -s * 0.22);
+      helmet.shell(0, 0.159, 0.027, 0.746, 0.52, 0.853, s * 0.84, 0.368, iron, trim, 0.152, 8);
+      for (let j = 0; j < 3; j++)
+        helmet.shell(0, 0.27 - 0.114 * j, 0.025, 0.756, 0.087, 0.871, s * 0.856, 0.31, ASH, trim, 0.093, 7);
     }
     if (t.type === 'sprinter' || t.type === 'abnormal')
       for (let j = 0; j < 3; j++)
@@ -274,7 +394,9 @@ export function kit(t) {
           -s * 0.49,
         );
   }
-  helmet.piece(unit, 0, 0.8, 0.834, 0.175, heavy ? 0.75 : 0.45, 0.14, iron, 0.08);
+  helmet.piece(rivet, 0, 0.967, 0.897, 0.151, 0.228, 0.125, trim);
+  helmet.piece(rivet, 0, 0.957, 0.933, 0.121, 0.18, 0.108, cloth);
+  if (heavy) helmet.piece(spike, 0, 0.653, 0.866, 0.266, 0.65, 0.204, iron, Math.PI - 0.11);
   if (isLord || isSiege) {
     for (let i = -3; i <= 3; i++) {
       const a = i * 0.33;
@@ -295,27 +417,21 @@ export function kit(t) {
   }
   // Different headgear and harnesses convey an attacker's role in silhouette.
   if (t.type === 'tank' || t.type === 'armored') {
-    for (const side of [-1, 1]) {
-      for (let i = 0; i < 3; i++) {
-        const v = i * 0.135;
-        helmet.piece(
-          unit,
-          side * 0.328,
-          0.322 - v,
-          0.701,
-          0.46,
-          0.098,
-          0.144,
-          iron,
-          0,
-          side * 0.34,
-          side * 0.06,
-        );
-      }
-      helmet.piece(unit, side * 0.545, 0.176, 0.65, 0.122, 0.56, 0.165, trim, 0.035, side * 0.22, side * 0.19);
+    helmet.shell(0, 1.249, -0.043, 0.794, 0.29, 0.932, Math.PI, 2.872, iron, trim, 0.055, 19);
+    for (let j = 0; j < 8; j++) {
+      const a = j * 0.334;
+      helmet.piece(
+        spike,
+        0,
+        1.103 + 0.61 * Math.sin(a),
+        -0.036 + 0.853 * Math.cos(a),
+        0.19,
+        0.38,
+        0.279,
+        j % 2 ? iron : trim,
+        Math.PI * 0.5 - a,
+      );
     }
-    helmet.shell(0, 1.21, 0, 0.846, 0.42, 0.936, 0, Math.PI, iron, ASH, 0.044, 17);
-    helmet.piece(unit, 0, 1.33, -0.03, 0.19, 0.41, 1.89, trim, 0.09);
   } else if (t.type === 'beast') {
     // A rake of battered iron spines like the teeth of a portcullis.
     for (const side of [-1, 1]) {
@@ -351,8 +467,21 @@ export function kit(t) {
       );
     }
   } else if (t.type === 'normal') {
-    helmet.piece(unit, 0, 0.98, 0.862, 0.26, 0.26, 0.12, trim, 0, 0, 0.7854);
-    if (rnd() > 0.55) helmet.piece(unit, 0, 1.421, 0, 0.158, 0.323, 1.47, cloth);
+    if (t.prop.crest > 0.55)
+      for (let i = 0; i < 6; i++) {
+        const a = (i + 1) * 0.409;
+        helmet.piece(
+          rivet,
+          0,
+          1.21 + 0.417 * Math.sin(a),
+          0.775 * Math.cos(a),
+          0.139,
+          0.179,
+          0.37,
+          cloth,
+          1.57 - a,
+        );
+      }
   }
   helmet.attach(t.head, t.prop.head);
   for (let i = 0; i < 2; i++) {
@@ -383,6 +512,16 @@ export function kit(t) {
     boot.piece(unit, 0, -0.192, 0.66, 0.685, 0.086, 0.53, trim);
     for (const j of [0, 1]) boot.piece(unit, 0, 0.014 - j * 0.031, 0.218 + j * 0.16, 0.69, 0.093, 0.09, cloth);
     boot.attach(t.ankles[i]);
+    const bindings = new Smith();
+    const size = heavy ? 0.71 : 0.602;
+    bindings.shell(0, -1.32, 0, size, 0.162, size, 0, Math.PI, cloth, trim, 0.046, 14);
+    bindings.shell(0, -1.59, 0, 0.574, 0.098, 0.574, 0, Math.PI, ASH, trim, 0.02, 14);
+    bindings.shell(0, -0.894, 0, 0.71, 0.847, 0.735, sign * 1.403, 0.84, iron, trim, 0.21, 8);
+    bindings.attach(t.thighs[i]);
+    const cuff = new Smith();
+    cuff.shell(0, -1.626 * t.prop.arm, 0, 0.322, 0.377, 0.315, 0, Math.PI, cloth, trim, 0.093, 11);
+    cuff.shell(0, -1.776 * t.prop.arm, 0, 0.278, 0.117, 0.284, 0, Math.PI, ASH, trim, 0.051, 11);
+    cuff.attach(t.elbows[i]);
     if (heavy || i === 1) {
       const armor = new Smith();
       const r = heavy ? 0.75 : 0.56;

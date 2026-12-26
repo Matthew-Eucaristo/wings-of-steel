@@ -1,3 +1,5 @@
+import { buildHand, poseHand } from './entities/grasp.js';
+import { sculptFace, poseFace } from './entities/visage.js';
 import { clearStrike, WINDUP } from './combat/evade.ts';
 import { Chase, resolveStructures } from './navigation.js';
 import { confine } from './field.js';
@@ -18,16 +20,8 @@ function getSharedMats() {
   if (SHARED) return SHARED;
   SHARED = {
     skin: skinTextures(),
-    dark: new THREE.MeshStandardMaterial({ color: '#1a0c0a', roughness: 0.9 }),
-    teeth: new THREE.MeshStandardMaterial({ color: '#d8cdb2', roughness: 0.55 }),
-    eye: new THREE.MeshStandardMaterial({ color: '#efe8da', roughness: 0.12 }),
-    abnEye: new THREE.MeshStandardMaterial({ color: '#ff9068', emissive: '#ff3b14', emissiveIntensity: 0.95, roughness: 0.2 }),
-    socket: new THREE.MeshStandardMaterial({ color: '#241311', roughness: 0.92 }),
-    gum: new THREE.MeshStandardMaterial({ color: '#311014', roughness: 0.55 }),
     wound: new THREE.MeshStandardMaterial({ color: '#7a0b08', emissive: '#a81810', emissiveIntensity: 0.55, roughness: 0.35 }),
     rock: new THREE.MeshStandardMaterial({ color: '#746b60', roughness: 0.95 }),
-    iris: ['#3a2a1a', '#2c3a30', '#4a3a22'].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.1 })),
-    hair: ['#2b1d14', '#4a3020', '#191512', '#6b4a2a'].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 })),
     armor: new THREE.MeshStandardMaterial({ color: '#d2bf9f', roughness: 0.34, metalness: 0.28, emissive: '#5a2410', emissiveIntensity: 0.1 }),
   };
   return SHARED;
@@ -92,7 +86,8 @@ function limbGeo(len, r0, r1, bulge = 0.15, bulgeAt = 0.3, seg = 14, bulge2 = 0,
     pts.push(new THREE.Vector2(r, -t * len));
   }
   pts.push(new THREE.Vector2(0.001, -len - 0.02 * len));
-  const g = new THREE.LatheGeometry(pts, seg);
+  // Revolve from the negative-Y tip toward the joint for outward normals.
+  const g = new THREE.LatheGeometry(pts.reverse(), seg);
   g.computeVertexNormals();
   return g;
 }
@@ -111,7 +106,6 @@ export class Titan {
     this.s = this.height / 10;
     this.seed = opts.seed ?? Math.floor(Math.random() * 1e9);
     const r = mulberry32(this.seed);
-    this.r = r;
     this.alive = true;
     this.state = opts.instant ? 'chase' : 'emerge';
     this.stateT = 0;
@@ -159,7 +153,7 @@ export class Titan {
       girth: isBoss ? 1.32 : isTank ? 1.42 : isCrawler ? 0.72 : isSprinter ? 0.8 : lerp(0.88, 1.18, r()),
       belly: isTank ? 0.72 : isBoss || isSprinter || isCrawler ? 0 : (r() < 0.28 ? lerp(0.28, 0.65, r()) : 0),
       grin: r(),
-      hair: isBoss ? 0.85 : r(),
+      crest: isBoss ? 0.85 : r(),
     };
     const defaultTone = this.type === 'warhammer' ? '#d4dae4' : this.type === 'beast' ? '#5c463a' : this.type === 'founder' ? '#b89476' : isBoss ? '#8b3e33' : isTank ? '#96877e' : isCrawler ? '#9e8f88' : this.type === 'abnormal' ? '#b0968e' : isSprinter ? '#bca698' : SKIN_TONES[Math.floor(r() * SKIN_TONES.length)];
     this.build(opts.tone || defaultTone);
@@ -175,13 +169,9 @@ export class Titan {
   build(tone) {
     const P = this.prop;
     const S = getSharedMats();
-    const isBoss = this.type === 'armored';
-    const isAbn = this.type === 'abnormal';
-    const isTank = this.type === 'tank';
+    const plated = this.type === 'armored';
     const mat = skinMaterial(tone);
     this.mat = mat;
-    const irisM = S.iris[Math.floor(this.r() * S.iris.length)];
-    const hairM = S.hair[Math.floor(this.r() * S.hair.length)];
     const keepSet = new Set();
     const mk = (g, m = mat, parent) => {
       const me = new THREE.Mesh(g, m);
@@ -212,7 +202,7 @@ export class Titan {
         rib.rotation.set(0, sx * 0.4, Math.PI / 2 - sx * 0.18);
         rib.position.set(sx * 0.52 * g, 1.15 + rb * 0.24, 0.42 * g);
       }
-      if (isBoss) {
+      if (plated) {
         const chestPlate = mk(new THREE.BoxGeometry(0.95 * g, 0.78, 0.35), S.armor, spine);
         chestPlate.position.set(sx * 0.48 * g, 1.92, 0.58 * g);
         chestPlate.rotation.set(-0.1, sx * 0.18, sx * 0.12);
@@ -220,7 +210,7 @@ export class Titan {
     }
     if (P.belly > 0) { const b = mk(new THREE.SphereGeometry(1, 16, 12), mat, spine); b.scale.set(0.95 * g, 0.85, 0.55 + P.belly * 0.5); b.position.set(0, 0.75, 0.25 * g); }
     for (let i = 0; i < 3; i++) {
-      const ab = mk(new THREE.SphereGeometry(0.22, 8, 6), isBoss ? S.armor : mat, spine);
+      const ab = mk(new THREE.SphereGeometry(0.22, 8, 6), plated ? S.armor : mat, spine);
       ab.scale.set(1.8, 0.8, 0.6); ab.position.set(0, 0.5 + i * 0.36, 0.56 * g);
     }
     const chest = G(spine, 0, 2.3, 0); this.chest = chest;
@@ -243,69 +233,13 @@ export class Titan {
       keepSet.add(np);
     }
     const head = G(neck, 0, 0.75, 0.05); this.head = head;
-    const hs = P.head;
-    const skull = mk(new THREE.SphereGeometry(0.82 * hs, 18, 14), mat, head); skull.scale.set(0.86, 1.12, 0.96); skull.position.set(0, 0.58 * hs, -0.02 * hs);
-    for (const sx of [-1, 1]) {
-      const cheek = mk(new THREE.SphereGeometry(0.32 * hs, 10, 8), mat, head);
-      cheek.scale.set(0.9, 0.72, 0.85);
-      cheek.position.set(sx * 0.42 * hs, 0.44 * hs, 0.44 * hs);
-    }
-    const jaw = mk(new THREE.SphereGeometry(0.64 * hs, 14, 10), isBoss ? S.armor : mat, head);
-    jaw.scale.set(0.86, 0.62, 0.94);
-    jaw.position.set(0, 0.08 * hs, 0.1 * hs);
-    this.jaw = jaw; this.jawY0 = jaw.position.y; this.jawDrop = 0.26 * hs;
-    keepSet.add(jaw);
-    const brow = mk(new THREE.CapsuleGeometry(0.095 * hs, 0.66 * hs, 4, 8), isBoss ? S.armor : mat, head);
-    brow.rotation.z = Math.PI / 2;
-    brow.position.set(0, 0.71 * hs, 0.66 * hs);
-    const nose = mk(new THREE.ConeGeometry(0.11 * hs, 0.32 * hs, 6), mat, head); nose.position.set(0, 0.51 * hs, 0.78 * hs); nose.rotation.x = 0.34;
-    for (const sx of [-1, 1]) {
-      const ear = mk(new THREE.SphereGeometry(0.18 * hs, 8, 6), mat, head); ear.scale.set(0.35, 1, 0.65); ear.position.set(sx * 0.72 * hs, 0.52 * hs, -0.02 * hs);
-      const socket = mk(new THREE.SphereGeometry(0.19 * hs, 10, 8), S.socket, head); socket.scale.set(1.18, 0.82, 0.42); socket.position.set(sx * 0.28 * hs, 0.6 * hs, 0.63 * hs);
-      const eye = mk(new THREE.SphereGeometry(0.125 * hs, 10, 8), isBoss || isAbn || isTank ? S.abnEye : S.eye, head);
-      eye.scale.set(1, 1, 0.72);
-      eye.position.set(sx * 0.28 * hs, 0.6 * hs, 0.66 * hs);
-      const look = (this.r() - 0.5) * 0.04 * hs;
-      if (!isBoss && !isAbn && !isTank) {
-        const iris = mk(new THREE.SphereGeometry(0.052 * hs, 8, 6), irisM, head); iris.scale.set(1, 1, 0.5); iris.position.set(sx * 0.28 * hs + look, 0.6 * hs, 0.745 * hs);
-      }
-      const pupil = mk(new THREE.SphereGeometry(0.024 * hs, 6, 6), S.dark, head); pupil.scale.set(1, 1, 0.4); pupil.position.set(sx * 0.28 * hs + look, 0.6 * hs, 0.765 * hs);
-      const lid = mk(new THREE.SphereGeometry(0.12 * hs, 10, 6, 0, Math.PI * 2, 0, Math.PI * (0.42 + this.r() * 0.08)), mat, head); lid.position.copy(eye.position); lid.rotation.x = 0.38;
-      keepSet.add(lid);
-      (this.lids ||= []).push(lid);
-    }
-    const grinW = lerp(0.62, 0.95, P.grin);
-    const mouth = mk(new THREE.SphereGeometry(0.5 * hs, 14, 8, -grinW * 1.15 + Math.PI / 2, grinW * 2.3, Math.PI * 0.46, Math.PI * 0.24), S.gum, head);
-    mouth.position.set(0, 0.3 * hs, 0.22 * hs); mouth.scale.set(1.2, 1.05, 1.12);
-    const nt = Math.round(9 + grinW * 7);
-    for (let i = 0; i < nt; i++) {
-      const a = (i / (nt - 1) - 0.5) * grinW * 1.85;
-      const sideFalloff = Math.cos((i / (nt - 1) - 0.5) * Math.PI) * 0.5 + 0.5;
-      for (const row of [0, 1]) {
-        const th = (0.115 + this.r() * 0.02) * hs * (0.7 + sideFalloff * 0.3);
-        const tooth = mk(new THREE.BoxGeometry(0.072 * hs, th, 0.05 * hs), S.teeth, head);
-        const rad = 0.756 * hs;
-        const yC = row === 0 ? 0.21 * hs + th / 2 : 0.195 * hs - th / 2;
-        tooth.position.set(Math.sin(a) * rad * 0.82, yC, Math.cos(a) * rad + 0.05 * hs);
-        tooth.rotation.y = a;
-        tooth.rotation.x = row === 0 ? 0.05 : -0.05;
-      }
-    }
-    if (P.hair > 0.32 && !this.isBoss) {
-      const cap = mk(new THREE.SphereGeometry(0.84 * hs, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), isBoss ? S.armor : hairM, head);
-      cap.scale.set(0.92, 1.05, 1.02); cap.position.set(0, 0.66 * hs, -0.07 * hs); cap.rotation.x = -0.34;
-      for (let i = 0; i < 9; i++) {
-        const tuft = mk(new THREE.ConeGeometry(0.17 * hs, (0.48 + this.r() * 0.32) * hs, 5), isBoss ? S.armor : hairM, head);
-        const a = (i / 9) * Math.PI * 2;
-        tuft.position.set(Math.sin(a) * 0.56 * hs, 0.9 * hs, Math.cos(a) * 0.52 * hs - 0.12 * hs);
-        tuft.rotation.set(Math.cos(a) * 1.05, 0, -Math.sin(a) * 1.05);
-      }
-    }
+    sculptFace(this);
+    this.hands = [];
     this.shoulders = []; this.elbows = []; this.wrists = []; this.stumps = [];
     const al = P.arm;
     for (const sx of [-1, 1]) {
       const sh = G(chest, sx * 1.02 * g, 0.05, -0.05);
-      const delt = mk(new THREE.SphereGeometry(0.52, 12, 10), isBoss ? S.armor : mat, sh); delt.scale.set(1.0, 0.9, 0.95);
+      const delt = mk(new THREE.SphereGeometry(0.52, 12, 10), plated ? S.armor : mat, sh); delt.scale.set(1.0, 0.9, 0.95);
       mk(limbGeo(2.0 * al, 0.47, 0.32, 0.3, 0.3, 14, 0.12, 0.68), mat, sh);
       const stump = mk(new THREE.SphereGeometry(0.34, 10, 8), S.wound, sh);
       stump.position.set(0, -1.95 * al, 0);
@@ -316,15 +250,9 @@ export class Titan {
 
       const el = G(sh, 0, -2.0 * al, 0);
       mk(new THREE.SphereGeometry(0.34, 10, 8), mat, el).scale.set(0.82, 0.9, 0.78);
-      mk(limbGeo(1.85 * al, 0.35, 0.23, 0.34, 0.16, 14, 0.08, 0.55), isBoss ? S.armor : mat, el);
+      mk(limbGeo(1.85 * al, 0.35, 0.23, 0.34, 0.16, 14, 0.08, 0.55), plated ? S.armor : mat, el);
       const wr = G(el, 0, -1.85 * al, 0);
-      const palm = mk(new THREE.SphereGeometry(0.4, 10, 8), mat, wr); palm.scale.set(0.82, 1.15, 0.42); palm.position.set(0, -0.4, 0.03);
-      for (let f = 0; f < 4; f++) {
-        const fg = mk(new THREE.CapsuleGeometry(0.062, 0.52, 3, 6), mat, wr);
-        fg.scale.y = [0.85, 1.0, 0.97, 0.8][f];
-        fg.position.set(-0.2 + f * 0.13, -0.88, 0.08); fg.rotation.x = 0.45; fg.rotation.z = (f - 1.5) * 0.06;
-      }
-      const thumb = mk(new THREE.CapsuleGeometry(0.08, 0.3, 3, 6), mat, wr); thumb.position.set(-sx * 0.26, -0.4, 0.14); thumb.rotation.z = -sx * 0.6;
+      this.hands.push(buildHand(wr,sx,mat));
       if (sx === 1) {
         const heldRock = mk(new THREE.DodecahedronGeometry(0.95, 1), S.rock, wr);
         heldRock.position.set(0, -0.85, 0.35);
@@ -339,7 +267,7 @@ export class Titan {
       const hp = G(hips, sx * 0.5 * g, -0.05, 0);
       mk(limbGeo(2.45, 0.7 * g, 0.42, 0.3, 0.28, 14, 0.14, 0.62), mat, hp);
       const kn = G(hp, 0, -2.45, 0);
-      const cap = mk(new THREE.SphereGeometry(0.33, 10, 8), isBoss ? S.armor : mat, kn); cap.position.z = 0.06; cap.scale.set(0.85, 0.8, 0.62);
+      const cap = mk(new THREE.SphereGeometry(0.33, 10, 8), plated ? S.armor : mat, kn); cap.position.z = 0.06; cap.scale.set(0.85, 0.8, 0.62);
       mk(limbGeo(2.35, 0.44, 0.26, 0.36, 0.16, 14, 0.1, 0.55), mat, kn);
       const an = G(kn, 0, -2.35, 0);
       const foot = mk(new THREE.CapsuleGeometry(0.24, 0.7, 4, 8), mat, an);
@@ -347,7 +275,7 @@ export class Titan {
       this.thighs.push(hp); this.knees.push(kn); this.ankles.push(an);
     }
     mergeStaticMeshes(root, keepSet);
-    const shadowMats = new Set([mat, S.armor, S.rock, hairM]);
+    const shadowMats = new Set([mat, S.armor, S.rock]);
     root.traverse((o) => { if (o.isMesh) o.castShadow = shadowMats.has(o.material); });
     kit(this);
     this.batches=batchSentinel(this,keepSet);
@@ -398,8 +326,8 @@ export class Titan {
     this.nape.c.set(0, 0.45, -0.5).applyMatrix4(this.neck.matrixWorld);
   }
 
-  handPos(i, out) { return out.set(0, -0.55, 0.05).applyMatrix4(this.wrists[i].matrixWorld); }
-  mouthPos(out) { return out.set(0, 0.3 * this.prop.head, 0.9 * this.prop.head).applyMatrix4(this.head.matrixWorld); }
+  handPos(i, out) { return out.set(0, -0.55, this.state === 'grab' ? .324 : .05).applyMatrix4(this.wrists[i].matrixWorld); }
+  mouthPos(out) { return out.set(0, (.17 - this.gape * .16) * this.prop.head, .87 * this.prop.head).applyMatrix4(this.head.matrixWorld); }
 
   setState(s) {
     this.state = s;
@@ -999,6 +927,7 @@ export class Titan {
       const cut = this.armCut[i] > 1.2;
       this.shoulders[i].rotation.set(swing - (abn ? .42 : 0) - k*.7,
         -sg*(.11+.026*breath), -sg*(carriage+.032*breath+(abn ? .26 : 0)+k*.2));
+      poseHand(this,i,dt,breath);
       this.wrists[i].rotation.z=sg*(.08+.07*breath);
       this.wrists[i].rotation.x=.17+Math.cos(ph+i*Math.PI)*.12*amp;
       this.elbows[i].rotation.set(-.28 - (abn ? .55 : 0) + (cut ? .26 : 0) - Math.max(0,-sw)*amp*.19,sg*.13,sg*.08);
@@ -1039,21 +968,8 @@ export class Titan {
     const look = this.blind > 0 ? 0 : 1;
     this.head.rotation.y = damp(this.head.rotation.y, yaw * look + (this.blind > 0 ? Math.sin(this.stateT * 7) * 0.7 : 0), 3, dt);
     this.headPitch = damp(this.headPitch ?? 0, pitch * look, 3, dt);
-    this.head.rotation.x = this.headPitch - this.hitTilt * 0.6;
     this.head.rotation.z = Math.sin(this.walkPhase * 0.5) * 0.12 + this.hitTwist * 0.5;
-    const bt = this.state === 'grab' ? this.stateT : 0;
-    const jo = clamp((bt - 2.6) / 0.9, 0, 1) * (bt < 3.95 ? 1 : clamp((4.2 - bt) / 0.25, 0, 1));
-    this.jaw.position.y = this.jawY0 - jo * this.jawDrop;
-    this.jaw.rotation.x = jo * 0.35;
-    this.head.rotation.x -= jo * 0.3;
-    this.blinkT = (this.blinkT ?? rand(1.5, 4.5)) - dt;
-    let lidRot = 0.35;
-    if (this.blinkT < 0) {
-      if (this.blinkT < -0.14) this.blinkT = rand(2.2, 5.5);
-      else lidRot = 0.35 + Math.sin((-this.blinkT / 0.14) * Math.PI) * 1.2;
-    }
-    if (this.blind > 0) lidRot = 0.35 + 1.5;
-    if (this.lids) for (const l of this.lids) l.rotation.x = lidRot;
+    poseFace(this,dt,yaw,pitch,breath);
     this.applyArmAim();
   }
 

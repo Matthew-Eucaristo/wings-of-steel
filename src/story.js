@@ -1,3 +1,4 @@
+import { setGape } from './entities/visage.js';
 import { briefing } from './briefing.js';
 import { Crossing } from './entities/crossing.js';
 import { confine } from './field.js';
@@ -494,7 +495,7 @@ export class Story {
         c.animate(rdt, -.12*wind+.51*hit-.32*recoil);
         c.head.rotation.x += .17-.33*reach;
         c.head.rotation.y = -.1+.23*reach;
-        c.jaw.position.y = c.jawY0 - c.jawDrop * Math.sin(recoil*Math.PI);
+        setGape(c, Math.sin(recoil * Math.PI));
         c.updateHitboxes();
         if (this.breached && Math.random() < rdt * 24) {
           c.head.getWorldPosition(_a);
