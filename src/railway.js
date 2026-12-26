@@ -192,8 +192,10 @@ export class Railway {
     });
     this.bridge.name = 'Aster · Ring viaduct';
     parent.add(this.bridge);
-    this.pines = pineBelt(r);
-    parent.add(this.pines, foothills(r));
+    const hills = foothills(r);
+    this.pines = pineBelt(r, hills);
+    this.treeCount = this.pines.count;
+    parent.add(this.pines, hills);
     const lit = new THREE.MeshBasicMaterial({ vertexColors: true });
     this.glass = lit;
     this.soundOrigin = new THREE.Vector3();
@@ -226,7 +228,8 @@ export class Railway {
     this.soundOrigin.y += 4.4;
     this.soundOrigin.z += AIRYARD.z;
     this.glass.color.setScalar(1.23 + this.world.lampPower.value * 2);
-    this.pines.visible = this.smoke.visible = quality > 0;
+    this.smoke.visible = this.pines.visible = quality > 0;
+    this.pines.count = quality > 1 ? this.treeCount : Math.min(2112, this.treeCount);
     if (!this.smoke.visible) return;
     this.smoke.material.uniforms.color.value.copy(this.world.scene.fog.color).multiplyScalar(0.75);
     for (let i = 0; i < this.smoke.count; i++) {

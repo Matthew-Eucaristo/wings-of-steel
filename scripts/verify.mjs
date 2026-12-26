@@ -1338,6 +1338,69 @@ const duelsOk=duels.count===20 && duels.openings===52 && duels.interlock &&
 failed ||= !duelsOk;
 console.log(`${duelsOk?'PASS':'FAIL'} crown duels        ${JSON.stringify(duels)}`);
 
+// Render the sampled visibility into a small target. Checking CPU transforms
+// alone would miss a stale depth attachment after destruction or recovery.
+const sunlight=await run(`(()=>{
+ const g=game,R=g.renderer,w=g.world,TH=THREE;
+ const old=g.quality,enable=g.prefs.shadows;
+ g.prefs.shadows=true;
+ g.setQuality(2,false);
+ g.arena='airyard';g.weather='dusk';__fresh('endless',false);
+ try{
+   const f=w.sunfield;
+   const h=w.houses.filter(h=>h.x>770).sort((a,b)=>b.x-a.x)[0];
+   const cam=new TH.OrthographicCamera(-1,1,1,-1,0,1);
+   const dest=new TH.WebGLRenderTarget(368,368,{depthBuffer:false});
+   const data=new Uint8Array(368*368*4);
+   const plane=new TH.PlaneGeometry(2,2),scene=new TH.Scene();
+   const material=new TH.ShaderMaterial({
+     uniforms:f.uniforms,
+     vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position,1.);}',
+     fragmentShader:\`
+     uniform mat4 uSunSpace; uniform highp sampler2DShadow uLandDepth;
+     varying vec2 vUv;
+     void main(){
+       vec3 ground=vec3(665.+(vUv.x-.5)*460.,.0,(vUv.y-.5)*460.);
+       vec3 coord=(uSunSpace*vec4(ground,1.)).xyz;
+       coord.z-=.00055;
+       float sun=texture(uLandDepth,coord);
+       gl_FragColor=vec4(vec3(sun),1.);
+     }\`,
+   });
+   scene.add(new TH.Mesh(plane,material));
+   function read(){
+    const refreshed=f.update(R);
+    R.setRenderTarget(dest);
+    R.render(scene,cam);
+    R.readRenderTargetPixels(dest,0,0,368,368,data);
+    R.setRenderTarget(null);
+    return [refreshed,f.stones.count,f.count,Uint8Array.from(data.filter((v,i)=>i%4===0))];
+   }
+   const compare=(a,b)=>{
+    let n=0,darker=0,sign=0;
+    for(let i=0;i<a[3].length;i++)if(a[3][i]!==b[3][i]){
+     n++;
+     sign+=b[3][i]-a[3][i];
+     if(b[3][i]<a[3][i])darker++;
+    }
+    return [n,darker,sign];
+   };
+   const a=read(),b=read();w.collapseHouse(h);w.update(.016);const c=read();
+   w.resetDestruction();const d=read();w.applyAtmosphere('dawn');const e=read();
+
+   material.dispose();plane.dispose();dest.dispose();
+   return {same:compare(a,b)[0],rendered:b[0],lost:a[1]-c[1],clear:compare(a,c),
+           restored:compare(a,d)[0],rotated:compare(d,e)[0],error:R.getContext().getError()};
+ }finally{
+   g.prefs.shadows=enable;g.setQuality(old,false);
+   g.returnToMenu();
+ }
+})()`);
+const litOk=!sunlight.same && !sunlight.rendered && sunlight.lost===1 &&
+ sunlight.clear[0]>20 && !sunlight.clear[1] && !sunlight.restored && sunlight.rotated>1000 && !sunlight.error;
+failed ||= !litOk;
+console.log((litOk?'PASS':'FAIL')+' sunlight after collapse',JSON.stringify(sunlight));
+
 const postFlight=await run(`(()=>{
   const g=game, p=g.player, I=g.input, b=g.prefs.binds;
   const tick=(n=1)=>{for(let k=0;k<n;k++){g.step(1/60);I.endFrame()}};

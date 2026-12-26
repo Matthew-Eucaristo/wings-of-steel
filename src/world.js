@@ -8,6 +8,7 @@ import {applyProbes} from './irradiance.js';
 import { illuminate } from './climate.js';
 import { Ramparts, sealCollider, setSealHeight } from './ramparts.js';
 import { Navigation } from './navigation.js';
+import { Sunfield } from './sunfield.js';
 import { Shelter, shelterGLSL } from './shelter.js';
 import { Airyard } from './airyard.js';
 import { TOWN_R, inSector } from './field.js';
@@ -18,7 +19,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { Convex, VCylinder, Capsule, boxPlanes, prismPlanes, CollisionWorld } from './collision.js';
 import { compileSection, distanceToHouse, DamageMarks, DebrisBatch, debrisShapes, stepDebris, dressChunk, fractureSurface } from './destruction.js';
 import { Grove, nearFade } from './foliage.js';
-import { ridge } from './horizon.js';
+import { ridge, alpineMaterial } from './horizon.js';
 import { landmarks, houseDetails, gateway } from './district.js';
 import { paintSky, Weather } from './weather.js';
 import * as TX from './textures.js';
@@ -164,6 +165,7 @@ export class World {
       leaf: TX.leafTextures(),
     };
     this.shelter = new Shelter();
+    this.sunfield = new Sunfield(this);
     this.buildGround();
     this.buildWall();
     this.buildTown();
@@ -456,6 +458,7 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
       sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(.92 - .58*brass, .13, puddles);');
     };
     applyProbes(mat,this.shelter.probes);
+    this.sunfield.receive(mat);
     const g = new THREE.PlaneGeometry(9000, 9000, 1, 1);
     g.rotateX(-Math.PI / 2);
     const mesh = new THREE.Mesh(g, mat);
@@ -799,7 +802,10 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
     const stoneMat = this.wallMaterial();
     stoneMat.vertexColors = true;
     this.townMats = { walls: facadeMat, roofs: roofMat, trim: trimMat, stones: stoneMat };
-    for(const mat of Object.values(this.townMats))applyProbes(mat,this.shelter.probes);
+    for(const mat of Object.values(this.townMats)){
+      applyProbes(mat,this.shelter.probes);
+      this.sunfield.receive(mat);
+    }
     for (const [list, mat, shadow] of [[walls, facadeMat, true], [roofs, roofMat, true], [trim, trimMat, false], [stones, stoneMat, true]]) {
       const g = mergeGeometries(list);
       const mesh = new THREE.Mesh(g, mat);
@@ -1407,16 +1413,7 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
 
   buildMountains() {
     const parts = [ridge(0), ridge(1)];
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, fog: false, flatShading: false });
-    this.mtnHazeC = { value: new THREE.Color(0.78, 0.74, 0.70) };
-    this.mtnHazeK = { value: 0.55 };
-    mat.customProgramCacheKey = () => 'mountain-haze-v2';
-    mat.onBeforeCompile = (sh) => {
-      sh.uniforms.uHazeC = this.mtnHazeC;
-      sh.uniforms.uHazeK = this.mtnHazeK;
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uHazeC; uniform float uHazeK;').replace('#include <dithering_fragment>', `#include <dithering_fragment>
-        gl_FragColor.rgb = mix(gl_FragColor.rgb * .61, uHazeC, uHazeK);`);
-    };
+    const mat = alpineMaterial(this);
     const mesh = new THREE.Mesh(mergeGeometries(parts), mat);
     this.scene.add(mesh);
     this.mtnMat = mat;

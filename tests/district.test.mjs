@@ -160,3 +160,23 @@ test('facade chips retain their hues and distinct contours through compaction an
   assert.ok(c.r < c.b);
   assert.equal(batch.all.length, 4);
 });
+
+import { CITY, AIRYARD, WATERWORKS } from '../src/field.js';
+
+test('neither mountain strip enters any playable sector or folds back through itself', () => {
+  for (const layer of [0, 1]) {
+    const g = ridge(layer);
+    const { position: p, normal: n } = g.attributes;
+    let maxY = 0;
+    for (let i = 0; i < p.count; i++) {
+      maxY = Math.max(maxY, p.getY(i));
+      for (const zone of [CITY, AIRYARD, WATERWORKS]) {
+        assert.ok(Math.hypot(p.getX(i) - zone.x, p.getZ(i) - zone.z) > zone.radius + 80);
+      }
+      assert.ok(n.getY(i) > 0);
+    }
+    assert.ok(maxY > (layer ? 600 : 200));
+    assert.ok(g.index.count < 67000);
+    g.dispose();
+  }
+});

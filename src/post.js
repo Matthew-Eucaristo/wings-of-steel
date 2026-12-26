@@ -186,7 +186,10 @@ export class Post {
     this.lastTime=t;
     if (fp) root.visible=false;
     this.renderer.info.reset();
-    try { this.composer.render(); }
+    try {
+      this.world.sunfield.update(this.renderer);
+      this.composer.render();
+    }
     finally { root.visible=visible; }
   }
 }

@@ -27,6 +27,7 @@ function releaseStorage(game) {
     world.envRT,
   ];
   for (const target of targets) target?.dispose();
+  world.sunfield.release();
   world.sun.shadow.dispose();
   world.sun.shadow.map = world.sun.shadow.mapPass = null;
   const geometries = new Set(),
@@ -37,6 +38,7 @@ function releaseStorage(game) {
   // indirect light and weather). Release these listeners before re-upload.
   for (const tex of [
     world.textures.compass,
+    world.mtnDetail,
     world.textures.cobble.map,
     world.textures.cobble.normalMap,
     world.shelter.texture,

@@ -612,3 +612,35 @@ export function metalTexture() {
     return toTexture(col);
   });
 }
+
+// R = folded rock, G = clouds and patches of scrub, B = eroded channels.
+// Pack them into one small mip chain. The vertex normal controls where
+// the strata collect snow and which projection works at a given slope.
+export function geology() {
+  return cached('geology', () => {
+    const W = 256,
+      c = makeCanvas(W),
+      ctx = c.getContext('2d');
+    const raster = ctx.createImageData(W, W);
+    for (let z = 0; z < W; z++)
+      for (let x = 0; x < W; x++) {
+        const u = x / W,
+          v = z / W,
+          i = 4 * (z * W + x);
+        const land = noiseB.fbm(u, v, 4, 5);
+        const warp = noiseA.fbm(u, v, 3, 4);
+        const a = u + warp * 0.16,
+          b = v + land * 0.11;
+        const ridge = 2 * Math.abs(noiseB.fbm(a, b, 7, 5) - 0.5);
+        const seam = 2 * Math.abs(noiseA.fbm(a, b, 10, 5) - 0.5);
+        raster.data[i] = 255 * Math.pow(ridge, 0.51);
+        raster.data[i + 1] = 255 * land;
+        raster.data[i + 2] = 255 * Math.pow(seam, 0.62);
+        raster.data[i + 3] = 255;
+      }
+    ctx.putImageData(raster, 0, 0);
+    const t = toTexture(c, false);
+    t.anisotropy = 2;
+    return t;
+  });
+}

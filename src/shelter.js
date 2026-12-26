@@ -21,7 +21,7 @@ vec2 shelterUV(vec2 p){
 function footprint(c) {
   if (c.kind === 'cyl') {
     if (c.y0 > 1 || c.y1 < 0.4) return;
-    return { x: c.x, z: c.z, cos: 1, sin: 0, w: c.r, d: c.r, top: c.y1, round: true };
+    return { x: c.x, z: c.z, cos: 1, sin: 0, w: c.r, d: c.r, top: c.y1, round: true, tree: c.surface==='wood' };
   }
   if (c.rampart) {
     const h = c.rampart;
@@ -52,11 +52,13 @@ export class Shelter {
     this.texture.minFilter = THREE.LinearMipmapLinearFilter;
     this.texture.generateMipmaps = true;
     this.bins = new Map();
+    this.casters = [];
     this.tiles = new Map();
     this.dirty = new Set();
   }
   bake(colliders) {
     this.bins.clear();
+    this.casters.length = 0;
     this.tiles.clear();
     this.dirty.clear();
     this.pixels.fill(0);
@@ -66,6 +68,11 @@ export class Shelter {
       if (!f) continue;
       const { cos, sin, w, d, house, top } = f;
       f.tint = this.probes.color(f);
+      if (top > 2 && w > .48 && d > .48) {
+        f.worldX = f.x;
+        f.worldZ = f.z;
+        this.casters.push(f);
+      }
       f.penumbra = Math.min(16, 1.4 + Math.sqrt(top) * 1.78, 2 + Math.min(w, d) * 3.5);
       f.contact = Math.min(0.86, 0.14 + Math.sqrt(top) * 0.18, Math.min(w, d) * 0.36 + 0.17);
       f.x -= originX;

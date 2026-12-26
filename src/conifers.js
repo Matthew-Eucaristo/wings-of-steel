@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { foothillHaze } from './horizon.js';
 import { mulberry32 } from './util.js';
 
 // The belt is outside the hard flight limit. At this distance branch gaps
@@ -49,7 +50,7 @@ function needles() {
   texture.anisotropy = 2;
   return texture;
 }
-export function pineBelt(radius) {
+export function pineBelt(radius, hills) {
   const cards = [];
   for (let i = 0; i < 3; i++) {
     const g = new THREE.PlaneGeometry(8, 16, 1, 2);
@@ -74,14 +75,16 @@ export function pineBelt(radius) {
   });
   const geometry = mergeGeometries(cards);
   for (const g of cards) g.dispose();
-  const count = 1344;
+  const ring = 1344;
+  const count = ring + (hills ? 2380 : 0);
+  foothillHaze(mat, false);
   const mesh = new THREE.InstancedMesh(geometry, mat, count);
   const rng = mulberry32(125),
     m = new THREE.Matrix4(),
     v = new THREE.Vector3(),
     tint = new THREE.Color();
-  for (let i = 0; i < count; i++) {
-    const a = ((i + rng()) * Math.PI * 2) / count;
+  for (let i = 0; i < ring; i++) {
+    const a = ((i + rng()) * Math.PI * 2) / ring;
     const d = radius - 30 + rng() * 19 + Math.sin(a * 14) * 7;
     const s = 0.47 + rng() * 0.75;
     m.makeRotationY(a + rng() * 2).scale(v.set(s, s * (0.71 + rng() * 0.54), s));
@@ -90,21 +93,53 @@ export function pineBelt(radius) {
     const shade = 0.51 + rng() * 0.68;
     mesh.setColorAt(i, tint.setRGB(shade * (0.89 + 0.34 * rng()), shade, shade * (0.86 + 0.27 * rng())));
   }
+  if (hills) {
+    const g = hills.geometry;
+    const p = g.attributes.position;
+    const index = g.index.array;
+    const normal = g.attributes.normal;
+    const a = new THREE.Vector3(),
+      b = new THREE.Vector3(),
+      c = new THREE.Vector3();
+    // Barycentric planting respects the actual hill triangles, independent
+    // of seed, grid resolution and the amplitude of each outcrop.
+    let written = ring;
+    for (let j = 0; j < 24000 && written < count; j++) {
+      const item = 3 * Math.floor((rng() * index.length) / 3);
+      const k = index[item];
+      if (normal.getY(k) < 0.67 || p.getY(k) < 6 || p.getY(k) > 89 || p.getX(k) < -82) continue;
+      a.fromBufferAttribute(p, k);
+      const stand = Math.sin(0.043 * a.x + 0.013 * a.z) * 0.55 + Math.sin(0.068 * a.z - 0.008 * a.x) * 0.43;
+      if (stand < -0.28 || (a.y > 74 && stand < 0.34)) continue;
+      b.fromBufferAttribute(p, index[item + 1]).sub(a);
+      c.fromBufferAttribute(p, index[item + 2]).sub(a);
+      const u = Math.sqrt(rng()),
+        q = u * rng();
+      a.addScaledVector(b, u - q).addScaledVector(c, q);
+      const size = 0.42 + 0.77 * rng();
+      m.makeRotationY(rng() * 6.28).scale(v.set(size, size * (1 + rng() * 0.71), size));
+      m.setPosition(a.x, a.y - 1.35, a.z);
+      mesh.setMatrixAt(written, m);
+      const light = 0.47 + 0.43 * rng() + 0.21 * stand;
+      mesh.setColorAt(written++, tint.setRGB(light * 0.69, light, light * 0.92));
+    }
+    mesh.count = written;
+  }
   mesh.name = 'Aster · Fir belt';
   mesh.computeBoundingSphere();
   return mesh;
 }
 
 export function foothills(radius) {
-  const n = 288,
-    layers = 10;
+  const n = 372,
+    layers = 18;
   const positions = [],
     colors = [],
     idx = [];
   const rng = mulberry32(71422),
     shade = new THREE.Color(),
-    baze = new THREE.Color('#728068');
-  const outcrop = new THREE.Color('#987768'),
+    baze = new THREE.Color('#617553');
+  const outcrop = new THREE.Color('#816854'),
     peak = new THREE.Color('#57556a');
   for (let i = 0; i < n; i++) {
     const a = (i * 2 * Math.PI) / n;
@@ -117,13 +152,16 @@ export function foothills(radius) {
       const d = radius + 15 + k * far;
       const x = d * Math.sin(a),
         z = d * Math.cos(a);
-      const crest = Math.sin(k * Math.PI);
+      const crest = Math.sin(Math.pow(k, 1.05 + Math.sin(a * 2) * 0.32) * Math.PI);
       const height =
         47 +
         19 * Math.cos(a * 6 + k * 2) +
         15 * Math.cos(a * 11 - k * 2) +
         12 * Math.sin(a * 24 + k * 4) +
-        stones * 12;
+        13 * Math.sin(a * 43 - k * 5) +
+        19 * Math.sin(a * 3 + k * 10) +
+        9 * Math.sin(76 * a + 2 * k) +
+        stones * 15;
       const y = -3 + visible * crest * Math.max(5, height + 15 * (rng() - 0.5));
       positions.push(x, y, z);
       shade
@@ -143,7 +181,10 @@ export function foothills(radius) {
   g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   g.setIndex(idx);
   g.computeVertexNormals();
-  const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+  const mesh = new THREE.Mesh(
+    g,
+    foothillHaze(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), true),
+  );
   mesh.name = 'Aster · Outlying hills';
   return mesh;
 }
