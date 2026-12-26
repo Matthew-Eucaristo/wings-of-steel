@@ -1,3 +1,4 @@
+import { protectCamera } from "./physics/cameraClearance.js";
 import * as THREE from 'three';
 import { clamp, damp, lerp } from './util.js';
 import { createRayHit } from './collision.js';
@@ -186,6 +187,7 @@ export class CameraRig {
       }
     }
 
+    if (this.game.started && !post && !this.override) protectCamera(this.game.world.col, p.pos, cam.position, fp);
     if (this.execT > 0) this.execT = Math.max(0, this.execT - rdt);
     if (this.override) this.override(cam, rdt);
 

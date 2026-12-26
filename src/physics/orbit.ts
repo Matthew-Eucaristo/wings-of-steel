@@ -130,11 +130,14 @@ export function steerOrbit(
 const from = new Vector3(),
   to = new Vector3(),
   exitVelocity = new Vector3();
-function openExit(col: CollisionWorld, p: Vector3, velocity: Vector3, next: Prey) {
+const headFrom=new Vector3(), headTo=new Vector3();
+function openExit(col: CollisionWorld, p: Vector3, velocity: Vector3, next?: Prey) {
   // Cover the first half-second including the hook's travel and braking.
   // Probe from the pilot's feet so a low roof can actually block an arc.
   from.copy(p);
   from.y -= 0.95;
+  headFrom.copy(p);
+  headFrom.y+=.74;
   for (let i = 1; i <= 3; i++) {
     const dt = i * 0.2;
     to.copy(p).addScaledVector(velocity, dt);
@@ -142,7 +145,11 @@ function openExit(col: CollisionWorld, p: Vector3, velocity: Vector3, next: Prey
     if (!clearLine(col, from, to)) return false;
     from.copy(to);
     to.y += 0.95;
-    if (!clearLine(col, to, next.nape.c)) return false;
+    headTo.copy(to);
+    headTo.y+=.74;
+    if (!clearLine(col,headFrom,headTo)) return false;
+    headFrom.copy(headTo);
+    if (next && !clearLine(col, to, next.nape.c)) return false;
   }
   return true;
 }
@@ -211,13 +218,23 @@ export function flyThrough(
   }
   // Diamond cut: keep the outward component small enough to keep the
   // next body in sight while clearing the collision rig of the fallen one.
-  for (const sign of [choice, -choice]) {
-    ahead.set(z * sign + x * 0.24, 0.25, -x * sign + z * 0.24).normalize();
-    waypoint.copy(p).addScaledVector(ahead, speed * 0.29);
-    if (!clearLine(col, p, waypoint)) continue;
-    v.copy(ahead).multiplyScalar(speed);
-    v.y = Math.max(v.y, perfect ? 12 : 9);
-    return sign;
+  // After the final strike a fast pilot still travels over 25 m before
+  // the execution camera settles. Test that full coast at both eye and boot
+  // height. If both shoulders face a facade, bank along the street.
+  let canBank=false;
+  for (const bank of [.24,1.45,4.2]) {
+    if (bank!==.24 && !canBank) break;
+    for (const sign of [choice,-choice]) {
+      exitVelocity.set(z*sign+x*bank,0,-x*sign+z*bank).setLength(speed*.973);
+      exitVelocity.y=perfect?12:9;
+      if (bank===.24 && !canBank) {
+        waypoint.copy(p).addScaledVector(exitVelocity,.22);
+        canBank=clearLine(col,p,waypoint);
+      }
+      if (!openExit(col,p,exitVelocity))continue;
+      v.copy(exitVelocity);
+      return sign;
+    }
   }
   v.set(x * 3, 12, z * 3);
   return choice;

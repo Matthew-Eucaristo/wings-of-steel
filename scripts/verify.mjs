@@ -136,7 +136,7 @@ await run(`(() => {
     g.mode = mode; g.restart(); g.locked = true; g.syncPause(); g.cam.fp = fp;
   };
   window.__titan = (type, z, h) => {
-    const t = new g.TitanClass(g, new THREE.Vector3(0, 0, z), { type, height: h, instant: true });
+    const t = new g.TitanClass(g, new THREE.Vector3(0, 0, z), { type, height: h, instant: true, seed: 12749 });
     t.heading = 0; t.root.rotation.y = 0; t.update(0.016); g.titans.push(t); return t;
   };
 })()`);
