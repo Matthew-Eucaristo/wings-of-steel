@@ -153,16 +153,15 @@ export class PrecisionRange {
   close() {
     this.session = null;
     this.active = false;
-    const { renderer, cam, post } = this.game;
+    const { renderer, cam } = this.game;
     renderer.xr.enabled = false;
     if (this.camera) {
       this.camera.position.setScalar(0);
       this.camera.quaternion.identity();
       for (const c of this.controllers) c.controller.visible = false;
     }
-    renderer.setSize(innerWidth, innerHeight);
+    this.game.updateScale(true);
     cam.resize();
-    post.resize();
     el('range-ui').classList.add('hidden');
     el('deploy').classList.remove('hidden');
     el('range-play').focus();

@@ -1,7 +1,9 @@
+import { FRAME_TARGETS } from './frameBudget.js';
 import { rankRun, validResult, duelRecord, challengers } from './combat/runScore.js';
 // Treat browser storage as input. Preserve each valid field independently so
 // that one bad option or a partially migrated save cannot erase a campaign.
 const choices = {
+  targetFPS: FRAME_TARGETS,
   subtitles: ['off', 'en', 'id'],
   race: ['off', 'gold', 'best'],
   aa: ['off', 'fxaa', 'smaa'],

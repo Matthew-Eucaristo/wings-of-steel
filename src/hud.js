@@ -1,3 +1,4 @@
+import { FrameStats } from './frameBudget.js';
 import { SLING } from './physics/slingshot.ts';
 import { bodyLabel } from './combat/precision.ts';
 import { ORBIT, bladeAccess } from './physics/orbit.ts';
@@ -18,6 +19,7 @@ const _proj = { x: 0, y: 0, z: 0 };
 export class HUD {
   constructor(game) {
     this.game = game;
+    this.stats = new FrameStats();
     this.el = {
       hud: $('hud'),
       cross: $('cross'),
@@ -619,17 +621,15 @@ export class HUD {
   performance(raw, renderer) {
     const fps = this.el.fps;
     if (!fps || fps.classList.contains('hidden') || raw <= 0) return;
-    this.fpsAcc = (this.fpsAcc || 0) + raw;
-    this.fpsN = (this.fpsN || 0) + 1;
-    if (this.fpsAcc < .45) return;
+    const sample=this.stats.record(raw);
+    if (!sample) return;
     const { calls, triangles } = renderer.info.render;
     const { width, height } = renderer.domElement;
+    const low = sample.low === null ? '' : '  ·  1% LOW ' + sample.low;
     fps.textContent = [
-      Math.round(this.fpsN / this.fpsAcc)+' FPS',
-      Math.round(1000*this.fpsAcc/this.fpsN)+' MS',
-      width+'×'+height, calls+' DRAWS', Math.round(triangles/1000)+'K TRI'
+      sample.fps+' FPS'+low, sample.ms+' MS', width+'×'+height,
+      calls+' DRAWS', Math.round(triangles/1000)+'K TRI'
     ].join('  ·  ');
-    this.fpsAcc = this.fpsN = 0;
   }
 
   update(dt) {

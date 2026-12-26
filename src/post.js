@@ -115,6 +115,7 @@ export class Post {
     this.view.clearDepth = true;
     this.composer.addPass(this.view);
     this.bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.24, 0.5, 1.05);
+    for (const target of this.bloomTargets()) target.depthBuffer = false;
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
     this.grade = new ShaderPass(GradeShader);
@@ -127,13 +128,31 @@ export class Post {
     this.u = this.grade.uniforms;
     this.resize();
   }
+  bloomTargets() {
+    return [this.bloom.renderTargetBright,
+      ...this.bloom.renderTargetsVertical, ...this.bloom.renderTargetsHorizontal];
+  }
   configure(prefs, quality) {
+    this.dirty = true;
     const { aa, ao, mist, bloom, motion, grain } = prefs;
     this.air.enabled = quality > 0 && !this.world.gameRef?.cam?.customizing;
     this.air.uniforms.ambient.value = ao !== 'off' ? [0, .7, 1][quality] : 0;
     this.air.uniforms.horizonAO.value = quality>0 && ao==='gtao';
     this.air.reflections = quality > 0 && prefs.reflections;
     this.air.uniforms.volume.value = quality > 0 && mist;
+    // The GPU allocates a render target only when first used. Drop stale
+    // targets on a setting change without throwing away the shader programs.
+    if (this.bloom.enabled && !(quality > 0 && bloom)) {
+      for (const target of this.bloomTargets()) target.dispose();
+    }
+    if (this.smaa.enabled && !(aa === 'smaa' && quality > 0)) {
+      this.smaa.edgesRT.dispose();
+      this.smaa.weightsRT.dispose();
+    }
+    if (this.air.gtao && !this.air.uniforms.horizonAO.value) {
+      this.air.gtao.gtaoRenderTarget.dispose();
+      this.air.gtao.pdRenderTarget.dispose();
+    }
     this.bloom.enabled = quality > 0 && bloom;
     this.fxaa.enabled = aa === 'fxaa' || (aa === 'smaa' && quality === 0);
     this.smaa.enabled = aa === 'smaa' && quality > 0;
@@ -141,12 +160,12 @@ export class Post {
     this.u.uGrain.value = grain ? 1 : 0;
   }
   resize() {
-    const pr = this.maxPR;
+    this.dirty = true;
     this.arms.camera.aspect = innerWidth / innerHeight;
     this.arms.camera.updateProjectionMatrix();
 
-    const w = Math.max(1, Math.floor(innerWidth * pr));
-    const h = Math.max(1, Math.floor(innerHeight * pr));
+    const w = Math.max(1, this.renderer.domElement.width);
+    const h = Math.max(1, this.renderer.domElement.height);
     // The composer uses physical pixels. Fractional dimensions such as
     // 1365 × 0.65 would otherwise resize the depth texture on each frame.
     this.composer.setSize(w, h);
@@ -155,6 +174,7 @@ export class Post {
     this.fxaa.material.uniforms.resolution.value.set(1 / w, 1 / h);
   }
   render(t) {
+    this.dirty = false;
     this.u.uTime.value = t;
     const g=this.world.gameRef;
     const fp=g.cam.isFP();

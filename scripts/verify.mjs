@@ -653,6 +653,37 @@ const lightingOk = lighting.every(r=>r.gtao && r.finite && r.rain && r.smaa && r
 failed ||= !lightingOk;
 console.log(`${lightingOk ? 'PASS' : 'FAIL'} lighting             ${JSON.stringify(lighting)}`);
 
+const pacing = await run(`(() => {
+  const g = window.game;
+  const realClock = g.clock;
+  const realRender = g.post.render;
+  let renders = 0;
+  try {
+    g.clock = {getDelta: () => 1 / 60};
+    g.post.render = () => { renders++; g.post.dirty = false; };
+    g.frozen = false;
+    g.locked = false;
+    const before = g.elapsed;
+    for (let i = 0; i < 200; i++) g.frame();
+    const still = renders === 1 && g.elapsed === before;
+    g.post.resize();
+    g.frame(); g.frame();
+    const resized = renders === 2;
+    g.locked = true;
+    g.frame();
+    const resumed = renders === 3 && g.elapsed > before;
+    const workers = g.rigs.ready && g.rigs.prepared > 0;
+    return {still, resized, resumed, workers};
+  } finally {
+    g.frozen = true;
+    g.post.render = realRender;
+    g.clock = realClock;
+  }
+})()`);
+const pacingOk = Object.values(pacing).every(Boolean);
+failed ||= !pacingOk;
+console.log(`${pacingOk ? 'PASS' : 'FAIL'} rendering budget     ${JSON.stringify(pacing)}`);
+
 const marksman = await run(`(async () => {
   const g=window.game, click=id=>document.getElementById(id).click();
   g.returnToMenu();

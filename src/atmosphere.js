@@ -214,6 +214,8 @@ export class AtmospherePass extends ShaderPass {
         );
         // Read the denoised texture directly here, prior to fog and bloom.
         this.gtao.output = GTAOPass.OUTPUT.Off;
+        this.gtao.gtaoRenderTarget.depthBuffer = false;
+        this.gtao.pdRenderTarget.depthBuffer = false;
       }
       const ao = this.gtao;
       if (ao.width !== read.width || ao.height !== read.height) ao.setSize(read.width, read.height);

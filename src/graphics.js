@@ -1,3 +1,4 @@
+import { FRAME_TARGETS } from './frameBudget.js';
 export const defaults = {
   aa: 'fxaa',
   ao: 'ssao',
@@ -13,6 +14,7 @@ export const defaults = {
   range: 1,
   foliage: true,
   dynamicScale: true,
+  targetFPS: 60,
   scale: 1,
 };
 const options = [
@@ -45,6 +47,7 @@ const options = [
     ],
   ],
   ['dynamicScale', 'Adaptive resolution'],
+  ['targetFPS', 'Adaptive target', FRAME_TARGETS.map((fps) => [fps, fps + ' FPS'])],
   ['shadows', 'Sun shadows'],
   [
     'ao',
@@ -81,23 +84,28 @@ export function bindGraphics(game, save) {
     input.onchange = () => {
       prefs[id] = !values ? input.checked : typeof defaults[id] === 'number' ? +input.value : input.value;
       game.setQuality(prefs.quality, false);
+      sync();
       save(prefs);
     };
     row.append(input);
     box.append(row);
     return { id, input, values };
   });
-  return () => {
+  const sync = () => {
     for (const { id, input, values } of inputs) {
       if (values) input.value = prefs[id];
       else input.checked = prefs[id];
       input.disabled =
-        prefs.quality === 0 &&
-        ['ao', 'mist', 'reflections', 'rooms', 'indirect', 'shadows', 'bloom'].includes(id);
+        (id === 'targetFPS' && !prefs.dynamicScale) ||
+        (prefs.quality === 0 &&
+          ['ao', 'mist', 'reflections', 'rooms', 'indirect', 'shadows', 'bloom'].includes(id));
     }
     document.getElementById('quality-note').textContent =
       prefs.quality === 0
         ? 'Low disables shadows, bloom, AO, reflections and fog. SMAA falls back to FXAA.'
-        : 'Adaptive resolution adjusts render scale during combat. Your preset stays saved.';
+        : prefs.dynamicScale
+          ? 'Resolution adapts to the target FPS and your display during combat.'
+          : 'Fixed resolution. Render scale is limited by your preset and display.';
   };
+  return sync;
 }

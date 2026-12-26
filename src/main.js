@@ -1,3 +1,4 @@
+import { FrameBudget, drawingRatio } from './frameBudget.js';
 import ForgeWorker from './entities/forge.worker.js?worker&inline';
 import { RigLibrary } from './entities/rigLibrary.js';
 import { skinTextures } from './textures.js';
@@ -190,8 +191,9 @@ class Game {
 
     const canvas = document.getElementById('c');
     const renderer = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }));
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-    renderer.setSize(innerWidth, innerHeight);
+    this.frameBudget = new FrameBudget();
+    this.adaptiveScale = 1;
+    renderer.setDrawingBufferSize(innerWidth, innerHeight, this.drawingRatio());
     renderer.info.autoReset = false;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -266,10 +268,9 @@ class Game {
 
     addEventListener('resize', () => {
       if (renderer.xr.isPresenting) return;
-      renderer.setSize(innerWidth, innerHeight);
+      this.updateScale(true);
       this.drill?.resize();
       this.cam.resize();
-      this.post.resize();
     });
 
     this.syncPause = () => {
@@ -934,6 +935,7 @@ class Game {
     this.audio.setVoiceVolume(this.prefs.voiceVol);
     this.audio.setSfxVolume(this.prefs.sfxVol ?? 0.9);
     const fpsEl = document.getElementById('fps');
+    if (fpsEl && !this.prefs.showFps) this.hud.stats.reset();
     if (fpsEl) fpsEl.classList.toggle('hidden', !this.prefs.showFps);
     this.hud?.syncBindHints();
     if (this.prefs.quality !== this.quality) this.setQuality(this.prefs.quality, showToast);
@@ -957,6 +959,9 @@ class Game {
   }
 
   startSession(withCutscene = false, withTutorial = false) {
+    this.staticFrame = false;
+    this.hud.stats.reset();
+    this.frameBudget.reset();
     this.wardrobe?.leave();
     document.getElementById('customize').classList.add('hidden');
     document.getElementById('deploy').classList.add('hidden');
@@ -1181,6 +1186,9 @@ class Game {
   }
 
   restart() {
+    this.staticFrame = false;
+    this.hud.stats.reset();
+    this.frameBudget.reset();
     this.world.applyAtmosphere(this.weather||'dusk');
     this.won = false;
     this.endless = this.mode === 'endless';
@@ -1776,6 +1784,7 @@ class Game {
     this.quality = q;
     this.prefs.quality = q;
     this.adaptiveScale = 1;
+    this.frameBudget.reset();
     this.updateScale();
     this.post.configure(this.prefs, q);
     this.world.sun.castShadow = q > 0 && this.prefs.shadows;
@@ -1790,12 +1799,16 @@ class Game {
     }
   }
 
-  updateScale() {
-    const cap = [0.7, 1, 1.5][this.quality];
-    const ratio = Math.min(devicePixelRatio, cap) * this.prefs.scale * this.adaptiveScale;
-    if (ratio === this.post.maxPR && ratio === this.renderer.getPixelRatio()) return;
+  drawingRatio() {
+    return drawingRatio(innerWidth, innerHeight, devicePixelRatio, this.prefs,
+      this.adaptiveScale, this.renderer.capabilities.maxTextureSize);
+  }
+
+  updateScale(force = false) {
+    const ratio = this.drawingRatio();
+    if (!force && ratio === this.post.maxPR && ratio === this.renderer.getPixelRatio()) return;
     this.post.maxPR = ratio;
-    this.renderer.setPixelRatio(ratio);
+    this.renderer.setDrawingBufferSize(innerWidth, innerHeight, ratio);
     this.post.resize();
   }
 
@@ -1805,19 +1818,29 @@ class Game {
     if (this.frozen || this.contextLost) return;
     if (this.drill.active) { this.drill.frame(raw); return; }
     if (!this.started && !this.story.active && !this.cam.customizing) {
+      this.frameBudget.observeIdle(raw);
+      this.staticFrame = false;
       this.audio.update(rdt, false);
       this.input.endFrame();
       return;
     }
-    if (this.started && this.locked && this.prefs.dynamicScale && raw > 0) {
-      this.fpsAvg = damp(this.fpsAvg || 60, 1 / raw, 1.8, rdt);
-      this.scaleWait = (this.scaleWait || 0) + rdt;
-      if (this.scaleWait >= 1.8) {
-        const delta = this.fpsAvg < 46 ? -0.1 : this.fpsAvg > 58 ? 0.05 : 0;
-        const scale = clamp(this.adaptiveScale + delta, 0.65, 1);
-        if (scale !== this.adaptiveScale) { this.adaptiveScale = scale; this.updateScale(); }
-        this.scaleWait = 0;
-      }
+    const paused = !this.cam.customizing && this.started &&
+      ((!this.locked && !this.player.dead) || (this.won && !this.endless && !this.story.active));
+    if (paused && this.staticFrame && !this.post.dirty) {
+      // Keep the last composited frame under the modal. Resize, changed
+      // graphics settings and WebGL recovery each invalidate it once.
+      this.audio.update(rdt, false);
+      this.input.endFrame();
+      return;
+    }
+    if (paused !== this.staticFrame) {
+      this.frameBudget.reset();
+      this.hud.stats.reset();
+    }
+    this.staticFrame = paused;
+    if (!paused && this.started && this.locked && this.prefs.dynamicScale && !this.story.active) {
+      const scale = this.frameBudget.adjust(raw, this.prefs.targetFPS, this.adaptiveScale);
+      if (scale !== this.adaptiveScale) { this.adaptiveScale = scale; this.updateScale(); }
     }
     if (this.locked && this.input.pressed('KeyG')) { this.setQuality((this.quality + 2) % 3, true); savePrefs(this.prefs); }
     // Limit simulation steps during heavy frames, but only render once.
@@ -1827,7 +1850,7 @@ class Game {
       this.input.endFrame();
     }
     this.post.render(this.elapsed);
-    this.hud.performance(raw, this.renderer);
+    if (!paused) this.hud.performance(raw, this.renderer);
   }
 
   sim(sec, dt = 1 / 60, each, renderEach = false) {

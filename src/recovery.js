@@ -19,9 +19,7 @@ function releaseStorage(game) {
     post.composer.renderTarget2,
     post.smaa.edgesRT,
     post.smaa.weightsRT,
-    post.bloom.renderTargetBright,
-    ...post.bloom.renderTargetsVertical,
-    ...post.bloom.renderTargetsHorizontal,
+    ...post.bloomTargets(),
     ao?.gtaoRenderTarget,
     ao?.pdRenderTarget,
     ao?.normalRenderTarget,
@@ -106,9 +104,8 @@ export function launch(Game) {
       game.post.arms.scene.environment = map;
       if (game.drill.scene) game.drill.scene.environment = map;
       if (game.wardrobe) game.wardrobe.scene.environment = map;
-      game.renderer.setSize(innerWidth, innerHeight);
+      game.updateScale(true);
       game.cam.resize();
-      game.post.resize();
       game.clock.getDelta();
       game.contextLost = false;
       game.audio.ctx?.resume().catch(() => {});
