@@ -485,3 +485,18 @@ kbd{display:inline-block;min-width:20px;padding:1px 5px;margin-right:3px;border:
 #atlas-back{margin-top:12px;color:#a8b4bd;font-size:12px;letter-spacing:.08em}
 @media(max-height:660px){.atlas-symbols{gap:4px;margin:8px 0 16px}.atlas-actions{margin-top:16px}.atlas-orders h1{margin-top:8px}.atlas-pins{padding:12px 0}.atlas-orders p{margin-bottom:14px}.atlas-orders{max-height:94vh}}
 @media(max-width:842px){.atlas-paper{grid-template-columns:minmax(0,1fr) minmax(240px,38vw)}#atlas-sheet{width:100%}.atlas-orders{padding:12px}.atlas-symbols{font-size:14px}.atlas-pins button{padding:6px}}
+
+/* The predicted impact moves separately from the bore as the gun elevates. */
+#cross.emplaced>:not(#hitmark){display:none}
+#sight{position:absolute;inset:0;pointer-events:none;color:#fdf1c9;--aim:#ffd889;filter:drop-shadow(0 1px 2px #1b1610)}
+#sight.enemy{--aim:#ff8051}
+#sight:not(.loaded){--aim:#bbc4ca}
+#bore,#impact{position:absolute;left:50%;top:50%;width:0;height:0}
+#bore i,#bore b{position:absolute;top:-1px;width:53px;height:2px;background:linear-gradient(90deg,currentColor,transparent)}
+#bore b{left:23px}
+#bore i{right:23px;transform:rotate(180deg)}
+#bore i::before,#bore b::before{content:'';position:absolute;left:0;width:1px;height:11px;top:-4.5px;box-shadow:13px 0 currentColor,26px 0 currentColor;background:currentColor}
+#impact i{position:absolute;width:18px;height:18px;left:-9px;top:-9px;border:2px solid var(--aim);transform:rotate(45deg)}
+#impact i::after{content:'';position:absolute;background:var(--aim);width:4px;height:4px;border-radius:50%;left:5px;top:5px}
+#impact span{position:absolute;top:19px;left:0;transform:translateX(-50%);white-space:pre;background:rgba(9,15,23,.72);color:var(--aim);border-bottom:1px solid currentColor;padding:2px 6px;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+#sight.miss #impact i{display:none}

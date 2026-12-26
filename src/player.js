@@ -826,7 +826,7 @@ export class Player {
             g.vfx.sparks(s.pos, 14);
             g.hud.pop(s.pos, 'LATCHED', 'small');
           } else {
-            g.scene.remove(s.mesh); g.explode(s.pos); this.spearShots.splice(i, 1); continue;
+            g.scene.remove(s.mesh); g.explode(s.pos,'spear',hit.normal); this.spearShots.splice(i, 1); continue;
           }
         } else s.pos.addScaledVector(_v, len);
       }

@@ -1,3 +1,5 @@
+import { artillery } from './entities/ordnance.js';
+import { batteryAim, canEngage } from './combat/artillery.ts';
 import { engineer, animateEngineer, reinforceWagon } from './entities/crew.js';
 import * as THREE from 'three';
 import { RescueTeam, BatteryDefense } from './operations.js';
@@ -7,7 +9,7 @@ import { clamp, damp } from './util.js';
 
 const _v = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
-const _from = new THREE.Vector3();
+const axis = new THREE.Vector3();
 
 let ENG_MATS = null;
 function getEngMats() {
@@ -86,30 +88,17 @@ export class Engineers {
   }
 
   buildCannons() {
-    const M = getEngMats();
-    const carriageGeo = new THREE.BoxGeometry(1.5, 0.85, 2.2);
-    const barrelGeo = new THREE.CylinderGeometry(0.24, 0.34, 3.1, 12);
-    barrelGeo.rotateX(Math.PI / 2);
-    barrelGeo.translate(0, 0, 1.1);
     for (let i = 0; i < this.game.world.cannonMounts.length; i++) {
       const mount = this.game.world.cannonMounts[i];
-      const root = new THREE.Group();
+      const {root,barrel,tube} = artillery();
       root.position.copy(mount);
-      const carriage = new THREE.Mesh(carriageGeo, M.wood);
-      carriage.position.y = 0.42;
-      carriage.castShadow = true;
-      root.add(carriage);
-      const barrel = new THREE.Mesh(barrelGeo, M.iron);
-      barrel.position.y = 0.98;
-      barrel.castShadow = true;
-      root.add(barrel);
       const gunner = engineer(i,true);
       gunner.root.position.set(-1.1, 0, -0.9);
       root.add(gunner.root);
       this.group.add(root);
       this.cannons.push({
         root,
-        barrel,
+        barrel, tube,
         gunner,
         pos: mount.clone(),
         cd: 1.5 + i * 1.1,
@@ -187,8 +176,9 @@ export class Engineers {
     this.wagon.position.copy(this.convoyPos);
     for (const c of this.cannons) {
       c.yaw = c.root.rotation.y = 0;
-      c.recoil = c.barrel.position.z = c.barrel.rotation.x = 0;
+      c.recoil = c.tube.position.z = c.barrel.rotation.x = 0;
       c.root.visible = (!this.batteries || c.pos.z>300) && mode !== 'training' && mode !== 'network' && !['aqueduct','airyard'].includes(this.game.arena);
+      c.scanIn=0; c.tracking=null;
       c.cd = 2 + Math.random() * 2.5;
       c.volleyTarget = null;
     }
@@ -224,7 +214,7 @@ export class Engineers {
     let assigned = 0;
     for (let i = 0; i < this.cannons.length; i++) {
       const c = this.cannons[i];
-      if (c.root.visible && c !== this.game.cannon.mounted && c.pos.distanceTo(target.root.position) < 290) {
+      if (c.root.visible && c !== this.game.cannon.mounted && c.pos.distanceTo(target.root.position) < 290 && canEngage(this.game.world,c,target)) {
         c.volleyTarget = target;
         c.volleyDelay = 0.38 + assigned * 0.16;
         assigned++;
@@ -248,18 +238,20 @@ export class Engineers {
   }
 
   fireCannon(c, target, barrage = false) {
-    const g = this.game;
-    const aimPt = _v.copy(target.nape.c);
-    _from.copy(c.pos).setY(c.pos.y + 1.1);
-    const dy = aimPt.x - c.pos.x, dz = aimPt.z - c.pos.z;
-    c.yaw = Math.atan2(dy, dz);
-    c.root.rotation.y = c.yaw;
-    _from.x += Math.sin(c.yaw) * 2.2;
-    _from.z += Math.cos(c.yaw) * 2.2;
-    c.recoil = 0.55;
-    g.vfx.cannonShot(_from, aimPt);
-    g.vfx.dust(aimPt, 4.5, 10);
-    g.audio.cannonBoom(c.pos);
+    if (!canEngage(this.game.world,c,target)) return false;
+    batteryAim(c,target,axis);
+    c.yaw=Math.atan2(axis.x,axis.z);
+    c.root.rotation.y=c.yaw;
+    c.barrel.rotation.x=-Math.asin(axis.y);
+    this.game.cannon.shells.shoot(c,axis,false,barrage);
+    return true;
+  }
+
+  applyShell(target,aimPt,barrage) {
+    const g=this.game;
+    g.vfx.dust(aimPt,3,8);
+    g.vfx.flash(aimPt,2.88);
+    g.audio.samples?.play('boom',aimPt,.72);
     const dmg = barrage ? 360 : 220;
     if (target.state === 'grab') {
       g.player.releaseGrab(target);
@@ -279,7 +271,7 @@ export class Engineers {
       }
     } else {
       target.stagger(barrage ? 3.8 : 2.4);
-      target.hp = Math.max(60, target.hp - dmg * 0.65);
+      target.hp = Math.max(1, target.hp - dmg * 0.65);
       g.vfx.bloodSpray(aimPt, _v2.set(0, 1, 0), 18, 0.85);
       g.hud.pop(aimPt, barrage ? 'ARTILLERY!' : 'STAGGER', 'small');
     }
@@ -330,7 +322,7 @@ export class Engineers {
     for (let i = 0; i < this.cannons.length; i++) {
       const c = this.cannons[i];
       c.recoil = damp(c.recoil, 0, 8, dt);
-      c.barrel.position.z = -c.recoil;
+      c.tube.position.z = -c.recoil;
       if (!c.root.visible) continue;
       animateEngineer(c.gunner,dt,g.elapsed,0,false,false,c.recoil);
       if (g.cannon.mounted === c) continue;
@@ -352,24 +344,35 @@ export class Engineers {
         }
       }
       c.cd -= dt;
-      let best = null, bestScore = Infinity;
-      for (let k = 0; k < g.titans.length; k++) {
-        const t = g.titans[k];
-        if (!t.alive || t.state === 'emerge') continue;
-        const d = c.pos.distanceTo(t.root.position);
-        if (d > 220 || d < 14) continue;
-        const score = (t.state === 'grab' ? d * 0.12 : d) * (t.squadMarked ? 0.45 : 1);
-        if (score < bestScore) { bestScore = score; best = t; }
+      // Stagger sight tests across batteries. A blocked near enemy must
+      // not starve a slightly farther target on the open approach.
+      c.scanIn-=dt;
+      if(c.scanIn<=0 || (c.tracking && !c.tracking.alive)){
+        c.scanIn=.27+.021*i;
+        c.tracking=null;
+        let bestScore=Infinity;
+        for (const t of g.titans) {
+          if (!t.alive || t.state === 'emerge') continue;
+          const d = c.pos.distanceTo(t.root.position);
+          if(d>220 || d<14)continue;
+          const score = (t.state === 'grab' ? d*.12 : d)*(t.squadMarked?.45:1);
+          if(score<bestScore && canEngage(g.world,c,t)){
+            bestScore=score;
+            c.tracking=t;
+          }
+        }
       }
+      const best=c.tracking;
       if (best) {
-        const dx = best.root.position.x - c.pos.x, dz = best.root.position.z - c.pos.z;
-        const wantY = Math.atan2(dx, dz);
+        batteryAim(c,best,axis);
+        c.barrel.rotation.x=damp(c.barrel.rotation.x,-Math.asin(axis.y),7,dt);
+        const wantY = Math.atan2(axis.x, axis.z);
         const diff = Math.atan2(Math.sin(wantY - c.yaw), Math.cos(wantY - c.yaw));
         c.yaw += clamp(diff, -2.5 * dt, 2.5 * dt);
         c.root.rotation.y = c.yaw;
         if (c.cd <= 0 && Math.abs(diff) < 0.24) {
-          c.cd = 5.8 + Math.random() * 1.8;
-          this.fireCannon(c, best, false);
+          if(this.fireCannon(c,best,false))c.cd=5.8+Math.random()*1.8;
+          else c.scanIn=0;
         }
       }
     }

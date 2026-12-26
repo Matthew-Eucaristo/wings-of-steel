@@ -111,7 +111,19 @@ export class CameraRig {
     if (p.model.cape) p.model.cape.visible = p.model.root.visible && !fp && !p.model.noCape;
     if (cam.near !== (fp ? 0.04 : 0.1)) { cam.near = fp ? 0.04 : 0.1; cam.updateProjectionMatrix(); }
 
-    if (fp) {
+    const post=this.game.cannon.mounted;
+    if (post && !p.dead && !p.grabbedBy) {
+      // Keep the physical bore visible while the gun pivots. The HUD
+      // projects the estimated impact, including parallax and drop.
+      const pivot=_v.copy(post.pos);
+      pivot.y+=1.26;
+      const recoil=steady?0:post.recoil*.19;
+      cam.position.copy(pivot).addScaledVector(this.forward,fp ? -1.64-recoil : -4.93);
+      cam.position.y+=fp?.67:1.73;
+      if(!fp)cam.position.addScaledVector(this.right,1.25);
+      cam.lookAt(_t.copy(pivot).addScaledVector(this.forward,fp?30:25));
+      this.roll=this.fpKick=this.fpRoll=this.execT=0;
+    } else if (fp) {
       this.updateFP(cam, rdt);
     } else {
       const desired = _v.copy(this.target).addScaledVector(this.forward, -this.dist).addScaledVector(this.right, 0.55);
@@ -172,7 +184,7 @@ export class CameraRig {
     const base = this.baseFov;
     const execZoom = this.execT > 0 ? -7 * Math.sin((this.execT / this.execDur) * Math.PI) : 0;
     const speedFov = clamp(Math.max(0, sp - 9) * 0.42, 0, 19);
-    const wantFov = steady ? base : clamp(base + speedFov + (fp ? 5 : 0), base, base + 24) + execZoom + this.impactFov * (_reducedMotion.matches ? 0.3 : 1);
+    const wantFov = steady ? base : post ? (this.game.input.mouse.r ? 36 : 68) : clamp(base + speedFov + (fp ? 5 : 0), base, base + 24) + execZoom + this.impactFov * (_reducedMotion.matches ? 0.3 : 1);
     this.impactFov = damp(this.impactFov, 0, 11, rdt);
     this.fov = this.fovOverride ?? damp(this.fov, wantFov, 6.2, rdt);
     if (Math.abs(cam.fov - this.fov) > 0.01) { cam.fov = this.fov; cam.updateProjectionMatrix(); }

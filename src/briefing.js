@@ -61,13 +61,13 @@ export function briefing(game, chapter) {
         fired = true;
         game.audio.cannonBoom(c.pos);
         const m = c.pos.clone();
-        m.y += 1.1;
+        m.y += 1.26;
         m.z += 2.7;
         game.vfx.sparks(m, 22);
         game.vfx.dust(m, 1.2, 4);
       }
       c.recoil *= Math.exp(-6 * dt);
-      c.barrel.position.z = -c.recoil;
+      c.tube.position.z = -c.recoil;
       animateEngineer(c.gunner, dt, t, 0, false, false, c.recoil);
     }
     if (creature) {
@@ -139,7 +139,7 @@ export function briefing(game, chapter) {
       if (chapter === 3) {
         const c = eng.cannons[1];
         c.recoil = 0;
-        c.barrel.position.z = 0;
+        c.tube.position.z = 0;
       }
     },
   };

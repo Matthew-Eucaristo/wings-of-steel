@@ -27,6 +27,7 @@ import { STORY_CHAPTERS, ARENAS, WEATHERS, BOSS_TYPES, defaultProgress, isChapte
 import { MultiplayerClient } from './net/multiplayer.js';
 import { ShifterAbilities } from './entities/shifters.ts';
 import { canCounter, reflect } from './combat/counters.ts';
+import { exposed } from './combat/ballistics.ts';
 import { CannonController } from './combat/cannonControl.ts';
 import { clamp, damp, lerp, rand, easeOutQuart, loadPrefs, savePrefs, DEFAULT_BINDS, BIND_LABELS, formatKey } from './util.js';
 
@@ -1440,7 +1441,7 @@ class Game {
     }
   }
 
-  explode(pos, source = 'spear') {
+  explode(pos, source = 'spear',normal=null) {
     this.audio.samples?.play('boom', pos, 0.92);
     const R = 19;
     if (this.net.dueling) {
@@ -1480,6 +1481,9 @@ class Game {
       const d = t.nape.c.distanceTo(pos);
       const bodyD = Math.min(d, t.root.position.distanceTo(pos));
       if (bodyD > R) continue;
+      // Check before fracture. A wall absorbs this blast even when the
+      // impact opens a clear line for the following round.
+      if(!exposed(this.world.col,pos,t.nape.c,normal)&&!exposed(this.world.col,pos,t.root.position,normal))continue;
       const dmg = Math.round(720 * (1 - bodyD / R) + 260);
       const r = t.hit('nape', dmg, t.nape.c.clone(), _v2.set(0, 1, 0), 0, { explosive: true });
       if (r.result === 'kill' || r.result === 'armor-break' || t.huntId !== undefined) {
@@ -1494,7 +1498,7 @@ class Game {
     const n = this.world.destroyNear(pos, 9.5, 220);
     if (n) this.hud.toast(`<span style="font-size:17px">${n} STRUCTURE${n > 1 ? 'S' : ''} COLLAPSED</span>`, 0.9);
     const pd = this.player.pos.distanceTo(pos);
-    if (pd < R * 0.42) {
+    if (pd < R * 0.42 && exposed(this.world.col,pos,this.player.pos,normal)) {
       _v.copy(this.player.pos).sub(pos).normalize();
       this.player.knockback(_v, 16, 18 * (1 - pd / (R * 0.42)));
     }

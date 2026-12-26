@@ -18,6 +18,7 @@ export class HUD {
     this.el = {
       hud: $('hud'),
       cross: $('cross'),
+      sight: $('sight'), impact: $('impact'), shellInfo: $('impact').querySelector('span'),
       range: $('range'),
       hitmark: $('hitmark'),
       candL: $('cand-l'),
@@ -414,6 +415,8 @@ export class HUD {
     e.hurt.style.opacity = 0;
     e.combo.style.opacity = 0; e.combo.textContent = '';
     e.hitmark.className = '';
+    e.sight.classList.add('hidden');
+    e.cross.classList.remove('emplaced');
     e.lock.style.display = 'none';
     e.candL.classList.add('hidden');
     e.candR.classList.add('hidden');
@@ -649,7 +652,7 @@ export class HUD {
       this.setText(e.spearhint, 'sphint', shot.fuse > 0 ? `DETONATE  ·  ${shot.fuse.toFixed(2)}s` : 'AIRBURST  ·  DETONATE');
     } else if (mountedCannon) {
       this.setText(e.spearKeyAlert, 'spkey', formatKey(b.interact));
-      this.setText(e.spearhint, 'sphint', g.cannon.reloadT > 0 ? `RELOADING CANNON (${g.cannon.reloadT.toFixed(1)}s)` : 'LMB FIRE · DISMOUNT CANNON');
+      this.setText(e.spearhint, 'sphint', g.cannon.reloadT > 0 ? `RELOADING CANNON (${g.cannon.reloadT.toFixed(1)}s)` : g.prefs.comfort ? 'DISMOUNT   ·   LMB FIRE' : 'DISMOUNT   ·   LMB FIRE   ·   RMB ZOOM');
     } else if (nearCannon) {
       this.setText(e.spearKeyAlert, 'spkey', formatKey(b.interact));
       this.setText(e.spearhint, 'sphint', 'MAN GARRISON CANNON');
@@ -743,6 +746,23 @@ export class HUD {
       } else cEl.classList.add('hidden');
     }
 
+    e.cross.classList.toggle('emplaced',mountedCannon);
+    e.sight.classList.toggle('hidden',!mountedCannon);
+    if(mountedCannon) {
+      const {trajectory,target,reloadT}=g.cannon;
+      // Project only after camera.update. The first mounted frame can arrive
+      // before WebGLRenderer has refreshed camera.matrixWorld.
+      g.cam.camera.updateMatrixWorld();
+      const marker=this.project(trajectory.pos);
+      const threat=!!trajectory.impact.collider?.owner?.alive;
+      const valid=target && marker.z<1 && marker.z>0;
+      e.sight.classList.toggle('enemy',valid&&threat);
+      e.sight.classList.toggle('miss',!valid);
+      e.sight.classList.toggle('loaded',reloadT<=0);
+      e.impact.style.left=(valid?marker.x:innerWidth*.5)+'px';
+      e.impact.style.top=(valid?marker.y:innerHeight*.5+34)+'px';
+      this.setText(e.shellInfo,'shellInfo',valid ? Math.round(trajectory.distance)+' m   ·   '+trajectory.age.toFixed(2)+' s' : 'OUT OF RANGE');
+    }
     const aim = p.aim;
     e.cross.classList.toggle('ok', !!aim);
     e.cross.classList.toggle('flesh', !!(aim && aim.collider && aim.collider.owner));
