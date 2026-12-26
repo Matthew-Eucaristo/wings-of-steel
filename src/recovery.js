@@ -43,6 +43,7 @@ function releaseStorage(game) {
     world.textures.cobble.normalMap,
     world.shelter.texture,
     world.shelter.probes.texture,
+    world.loadingLight.texture,
     world.sky.material.uniforms.cloudMap?.value,
     world.lanterns.halo.material.uniforms.uHalo.value,
   ])

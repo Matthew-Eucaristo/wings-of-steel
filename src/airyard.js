@@ -1,3 +1,4 @@
+import { worksMaterials } from './city/kiln.js';
 import { loadingHall } from './terminal.js';
 import { Railway } from './railway.js';
 import * as THREE from 'three';
@@ -74,6 +75,29 @@ function gantry(b, block, [x, z, side, h]) {
   block(x, 4, z, 11, 8, 12);
   box(0, 4, 0, 11, 8, 12, stone, 'shell');
   box(0, 8, 0, 11.9, 1, 13, gold);
+  box(0, 0.56, 0, 11.5, 1.12, 12.5, iron);
+  box(0, 7.28, 0, 11.37, 0.57, 12.43, patina);
+  // Flanged corner posts, louvred air intakes and a service door on
+  // both track faces break up the solid foundation at street level.
+  for (const sign of [-1, 1]) {
+    for (const s of [-1, 1]) {
+      box(sign * 5.35, 4, 5.84 * s, 0.815, 7.92, 0.856, iron);
+      box(sign * 5.35, 2.12, 5.84 * s, 0.946, 0.48, 0.981, gold);
+      box(sign * 5.35, 6.26, 5.84 * s, 0.946, 0.33, 0.981, gold);
+      box(sign * 3.07, 4.24, s * 6.067, 2.38, 3.28, 0.229, black);
+      for (let n = 0; n < 7; n++) box(sign * 3.07, 3 + n * 0.42, s * 6.243, 2.28, 0.17, 0.225, patina);
+      box(sign * 5.559, 3.41, 3.67 * s, 0.268, 4.84, 0.31, iron);
+    }
+    box(sign * 5.579, 2.53, 0, 0.31, 5.06, 4.54, black);
+    box(sign * 5.72, 2.25, 0, 0.159, 4.5, 3.77, patina);
+    for (const s of [-1, 1]) {
+      box(sign * 5.83, 1.7, 0.24 * s, 0.09, 0.64, 0.15, gold);
+      box(sign * 5.838, 3.49, 0.9 * s, 0.081, 0.59, 1.17, black);
+    }
+    box(sign * 5.78, 4.91, 0, 0.53, 0.205, 5.1, gold);
+    box(sign * 5.815, 2.27, 0, 0.05, 4.45, 0.11, black);
+    box(sign * 5.59, 6.23, 0, 0.312, 0.42, 1.73, '#ffbc62', 'light');
+  }
   block(x, h / 2 + 4, z, 6, h - 8, 6);
   for (let k of [-1, 1]) {
     for (let j of [-1, 1]) box(3 * k, h / 2 + 3, 3 * j, 0.56, h - 6, 0.56, paint);
@@ -311,6 +335,7 @@ export class Airyard {
     world.addDepot(new THREE.Vector3(X - 16, 28.12, Z - 174), 'LAUNCH DECK');
     world.addDepot(new THREE.Vector3(X + 28, 0.12, Z + 152), 'NORTH SIDING');
     for (const d of world.depots.slice(-2)) this.group.add(d.group);
+    this.materials = worksMaterials(world);
     this.sections = [];
   }
 
@@ -332,14 +357,15 @@ export class Airyard {
     this.seed = seed;
     const start = w.houseSections.length;
     const rng = mulberry32(seed ^ 0xc2d49f);
-    const bricks = ['#c2937c', '#d4ac8e', '#bb8673', '#c7b6a4', '#d5b5a0'].map((c) => new THREE.Color(c));
-    const roofing = ['#446168', '#456366', '#774536', '#72372f', '#536175'].map((c) => new THREE.Color(c));
+    const bricks = ['#f3ddcd', '#e8dac3', '#e8a49a', '#cdc8c8', '#f8e0d1'].map((c) => new THREE.Color(c));
+    const roofing = ['#498185', '#428980', '#a06049', '#885443', '#6b7c92'].map((c) => new THREE.Color(c));
     w.houseSections.push({ houses: [], meshes: [] });
+    let siding = 0;
     for (const { x, z, w: width, d, h, flat, yaw, material: i } of yardPlan(seed)) {
-      w.addBuilding(x, z, yaw, width, d, h, { flat, plaster: bricks[i], roofC: roofing[i], random: rng });
+      w.addBuilding(x, z, yaw, width, d, h, { flat, siding: ++siding, plaster: bricks[i], roofC: roofing[i], random: rng });
     }
     this.sections = w.houseSections.slice(start);
-    for (const sec of this.sections) w.compileDistrict(sec, this.group);
+    for (const sec of this.sections) w.compileDistrict(sec, this.group, this.materials);
   }
 
   update(time, quality) {

@@ -1,3 +1,4 @@
+import { trimSelection } from './city/ornament.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mulberry32 } from './util.js';
@@ -11,11 +12,18 @@ export function compileSection(section, materials, scene) {
     let index = 0;
     for (const house of section.houses) {
       const start = index;
+      const bands = key === 'trim' ? [] : null;
       for (const piece of house.lists[key]) {
         pieces.push(piece);
+        if (bands) {
+          const levels = piece.userData.bands;
+          if (!levels) bands.push(index, index + piece.index.count, 1);
+          else for (let j = 0; j < levels.length; j += 3)
+            bands.push(index + levels[j], index + levels[j + 1], levels[j + 2]);
+        }
         index += piece.index.count;
       }
-      spans.push({ house, start, end: index });
+      spans.push({ house, start, end: index, bands });
     }
     if (!pieces.length) continue;
     const geometry = mergeGeometries(pieces);
@@ -24,19 +32,23 @@ export function compileSection(section, materials, scene) {
     mesh.receiveShadow = true;
     const original = geometry.index.array.slice();
     geometry.index.setUsage(THREE.DynamicDrawUsage);
-    mesh.userData.rebuild = () => {
-      let count = 0;
-      for (const range of spans) {
-        if (range.house.dead) continue;
-        geometry.index.array.set(original.subarray(range.start, range.end), count);
-        count += range.end - range.start;
-      }
-      geometry.setDrawRange(0, count);
-      geometry.index.clearUpdateRanges();
-      if (count) geometry.index.addUpdateRange(0, count);
-      geometry.index.needsUpdate = true;
-    };
-    if (key === 'trim') section.detail = mesh;
+    if (key === 'trim') {
+      section.detail = mesh;
+      trimSelection(mesh, spans, original);
+    } else {
+      mesh.userData.rebuild = () => {
+        let count = 0;
+        for (const range of spans) {
+          if (range.house.dead) continue;
+          geometry.index.array.set(original.subarray(range.start, range.end), count);
+          count += range.end - range.start;
+        }
+        geometry.setDrawRange(0, count);
+        geometry.index.clearUpdateRanges();
+        if (count) geometry.index.addUpdateRange(0, count);
+        geometry.index.needsUpdate = true;
+      };
+    }
     section.meshes.push(mesh);
     scene.add(mesh);
   }
@@ -386,6 +398,7 @@ export function debrisShapes() {
 const dustGrey = new THREE.Color(0xb4aa98);
 const slate = new THREE.Color(0x75737a);
 const timber = new THREE.Color(0x583622);
+const girder = new THREE.Color(0x536066);
 const unpainted = new THREE.Color(0xc2ad93);
 const defaultTile = new THREE.Color(0x8d3f2c);
 
@@ -402,15 +415,16 @@ export function dressChunk(c, house = null, random = Math.random) {
   c.morphTargetInfluences[1] = b * sum;
   c.morphTargetInfluences[2] = d * sum;
   const m = c.m;
-  c.uScale = m.scale.x / 3.68;
-  c.vScale = m.scale.y / 2.94;
+  const mill = house?.siding != null;
+  c.uScale = m.scale.x / (mill ? 5.46 : 3.68);
+  c.vScale = m.scale.y / (mill ? 5.25 : 2.94);
   c.uOffset = random();
   c.vOffset = random();
   if (c.kind === 'wall') c.tint.copy(house?.plaster ?? unpainted);
   else if (c.kind === 'roof') c.tint.copy(house?.roofC ?? defaultTile);
-  else c.tint.copy(c.kind === 'wood' ? timber : dustGrey);
+  else c.tint.copy(c.kind === 'wood' ? (mill ? girder : timber) : dustGrey);
   c.tint.multiplyScalar(0.67 + 0.48 * random());
-  if (c.kind === 'roof' && house && house.top - house.h < 0.3) c.tint.copy(slate);
+  if (!mill && c.kind === 'roof' && house && house.top - house.h < 0.3) c.tint.copy(slate);
 }
 
 const near = [],

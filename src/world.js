@@ -1,5 +1,7 @@
 import { StreetVisibility } from './city/visibility.js';
 import { Lanterns } from './city/lanterns.js';
+import { WorksLight, paving, spill } from './city/worksLight.js';
+import { foundryDetails, millUV } from './city/factory.js';
 import { Market } from './city/market.js';
 import { compassRose, inlay } from './paving.js';
 import { armoredShutter } from './winches.js';
@@ -166,6 +168,7 @@ export class World {
     };
     this.shelter = new Shelter();
     this.sunfield = new Sunfield(this);
+    this.loadingLight = new WorksLight();
     this.buildGround();
     this.buildWall();
     this.buildTown();
@@ -295,9 +298,14 @@ export class World {
   prepareArena(arena, seed) {
     const yard = arena==='airyard';
     if (this.airyard) this.airyard.group.visible = yard;
-    if (!yard || this.airyard?.seed === seed) return;
+    if (!yard || this.airyard?.seed === seed) {
+      this.matchDebris();
+      return;
+    }
     this.airyard ??= new Airyard(this);
     this.airyard.rebuild(seed);
+    this.loadingLight.rebuild(this.airyard.sections);
+    this.matchDebris();
     this.col.build();
     this.shelter.bake(this.col.statics);
     this.routes.airyard = new Navigation(this,'airyard');
@@ -315,15 +323,17 @@ export class World {
     this.shelter.probes.lighting(this);
     this.windows.value=this.gameRef?.quality!==0&&this.gameRef?.prefs.rooms!==false;
     const eye = this.gameRef?.cam?.camera.position ?? center;
-    const detailRange = (this.gameRef?.quality === 0 ? 58 : 112) * (this.viewRange ?? 1);
-    for (const section of this.houseSections) {
-      if (!section.detail) continue;
-      const threshold = detailRange + section.radius + (section.detail.visible ? 14 : 0);
-      section.detail.visible = section.center.distanceToSquared(eye) < threshold*threshold;
-    }
     if (this.gameRef) {
       if (this.airyard?.group.visible) this.airyard.update(this.time,this.gameRef.quality);
-      this.street.prepare(this.gameRef.cam.camera, this.sunDir, this.sun.castShadow);
+      const camera = this.gameRef.cam.camera;
+      this.street.prepare(camera, this.sunDir, this.sun.castShadow);
+      const range = [61,92,115,132][this.gameRef.quality] ?? 115;
+      const zoom = Math.max(.76, Math.min(2.15, camera.projectionMatrix.elements[5]*.88));
+      const detailRange = range * zoom * (this.viewRange ?? 1);
+      for (const section of this.houseSections) {
+        const mesh = section.detail;
+        if (mesh?.parent.visible) mesh.userData.select(eye, detailRange, this.street.volume);
+      }
       this.market.update(eye, this.gameRef.quality, this.viewRange);
       this.lanterns.update(eye, this.gameRef.quality);
       this.grove.update(eye, this.gameRef);
@@ -349,6 +359,7 @@ export class World {
       uLamp: this.lampPower,
       uCobble: { value: t.cobble.map },
       uRose: { value: t.compass },
+      uSiding: { value: this.loadingLight.texture },
       uCobbleN: { value: t.cobble.normalMap },
       uTownR: { value: TOWN_R },
       uShelter: { value:this.shelter.texture },
@@ -362,6 +373,7 @@ export class World {
         .replace('#include <common>', `#include <common>
 varying vec3 vWPos;
 ${shelterGLSL}
+uniform sampler2D uSiding;
 uniform float uLamp, uWet; uniform sampler2D uRose; uniform sampler2D uCobble; uniform sampler2D uCobbleN; uniform float uTownR;
 float h21(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
 float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
@@ -401,6 +413,7 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
   vec3 cb = cob.rgb * mix(0.8, 1.15, macro) * vec3(1.3, 1.22, 1.1);
   float puddles = uWet * smoothstep(.28,.64,fbm2(vWPos.xz*.27)) * tm;
   ${inlay}
+  ${paving}
   // Contact shade stays attached to the world beyond the shadow camera.
   float curb = texture2D(uShelter,shelterUV(vWPos.xz)).r;
   if(apron>.01) {
@@ -448,6 +461,7 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
         vec3 lamplight=vec3(1.,.43,.12)*uLamp;
         totalEmissiveRadiance+=lamplight*diffuseColor.rgb*(2.38*exp(-dist2*.063)+.51*exp(-dist2*.018));
         totalEmissiveRadiance+=lamplight*puddles*exp(-dist2*.035)*.16;
+        ${spill}
       `);
       // Only opaque terrain and water write the smooth surface mask. It
       // lives in spare HDR alpha until the first compositing pass.
@@ -596,6 +610,7 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
 
     const addBuilding = (x, z, yaw, w, d, h, opts = {}) => {
       const roll=opts.random||rr;
+      const mill = opts.siding != null;
       const plaster = opts.plaster || PLASTER[Math.floor(roll() * PLASTER.length)];
       const roofC = opts.roofC || ROOFC[Math.floor(roll() * ROOFC.length)];
       const maxHp = Math.round(72 + h * 4);
@@ -608,14 +623,17 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
         const uvA = wallG.attributes.uv;
         const ou = Math.floor(roll() * 2) * 0.5, ov = Math.floor(roll() * 2) * 0.5;
         const flipU = roll() < 0.5 ? -1 : 1;
-        // Align complete window bays to each facade and darken the base.
-        const color = wallG.attributes.color;
-        for (let i = 0; i < uvA.count; i++) {
-          const span = i < 8 ? d : w;
-          const scale = Math.max(2, Math.round(span / 3.9)) * 4 / span;
-          uvA.setXY(i, uvA.getX(i) * scale * flipU + ou, uvA.getY(i) + ov);
-          if (wallG.attributes.position.getY(i)<0) {
-            color.setXYZ(i, color.getX(i)*.62, color.getY(i)*.58, color.getZ(i)*.54);
+        if (mill) millUV(wallG, w, d, h);
+        else {
+          // Align complete window bays to each facade and darken the base.
+          const color = wallG.attributes.color;
+          for (let i = 0; i < uvA.count; i++) {
+            const span = i < 8 ? d : w;
+            const scale = Math.max(2, Math.round(span / 3.9)) * 4 / span;
+            uvA.setXY(i, uvA.getX(i) * scale * flipU + ou, uvA.getY(i) + ov);
+            if (wallG.attributes.position.getY(i)<0) {
+              color.setXYZ(i, color.getX(i)*.62, color.getY(i)*.58, color.getZ(i)*.54);
+            }
           }
         }
       }
@@ -624,20 +642,20 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
       wallsL.push(place(wallG, x, 1.2 + (h - 1.2) / 2, z, yaw));
       const c = Math.cos(yaw), s = Math.sin(yaw);
       const toW = (lx, lz) => [x + c * lx + s * lz, z - s * lx + c * lz];
-      for (const [lx, lz] of [[w / 2, d / 2], [-w / 2, d / 2], [w / 2, -d / 2], [-w / 2, -d / 2]]) {
+      if (!mill) for (const [lx, lz] of [[w / 2, d / 2], [-w / 2, d / 2], [w / 2, -d / 2], [-w / 2, -d / 2]]) {
         const [px, pz] = toW(lx, lz);
         trimL.push(place(boxGeo(0.45, h - 1.2, 0.45, 1, 1, wood), px, 1.2 + (h - 1.2) / 2, pz, yaw));
       }
-      trimL.push(place(boxGeo(w + 0.5, 0.35, d + 0.5, 1, 1, wood), x, h - 0.1, z, yaw));
+      if (!mill) trimL.push(place(boxGeo(w + 0.5, 0.35, d + 0.5, 1, 1, wood), x, h - 0.1, z, yaw));
       const bodyR = Math.hypot(w, h, d) / 2;
-      addCol(new Convex(new THREE.Vector3(x, h / 2, z), yaw, boxPlanes(w / 2, h / 2, d / 2), bodyR, { surface: 'wood' }));
+      addCol(new Convex(new THREE.Vector3(x, h / 2, z), yaw, boxPlanes(w / 2, h / 2, d / 2), bodyR, { surface: mill ? 'stone' : 'wood' }));
       let top = h;
       if (opts.flat) {
         for (const [lx, lz, pw, pd] of [[0, d / 2 - 0.3, w, 0.6], [0, -d / 2 + 0.3, w, 0.6], [w / 2 - 0.3, 0, 0.6, d], [-w / 2 + 0.3, 0, 0.6, d]]) {
           const [px, pz] = toW(lx, lz);
           stonesL.push(place(boxGeo(pw, 1.1, pd, 8, 8, stoneC), px, h + 0.55, pz, yaw));
         }
-        roofsL.push(place(boxGeo(w - 0.2, 0.2, d - 0.2, 4, 4, new THREE.Color('#8a7d6a')), x, h + 0.05, z, yaw));
+        roofsL.push(place(boxGeo(w - 0.2, 0.2, d - 0.2, 4, 4, mill ? roofC : new THREE.Color('#8a7d6a')), x, h + 0.05, z, yaw));
         top = h + 0.2;
         addCol(new Convex(new THREE.Vector3(x, h + 0.1, z), yaw, boxPlanes(w / 2, 0.1, d / 2), Math.hypot(w, d) / 2, { surface: 'stone' }));
         if (!opts.plaster) {
@@ -652,7 +670,8 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
       } else {
         const rh = opts.rh ?? d * (0.32 + roll() * 0.18);
         roofsL.push(place(roofGeo(w, rh, d, 0.6, roofC), x, h, z, yaw));
-        wallsL.push(place(address(gableGeo(w, rh, d, plaster),-1), x, h, z, yaw));
+        if (mill) stonesL.push(place(gableGeo(w, rh, d, stoneC), x, h, z, yaw));
+        else wallsL.push(place(address(gableGeo(w, rh, d, plaster),-1), x, h, z, yaw));
         addCol(new Convex(new THREE.Vector3(x, h, z), yaw, prismPlanes(w / 2 + 0.3, rh, d / 2 + 0.3), Math.hypot(w, rh, d) / 2 + 1, { surface: 'roof' }));
         top = h + rh;
         if (roll() < 0.6) {
@@ -667,7 +686,9 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
       this.obstacles.push(ob);
       if (own) {
         own.ob = ob; own.top = top;
-        trimL.push(houseDetails(own,opts.flat ? 0 : top-h));
+        if (mill) own.siding = opts.siding;
+        const rise = opts.flat ? 0 : top-h;
+        trimL.push(mill ? foundryDetails(own, rise, opts.siding, addCol) : houseDetails(own,rise));
         let sec = this.houseSections[this.houseSections.length - 1];
         if (!sec || sec.houses.length >= 8) { sec = { houses: [], meshes: [] }; this.houseSections.push(sec); }
         own.sec = sec; sec.houses.push(own);
@@ -816,12 +837,12 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
     this.buildProps();
   }
 
-  compileDistrict(sec, parent) {
+  compileDistrict(sec, parent, materials = this.townMats) {
       sec.center = new THREE.Vector3();
       for (const home of sec.houses) sec.center.add(_p.set(home.x, home.h/2, home.z));
       sec.center.divideScalar(sec.houses.length);
       sec.radius = Math.max(...sec.houses.map(h => sec.center.distanceTo(_p.set(h.x,h.h/2,h.z)))) + 14;
-      compileSection(sec,this.townMats,parent);
+      compileSection(sec,materials,parent);
   }
 
   buildProps() {
@@ -917,6 +938,24 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
     for (const mesh of sec.meshes) mesh.userData.rebuild();
   }
 
+  // Blocks occupy disjoint sectors. Retarget the existing two debris
+  // materials when deploying, keeping the same instanced pools and shaders.
+  matchDebris() {
+    if (!this.chunkMats) return;
+    const mill = this.airyard?.group.visible && this.airyard.materials;
+    const { wall, roof, wood } = this.chunkMats;
+    const paint = mill ? mill.walls : this.textures.facade;
+    const tile = mill ? mill.roofs : this.textures.roof;
+    wall.map = paint.map;
+    wall.normalMap = paint.normalMap;
+    roof.map = tile.map;
+    roof.normalMap = tile.normalMap;
+    roof.metalness = mill ? .58 : 0;
+    roof.roughness = mill ? .56 : .8;
+    wood.metalness = mill ? .44 : 0;
+    wood.roughness = mill ? .58 : .9;
+  }
+
   ensureChunkAssets() {
     if (this.chunkGeo) return;
     this.chunkGeo = debrisShapes();
@@ -927,6 +966,7 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
       wood: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }),
       stone: new THREE.MeshStandardMaterial({ vertexColors: true, map: t?.stone?.map || null, normalMap: t?.stone?.normalMap || null, roughness: 0.92 }),
     };
+    this.matchDebris();
     this.debris = new DebrisBatch(this.scene,this.chunkGeo,this.chunkMats,this.maxChunks);
   }
 
@@ -1025,6 +1065,7 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
     if (!h || h.dead) return false;
     h.dead = true;
     this.shelter.invalidate(h);
+    this.loadingLight.invalidate(h);
     if (h.x>400) this.routes.airyard.dirty=true;
     else if (h.z>400) this.routes.waterworks.dirty=true;
     else this.routes.city.dirty=true;
@@ -1151,6 +1192,7 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
       if (!h.dead) continue;
       h.dead = false;
       this.shelter.invalidate(h);
+      this.loadingLight.invalidate(h);
       if (h.ob) h.ob.dead = false;
       for (const c of h.cols) this.col.add(c);
       dirtySecs.add(h.sec);
@@ -1162,6 +1204,7 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
       for (const sec of dirtySecs) this.buildHouseSection(sec);
     }
     this.shelter.flush();
+    this.loadingLight.flush();
     this.marks.reset();
     for (let i = this.chunks.length - 1; i >= 0; i--) {
       const c = this.chunks[i];
@@ -1432,6 +1475,7 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
 
   update(dt) {
     this.shelter.flush();
+    this.loadingLight.flush();
     if(this.navigation.dirty)this.navigation.rebuild();
     this.time += dt;
     this.uniformsTime.value = this.time;

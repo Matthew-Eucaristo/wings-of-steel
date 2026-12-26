@@ -1,3 +1,4 @@
+import { markPart } from './city/ornament.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mulberry32 } from './util.js';
@@ -29,6 +30,7 @@ export class Masonry {
     this.s = Math.sin(yaw);
   }
   piece(geo, x, y, z, w, h, d, color, pitch = 0, roll = 0) {
+    const faceStart = this.indices.length;
     const start = this.positions.length / 3;
     const { position, normal } = geo.attributes;
     const cp = Math.cos(pitch),
@@ -59,6 +61,7 @@ export class Masonry {
     }
     if (geo.index) for (const i of geo.index.array) this.indices.push(start + i);
     else for (let i = 0; i < position.count; i++) this.indices.push(start + i);
+    if (this.bands) markPart(this.bands, faceStart, this.indices.length, w, h, d);
   }
   box(...args) {
     this.piece(unit, ...args);
@@ -66,6 +69,7 @@ export class Masonry {
   geometry() {
     const g = new THREE.BufferGeometry();
     g.setIndex(this.indices);
+    if (this.bands) g.userData.bands = this.bands;
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.normals, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.colors, 3));
@@ -78,6 +82,7 @@ export function houseDetails(house, roofRise) {
   const { x, z, yaw, w, d, h } = house;
   const rand = mulberry32((Math.fround(x * 8721689) ^ Math.fround(z * 414521)) >>> 0);
   const a = new Masonry(x, z, yaw);
+  a.bands = [];
   const depth = d / 2;
   const bays = Math.max(2, Math.round(w / 3.9));
   const width = w / bays;

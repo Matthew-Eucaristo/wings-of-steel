@@ -809,12 +809,16 @@ const yard = await run(`(() => {
   g.arena='airyard'; g.yardSeed=871; __fresh('endless');
   const sig=()=>[w.houses.length,w.col.statics.length,w.obstacles.length,w.houseSections.length,w.airyard.group.children.length,w.depots.length,w.airyard.sections[0].houses[0].w].join('/');
   const original=sig(), sec=w.airyard.sections[0];
+  const foundries=w.airyard.sections.flatMap(s=>s.houses);
+  const lights=w.loadingLight.data, initialLight=lights.reduce((s,b)=>s+b,0);
+  const plant=foundries.every(h=>h.siding&&h.cols.every(c=>c.house===h))&&foundries.some(h=>h.cols.some(c=>c.kind==='cyl'&&c.surface==='metal'));
   w.collapseHouse(sec.houses[0]);
+  const dark=w.loadingLight.flush()&&lights.reduce((s,b)=>s+b,0)<initialLight&&w.chunkMats.wall.map===w.airyard.materials.walls.map;
   const broken=w.routes.airyard.dirty && sec.houses[0].cols.every(c=>!w.col.statics.includes(c));
   g.yardSeed=1111; __fresh('endless');
   const varied=sig()!==original && !w.houseSections.includes(sec) && sec.houses.every(h=>h.cols.every(c=>!w.col.statics.includes(c)));
   g.yardSeed=871;__fresh('endless');
-  const replay=sig()===original;
+  const replay=sig()===original&&initialLight===lights.reduce((s,b)=>s+b,0);
   const supply=w.nearestDepot(p.pos).depot.name==='LAUNCH DECK';
   const hull=!!w.col.raycast(p.pos,new v(713,83,-28).sub(p.pos).normalize(),200,{dynamics:false})?.collider?.airship;
   __fresh('training');
@@ -841,7 +845,8 @@ const yard = await run(`(() => {
   const gap=!pier.standing && w.col.statics.length===count-1;
   w.resetDestruction();
   const repaired=pier.standing===4 && w.col.statics.length===count;
-  return {broken,varied,replay,supply,hull,fixed,paused,pin,menu,follows,clean,gap,repaired};
+  const town=w.chunkMats.wall.map===w.textures.facade.map;
+  return {plant,dark,town,broken,varied,replay,supply,hull,fixed,paused,pin,menu,follows,clean,gap,repaired};
 })()`);
 const yardOk=Object.values(yard).every(Boolean);
 failed ||= !yardOk;
