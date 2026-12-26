@@ -94,6 +94,7 @@ export function launch(Game) {
   canvas.addEventListener('webglcontextlost', (event) => {
     event.preventDefault();
     game.contextLost = true;
+    game.replay?.close(false);
     game.unlock();
     if (game.drill.session) game.drill.exit();
     game.audio.ctx?.suspend().catch(() => {});

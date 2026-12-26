@@ -104,6 +104,7 @@ export const DEFAULT_BINDS = {
   help: 'KeyH',
   retryTrial: 'KeyY',
   pacer: 'KeyJ',
+  replay: 'KeyP',
   map: 'Tab',
 };
 
@@ -128,6 +129,7 @@ export const BIND_LABELS = [
   ['help', 'Toggle Controls Overlay'],
   ['retryTrial', 'Restart Trial'],
   ['pacer', 'Cycle Flight Ghost'],
+  ['replay', 'Watch Blade Replay'],
   ['map','Tactical Map'],
 ];
 

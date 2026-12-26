@@ -10,6 +10,7 @@ import { PrecisionRange } from './range.js';
 import { sector, reinforcementSite } from './field.js';
 import { upgradesFor } from './combat/upgrades.js';
 import { clockTime, course, findClearSpot } from './trials.js';
+import { Director } from './replay/director.js';
 import { Atlas } from './atlas.js';
 import { bindPointer } from './controls.js';
 import { defaults, bindGraphics } from './graphics.js';
@@ -123,6 +124,7 @@ class Input {
       if (this.game.story.school || this.game.mode==='training') {
         if (bt[11]?.pressed) nextA.add('retryTrial');
         if (this.game.story.school && bt[8]?.pressed) nextK.add('Enter');
+        else if (bt[8]?.pressed) nextA.add('replay');
       }
       if (this.game.pendingUpgrades) {
         if (bt[14]?.pressed) nextK.add('Digit1');
@@ -280,13 +282,14 @@ class Game {
     this.syncPause = () => {
       const settingsOpen = !document.getElementById('settings').classList.contains('hidden');
       const guideOpen = !document.getElementById('guide').classList.contains('hidden');
-      const hide = this.atlas?.open || settingsOpen || guideOpen || this.locked || !this.started || this.story.active || this.player.dead || (this.won && !this.endless);
+      const hide = this.replay?.active || this.atlas?.open || settingsOpen || guideOpen || this.locked || !this.started || this.story.active || this.player.dead || (this.won && !this.endless);
       document.getElementById('paused').classList.toggle('hidden', hide);
       if (this.hud?.el?.hud) this.hud.el.hud.classList.toggle('dim', !hide || settingsOpen || !!this.atlas?.open);
       if (!hide && this.hud?.el?.help) this.hud.el.help.classList.add('hidden');
     };
     const lock = bindPointer(this, canvas);
     this.atlas=new Atlas(this);
+    this.replay=new Director(this);
 
     const deployEl = document.getElementById('deploy');
     const titleEl = document.getElementById('title');
@@ -1128,6 +1131,7 @@ class Game {
   }
 
   clearTransientState() {
+    this.replay?.reset();
     if (this.deathTimer) { clearTimeout(this.deathTimer); this.deathTimer = null; }
     this.hitstopT = 0;
     this.hitstopScale = 1;
@@ -1428,7 +1432,8 @@ class Game {
     this.cam.impactFov = Math.max(this.cam.impactFov, 0.75);
   }
 
-  onStrike(t, result, dmg, point, source = 'blade') {
+  onStrike(t, result, dmg, point, source = 'blade', cut = null) {
+    if(source==='blade')this.replay?.note(t,result,dmg,point,cut);
     const p = this.player;
     if (t.huntId !== undefined) this.net.recordStrike(t,result,dmg);
     const melee = source === 'blade';
@@ -1827,6 +1832,7 @@ class Game {
     const rdt = Math.min(raw, 1 / 20);
     if (this.frozen || this.contextLost) return;
     if (this.drill.active) { this.drill.frame(raw); return; }
+    if (this.replay.active) { this.replay.frame(rdt); return; }
     if (!this.started && !this.story.active && !this.cam.customizing) {
       this.frameBudget.observeIdle(raw);
       this.staticFrame = false;
@@ -1859,6 +1865,7 @@ class Game {
       this.step(rdt / steps, i === steps - 1 ? rdt : 0);
       this.input.endFrame();
     }
+    if (this.replay.active) { this.replay.frame(0); return; }
     this.post.render(this.elapsed);
     if (!paused) this.hud.performance(raw, this.renderer);
   }
@@ -1875,6 +1882,7 @@ class Game {
   }
 
   step(rdt, displayDt = rdt) {
+    if (this.replay.active) return;
     const inp = this.input;
     if (this.cam.customizing) {
       this.elapsed += rdt;
@@ -1884,6 +1892,7 @@ class Game {
     }
     if (this.locked) {
       inp.pollGamepad(rdt);
+      if (inp.actionPressed('replay') && this.replay.open()) return;
       if (inp.padKeys.has('Escape') && inp.pressed('Escape')) this.unlock();
     }
     if(this.won && !this.endless && !this.story.active){
@@ -2014,7 +2023,10 @@ class Game {
       }
       for (let i = 0; i < this.titans.length; i++) this.titans[i].update(dt);
       for (let i = this.titans.length - 1; i >= 0; i--) {
-        if (this.titans[i].remove) { this.titans[i].dispose(); this.titans.splice(i, 1); }
+        if (this.titans[i].remove) {
+          if (!this.replay.retire(this.titans[i])) this.titans[i].dispose();
+          this.titans.splice(i, 1);
+        }
       }
       this.world.update(dt);
       if (this.world.lightningStruck) {
@@ -2059,6 +2071,7 @@ class Game {
     u.uImpact.value = this.impactPulse;
     this.bloodMist = Math.max(0, this.bloodMist - rdt * 1.1);
     u.uBlood.value = this.cam.isFP() ? this.bloodMist : 0;
+    if (this.mode==='training') this.replay.record(rdt);
   }
 }
 

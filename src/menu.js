@@ -86,6 +86,7 @@ export function bindMenu(game) {
     if (
       game.contextLost ||
       game.atlas?.open ||
+      game.replay?.active ||
       e.defaultPrevented ||
       game.drill?.active ||
       game.drill?.pending ||

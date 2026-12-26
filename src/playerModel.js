@@ -461,9 +461,9 @@ export class PlayerModel {
     this.capeInit = false;
   }
 
-  updateCape(dt, vel, showcase) {
+  updateCape(dt, vel, showcase, replayPose) {
     this.cape.visible = this.root.visible && !this.noCape && !this.hideCape;
-    if (!this.cape.visible) { this.capeInit = false; return; }
+    if (!this.cape.visible && (!replayPose || this.noCape)) { this.capeInit = false; return; }
     this.fabric.update(this.spine.matrixWorld, dt, this.animTime, vel, !this.capeInit, showcase);
     this.capeInit = true;
   }
@@ -646,7 +646,7 @@ export class PlayerModel {
     if (st.camera && this.lightweight) {
       adjustDetail(this, this.pelvis, st.camera, st.quality, 1.8, 6.5, !!st.pistols || st.fp);
     }
-    this.updateCape(dt, st.vel, st.showcase);
+    this.updateCape(dt, st.vel, st.showcase, st.replayPose);
   }
 
   setVisible(v) {

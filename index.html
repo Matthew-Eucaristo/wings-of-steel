@@ -121,6 +121,7 @@
       <div>Best <em id="trial-best">–:––.––</em></div>
       <div id="race-gap" class="hidden"><i></i><strong></strong><em></em></div>
       <small id="trial-retry"></small>
+      <span id="trial-film" class="hidden"></span>
     </div>
     <div id="squad-box">
       <div id="flare-row" class="cmd-banner"><kbd id="cmd-key-hud">T</kbd><span id="flaretxt">RALLY &amp; RESUPPLY</span></div>
@@ -595,6 +596,7 @@
   <p class="tip">Click RESUME or anywhere outside buttons to return to combat</p>
   <div class="btns pause-btns">
     <button id="resume" class="primary-btn">RESUME</button>
+    <button id="preplay" class="ghost hidden">WATCH REPLAY</button>
     <button id="pmap" class="ghost">TACTICAL MAP</button>
     <button id="psettings" class="ghost">SETTINGS</button>
     <button id="prestart" class="ghost">RESTART</button>
@@ -603,6 +605,35 @@
   <div id="pause-binds" class="controls compact"></div>
 </div>
 
+<section id="film" class="hidden" role="dialog" aria-modal="true" aria-labelledby="film-name" tabindex="-1">
+  <div id="film-screen"></div>
+  <header>
+    <div id="film-badge"><span>Action replay</span></div>
+    <h2 id="film-name"></h2>
+    <span id="film-score"></span>
+    <button id="film-close"></button>
+  </header>
+  <div id="film-caption">
+    <div id="film-attack"></div>
+    <div id="film-power"></div>
+  </div>
+  <footer>
+    <div class="film-readout">
+      <span id="film-time"></span>
+      <div id="film-strip">
+        <input type="range" min="0" max="16000" step="1" value="0" id="film-seek"/>
+        <div id="film-marks"></div>
+      </div>
+      <span id="film-end"></span>
+    </div>
+    <div class="film-controls">
+      <div class="film-group"><button id="film-prev"></button><button id="film-play"></button><button id="film-next"></button></div>
+      <div class="film-group"><button id="film-speed"></button><button id="film-mode"></button><button id="film-hide"></button></div>
+      <div id="film-flight"><b id="film-velocity">0</b> m/s</div>
+    </div>
+    <div class="film-bottom"><span id="film-keys"></span><span id="film-mouse"><span></span></span></div>
+  </footer>
+</section>
 <script type="module" src="/src/main.js"></script>
 </body>
 </html>

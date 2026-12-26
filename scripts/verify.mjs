@@ -1272,7 +1272,7 @@ const duels=await run(`(()=>{
   Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   g.prefs.duelBests={};
   const tick=n=>{for(let i=0;i<n;i++){g.step(1/60);I.endFrame()}};
-  let count=0,openings=0,clean=true,interlock=true;
+  let count=0,openings=0,clean=true,interlock=true,clips=0;
   const misses=[];
   try{
     for(const comfort of [true,false])for(const side of [bind.left,bind.right]){
@@ -1300,12 +1300,33 @@ const duels=await run(`(()=>{
         }
         if(c.finished&&c.crosses>=2&&c.medal==='GOLD'&&g.kills===1&&g.titans.length===1) count++;
         else misses.push([arena,side,comfort,c.crosses,t.hp,t.armor,c.medal]);
+        if (!c.finished) continue;
+        const r=g.replay;
+        const sample=()=>JSON.stringify([
+          g.elapsed,g.cam.fp,g.cam.camera.position,p.pos,p.vel,p.hp,p.gas,p.blade,t.hp,t.deadT,
+          t.root.rotation,t.body.rotation,t.root.position,t.nape.c,g.stats,c.result,g.prefs.duelBests
+        ]);
+        const live=sample();
+        I.edge.add(bind.replay);tick(2);
+        if(!r.active)continue;
+        const f=r.film;
+        const complete=f.marks.length===1+c.crosses && f.marks[0].type===(t.maxArmor?'armor-break':'nape') &&
+          f.marks.at(-1).type==='kill' && f.marks.at(-1).cross;
+        r.seek(f.end);
+        r.jump(-1);
+        const focused=Math.abs(r.at-f.marks.at(-1).time)<.001;
+        r.seek(f.start);r.cycle();r.rotate(-72,14,-67);r.toggle();tick(3);
+        const orbit=r.chase.mode===2 && r.film.start===r.at;
+        r.close(false);
+        if (complete&&focused&&orbit&&sample()===live&&!document.body.classList.contains('theater'))clips++;
+        g.locked=true;
+        g.syncPause();
       }
     }
     const save=Object.keys(g.prefs.duelBests).length===5;
     I.edge.add(bind.retryTrial);tick(5);
-    const retry=g.engineers.trial.time===0 && !p.run.opening && !p.run.sweep && !g.kills;
-    return {count,openings,interlock,clean,save,retry,misses};
+    const retry=!g.replay.active&&!g.replay.ready&&!g.replay.retained.length&&g.engineers.trial.time===0 && !p.run.opening && !p.run.sweep && !g.kills;
+    return {count,openings,interlock,clean,save,retry,clips,misses};
   }finally{
     Math.random=rnd;
     g.prefs.duelBests=recordsBefore;g.prefs.comfort=comfortBefore;
@@ -1313,7 +1334,7 @@ const duels=await run(`(()=>{
   }
 })()`);
 const duelsOk=duels.count===20 && duels.openings===52 && duels.interlock &&
-  duels.clean && duels.save && duels.retry;
+  duels.clean && duels.save && duels.retry && duels.clips===20;
 failed ||= !duelsOk;
 console.log(`${duelsOk?'PASS':'FAIL'} crown duels        ${JSON.stringify(duels)}`);
 

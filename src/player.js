@@ -1571,7 +1571,7 @@ export class Player {
           for (const h of this.hooks) if (h.owner===t) this.release(h);
           run.offer(t,departing);
         }
-        g.onStrike(t, r.result, r.armorDmg || r.dealt || dmg, t.nape.c.clone());
+        g.onStrike(t, r.result, r.armorDmg || r.dealt || dmg, t.nape.c.clone(), 'blade', {speed: relV, perfect, cross});
         continue;
       }
       // Let a clear, committed attack reach the back before a hand can
@@ -1728,7 +1728,8 @@ export class Player {
       grabbed: !!this.grabbedBy,
       invuln: this.invuln,
       injuries: this.injuries,
-      fp: fpView,
+      fp: fpView && !this.game.engineers?.trial?.bladesOnly,
+      replayPose: this.game.engineers?.trial?.bladesOnly,
       pitch: this.game.cam.pitch,
       spears: this.spears,
       pistols: this.combatStyle === 'pistols' ? this.pistols : null,
