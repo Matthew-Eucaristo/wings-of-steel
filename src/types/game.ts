@@ -1,3 +1,4 @@
+import type { FallContacts } from '../combat/fall.ts';
 import * as THREE from 'three';
 
 export type CombatStyle = 'blades' | 'pistols' | 'siege';
@@ -18,6 +19,7 @@ export interface LimbStatus {
 }
 
 export interface RagdollState {
+  contacts?: FallContacts;
   active: boolean;
   t: number;
   hipVel: THREE.Vector3;

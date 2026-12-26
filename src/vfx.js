@@ -207,6 +207,30 @@ export class VFX {
       this.smoke.spawn(p, _d, { life: rand(0.5, 1.1), size0: 0.35, size1: 1.4, color: ARMOR_C, colorEnd: ARMOR_E, alpha: 0.55, drag: 2.2, buoy: -1.5, fadeIn: 0.02 });
     }
   }
+  fall(feet,head,scale,base) {
+    const dx=head.x-feet.x,dz=head.z-feet.z;
+    const inv=1/(Math.hypot(dx,dz)||1);
+    const qual=this.game.prefs.quality;
+    const count=qual?9:5;
+    const wet=this.game.world?.wet?.value || 0;
+    for(let i=1;i<=count;i++) {
+      const f=i/count;
+      for(const side of [-1,1]){
+        const radius=rand(.52,1.39)*scale;
+        const k=side*inv;
+        _v.lerpVectors(feet,head,f).setY(.24+base);
+        _v.x+=radius*dz*k;
+        _v.z-=radius*dx*k;
+        const speed=rand(4,9)*scale*(.6+f*.54);
+        _d.set(dz*k*speed,rand(1.2,3.5)*scale,-dx*k*speed);
+        this.smoke.spawn(_v,_d,{life:rand(.56,1.32),size0:scale*.76,size1:scale*rand(2,4.1),
+          alpha:.43*(1-wet*.47),drag:2.11,buoy:-.24,color:DUST,colorEnd:DUST_E,fadeIn:.036});
+        if(qual && i%2===0)this.debris(_v,2,2+f*4);
+      }
+    }
+    _v.lerpVectors(feet,head,.8).setY(.4+base);
+    this.dust(_v,scale*3.4,qual?11:7);
+  }
   dust(p, size = 4, n = 12) {
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2;

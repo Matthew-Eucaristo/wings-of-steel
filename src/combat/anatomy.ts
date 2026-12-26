@@ -1,3 +1,4 @@
+import { FallContacts } from './fall.ts';
 import * as THREE from 'three';
 import { clamp, damp, rand } from '../util.js';
 import type { LimbStatus, RagdollState } from '../types/game.ts';
@@ -32,12 +33,14 @@ export function initTitanRagdoll(titan: any, impactDir: THREE.Vector3 | null) {
   rd.active = true;
   rd.t = 0;
   rd.settled = false;
+  titan.landed = false;
   // Resolve the kick in the ground plane. A vertical spear or a kill
   // during a leap must still have a well-defined fall direction.
   const heading = titan.root.rotation.y;
   const dir = impactDir && Math.hypot(impactDir.x, impactDir.z) > 1e-4
     ? Math.atan2(impactDir.x, impactDir.z) : heading;
   titan.fallDir = dir;
+  if(titan.game.world?.col)rd.contacts = new FallContacts(titan);
   const speed = clamp(titan.speed * .58 + 3.4, 3.4, 12);
   rd.hipVel.set(Math.sin(dir)*speed, titan.leapAir ? titan.leapVel.y : 0, Math.cos(dir)*speed);
   rd.axis.set(Math.cos(dir-heading), 0, -Math.sin(dir-heading));
@@ -117,6 +120,7 @@ export function stepTitanRagdoll(titan: any, dt: number): boolean {
   }
   rd.restHeight = groundSupport(titan);
   titan.body.position.y = rd.restHeight;
+  rd.contacts?.step(titan,dt);
   if (rd.angle >= FALL && root.position.y === 0) {
     if (!titan.landed) {
       titan.landed = true;

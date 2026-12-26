@@ -985,6 +985,51 @@ const swingsOk=times.length===4&&Math.max(...times)-Math.min(...times)<.075&&
 failed ||= !swingsOk;
 console.log(`${swingsOk?'PASS':'FAIL'} slingshot timing     ${JSON.stringify(swings)}`);
 
+const falls=await run(`(()=>{
+  const g=window.game,V=THREE.Vector3,w=g.world,p=g.player;
+  g.mode='training';g.exercise='flight';g.arena='town';
+  const fresh=()=>{
+    g.restart();g.locked=true;g.syncPause();
+    g.titans.forEach(t=>t.dispose());g.titans=[];g.spawnQueue=[];
+    p.pos.set(0,28,108);g.cam.fp=false;
+  };
+  const place=(z,height=15)=>{
+    const t=new g.TitanClass(g,new V(0,0,z),{height,type:'normal',seed:187,passive:true,instant:true});
+    t.heading=t.root.rotation.y=Math.PI;t.update(.02);g.titans.push(t);
+    return t;
+  };
+  const drop=(t,d)=>{
+    t.die(d);
+    for(let i=0;i<180;i++)t.update(1/60);
+    return t.landed&&t.ragdoll.settled;
+  };
+  fresh();
+  const first=place(134),second=place(147,12);
+  second.guardT=1.32;second.setState('throw');
+  first.playerKill=true;p.run.time=1.05;
+  const stagger=drop(first,new V(0,0,1))&&second.guardT===0&&second.legCut>2&&second.state==='kneel'&&
+    Math.abs(p.run.time-1.7)<.01&&g.stats.toppled===1&&second.hp===second.napeHP;
+  fresh();
+  const stone=place(18);
+  const stop=drop(stone,new V(0,0,-1))&&stone.ragdoll.contacts.braced&&stone.head.getWorldPosition(new V()).z>5;
+  fresh();
+  const target=w.houses.find(h=>!h.dead&&h.x>10&&h.x<36&&h.z>50&&h.z<136);
+  const heavy=place(target.z,18);
+  heavy.die(new V(1,0,0));
+  for(let i=0;i<100&&!target.dead&&!heavy.landed;i++)heavy.update(1/60);
+  const hit=target.dead&&!heavy.landed&&w.chunks.length>6&&w.houses.filter(h=>h.dead).length===1;
+  fresh();
+  const restored=!target.dead&&w.chunks.length===0;
+  const a=place(164,13),b=place(172,12);a.hp=b.hp=1;
+  g.explode(a.nape.c.clone(),'spear',null,new V(-93,3,0),a);
+  const blast=!a.alive&&!b.alive&&Math.abs(a.fallDir+Math.PI/2)<.02&&Math.abs(b.fallDir)<.1;
+  g.cam.fp=true;g.returnToMenu();
+  return {stagger,stop,hit,restored,blast};
+})()`);
+const fallOk=Object.values(falls).every(Boolean);
+failed ||= !fallOk;
+console.log(`${fallOk?'PASS':'FAIL'} falling impacts     ${JSON.stringify(falls)}`);
+
 const pacers = await run(`(()=>{
   const g=window.game,p=g.player,col=g.world.col,I=g.input,B=g.prefs.binds;
   const tmp=new THREE.Vector3(),normal=new THREE.Vector3(),near=[];

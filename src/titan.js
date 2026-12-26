@@ -504,7 +504,7 @@ export class Titan {
     this.blind = Math.max(0, this.blind - dt);
 
     for (let i = 0; i < 2; i++) {
-      this.armCut[i] = Math.max(0, this.armCut[i] - dt);
+      if(this.alive)this.armCut[i] = Math.max(0, this.armCut[i] - dt);
       const cut = this.armCut[i];
       if (cut > 1.2) {
         this.elbows[i].visible = false;
@@ -519,7 +519,7 @@ export class Titan {
         this.stumps[i].visible = false;
       }
     }
-    if ((this.armCut[0] > 0 || this.armCut[1] > 0) && dt > 0) {
+    if (this.alive && (this.armCut[0] > 0 || this.armCut[1] > 0) && dt > 0) {
       this.stumpBleedT += dt;
       if (this.stumpBleedT > 0.14) {
         this.stumpBleedT = 0;

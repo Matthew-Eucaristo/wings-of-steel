@@ -1,4 +1,6 @@
 import { test } from 'node:test';
+import { CollisionWorld, Convex, boxPlanes, Capsule } from '../src/collision.js';
+import { blastDirection, landingForce } from '../src/combat/fall.ts';
 import assert from 'node:assert/strict';
 import { Group, Vector3, PerspectiveCamera } from 'three';
 import { initTitanRagdoll, stepTitanRagdoll } from '../src/combat/anatomy.ts';
@@ -116,4 +118,133 @@ test('distant mesh follows even hidden joints, with stable thresholds and no own
   disposeDetail(m);
   assert.equal(m.parent, null);
   assert.equal(released, 3);
+});
+
+function avenue(hz, material, options = {}) {
+  const t = rig(1.5),
+    col = new CollisionWorld(),
+    events = [];
+  const h = { hp: 120, dead: false };
+  const center = new Vector3(0, 9.5, material === 'distant' ? 34 : 10);
+  const c = new Convex(center, 0.02, boxPlanes(6, 9.5, 1), 15);
+  if (material === 'house' || material === 'distant') c.house = h;
+  if (material) col.add(c);
+  col.build();
+  t.game.world = {
+    col,
+    damageHouse(h, at, dir, damage) {
+      events.push({ type: 'house', at: at.clone(), dir: dir.clone(), damage, landed: t.landed });
+      if ((h.hp -= damage) <= 0) {
+        h.dead = true;
+        col.remove(c);
+      }
+    },
+  };
+  t.game.mode = options.mode || 'campaign';
+  t.game.onBrace = () => events.push({ type: 'brace' });
+  const other = rig(1.4);
+  other.root.position.z = 13;
+  other.alive = true;
+  other.state = 'throw';
+  other.guardT = 1;
+  Object.assign(other, options.other);
+  other.parts = [new Capsule(new Vector3(0, 0.7, 13), new Vector3(0, 11, 13), 1.15, { part: 'torso' })];
+  other.stagger = (secs) => events.push({ type: 'stagger', secs });
+  t.game.titans = [t, other];
+  initTitanRagdoll(t, new Vector3(0, 0, 1));
+  let furthest = -Infinity;
+  const end = new Vector3();
+  for (let i = 0; i < 4 * hz; i++) {
+    stepTitanRagdoll(t, 1 / hz);
+    t.head.getWorldPosition(end);
+    furthest = Math.max(furthest, end.z);
+  }
+  assert.equal(t.landings, 1);
+  assert.ok(t.ragdoll.settled);
+  return { t, other, events, end, furthest, h };
+}
+for (const hz of [24, 60, 144]) {
+  test(
+    'a falling rig fractures the upper facade, knocks down the next attacker and respects stone cover at ' +
+      hz +
+      ' Hz',
+    () => {
+      const hit = avenue(hz, 'house');
+      assert.deepEqual(
+        hit.events.map((e) => e.type),
+        ['house', 'stagger'],
+      );
+      assert.equal(hit.other.guardT, 0);
+      const [panel, foe] = hit.events;
+      assert.ok(panel.at.y > 10 && panel.at.z < 9.2 && panel.at.z > 8.8 && !panel.landed);
+      assert.ok(panel.dir.z > 0.99 && panel.damage > 190 && panel.damage < 290);
+      assert.ok(foe.secs > 2.5 && foe.secs < 3.7);
+      assert.ok(hit.h.dead);
+      assert.ok(hit.end.z > 15);
+      const blocked = avenue(hz, 'stone');
+      assert.deepEqual(
+        blocked.events.map((e) => e.type),
+        ['brace'],
+      );
+      assert.ok(blocked.furthest < 9);
+      assert.equal(blocked.other.guardT, 1);
+      const distant = avenue(hz, 'distant');
+      assert.deepEqual(
+        distant.events.map((e) => e.type),
+        ['stagger'],
+      );
+      assert.equal(distant.h.hp, 120);
+    },
+  );
+}
+test('scripted and airborne foes do not get stuck in a fall, and network hunts keep their geometry', () => {
+  for (const other of [
+    { exercise: {} },
+    { leapAir: true },
+    { state: 'emerge' },
+    { huntId: 0 },
+    { alive: false },
+    { awaitDuel: true },
+  ]) {
+    assert.deepEqual(avenue(60, null, { other }).events, []);
+  }
+  const shared = avenue(60, 'house', { mode: 'network' });
+  assert.deepEqual(
+    shared.events.map((e) => e.type),
+    ['brace'],
+  );
+  assert.equal(shared.h.hp, 120);
+  const boss = avenue(60, null, { other: { isBoss: true } });
+  assert.ok(boss.events[0].secs > 1.3 && boss.events[0].secs < 2.3);
+});
+
+test('a landing pushes outward from the nearest part of the body, except above it or behind cover', () => {
+  const col = new CollisionWorld();
+  const root = new Vector3(0, 0, 0),
+    head = new Vector3(0, 0.7, 14),
+    pilot = new Vector3(2, 0.92, 6),
+    out = new Vector3();
+  const force = () => landingForce(col, root, head, pilot, 1.5, out);
+  const first = force();
+  assert.ok(first > 9 && out.x > 0 && out.y > 0 && Math.abs(out.z) < 1e-5);
+  pilot.y = 10;
+  assert.equal(force(), 0);
+  pilot.y = 0.92;
+  pilot.x = -1.36;
+  assert.ok(force() > first && out.x < 0);
+  col.add(new Convex(new Vector3(-0.75, 2, 6), 0, boxPlanes(0.25, 2, 2), 4));
+  col.build();
+  assert.equal(force(), 0);
+  assert.equal(out.length(), 0);
+});
+
+test('projectiles pass their heading to the latched target and radial force to others', () => {
+  const blast = new Vector3(1, 5, -1),
+    root = new Vector3(1, 0, 4),
+    shot = new Vector3(-54, 3, 0),
+    out = new Vector3();
+  assert.equal(blastDirection(root, blast, shot, true, out).x, -1);
+  assert.equal(blastDirection(root, blast, shot, false, out).z, 1);
+  assert.equal(blastDirection(blast, blast, null, false, out).length(), 0);
+  assert.equal(shot.x, -54);
 });

@@ -79,7 +79,7 @@ export class Artillery {
       const hit = travel(g.world.col, r, dt);
       if (hit || r.age >= GUN.lifetime - 1e-8) {
         if (hit) {
-          if (r.manual) g.explode(r.pos, 'cannon', r.impact.normal);
+          if (r.manual) g.explode(r.pos, 'cannon', r.impact.normal, r.velocity, r.impact.collider?.owner);
           else {
             const t = r.impact.collider?.owner;
             if (t?.alive) g.engineers.applyShell(t, r.pos, r.barrage);

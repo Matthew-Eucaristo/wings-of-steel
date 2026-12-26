@@ -921,7 +921,7 @@ export class Player {
     const latched = this.armedSpear;
     if (latched) {
       g.scene.remove(latched.mesh);
-      g.explode(latched.pos);
+      g.explode(latched.pos,'spear',null,latched.vel,latched.owner);
       const idx = this.spearShots.indexOf(latched);
       if (idx >= 0) this.spearShots.splice(idx, 1);
       return;
@@ -1001,7 +1001,7 @@ export class Player {
         }
         if (s.fuse <= 0) {
           g.scene.remove(s.mesh);
-          g.explode(s.pos);
+          g.explode(s.pos,'spear',null,s.vel,s.owner);
           this.spearShots.splice(i, 1);
         } else s.mesh.position.copy(s.pos);
         continue;
@@ -1030,14 +1030,14 @@ export class Player {
             g.vfx.sparks(s.pos, 14);
             g.hud.pop(s.pos, 'LATCHED', 'small');
           } else {
-            g.scene.remove(s.mesh); g.explode(s.pos,'spear',hit.normal); this.spearShots.splice(i, 1); continue;
+            g.scene.remove(s.mesh); g.explode(s.pos,'spear',hit.normal,s.vel); this.spearShots.splice(i, 1); continue;
           }
         } else s.pos.addScaledVector(_v, len);
       }
       s.mesh.position.copy(s.pos);
       s.mesh.lookAt(_v2.copy(s.pos).add(s.vel));
       if (s.pos.y < 0.3 || s.age > SPEAR.lifetime) {
-        g.scene.remove(s.mesh); g.explode(s.pos); this.spearShots.splice(i, 1);
+        g.scene.remove(s.mesh); g.explode(s.pos,'spear',null,s.vel,s.owner); this.spearShots.splice(i, 1);
       }
     }
   }

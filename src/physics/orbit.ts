@@ -9,6 +9,7 @@ type Prey = {
   speed: number;
   alive: boolean;
   state: string;
+  legCut?:number;
 };
 
 const delta = new Vector3(),
@@ -231,7 +232,9 @@ export function nextLine(col: CollisionWorld, ts: Prey[], p: Vector3, v: Vector3
     const d = delta.subVectors(t.nape.c, p).length();
     if (d < 3 || d > ORBIT.linkRange) continue;
     const forward = delta.dot(ahead) / d;
-    const priority = forward * aimWeight - d / ORBIT.linkRange;
+    // Prefer the opening created when a falling body knocks over a nearby foe.
+    const prone = t.state==='kneel' && t.legCut>1 ? .18 : 0;
+    const priority = forward * aimWeight - d / ORBIT.linkRange + prone;
     if (priority <= weight || !clearLine(col, p, t.nape.c)) continue;
     weight = priority;
     best = t;

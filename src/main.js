@@ -29,6 +29,8 @@ import { MultiplayerClient } from './net/multiplayer.js';
 import { ShifterAbilities } from './entities/shifters.ts';
 import { canCounter, reflect } from './combat/counters.ts';
 import { exposed } from './combat/ballistics.ts';
+import { ORBIT } from './physics/orbit.ts';
+import { landingForce, blastDirection } from './combat/fall.ts';
 import { CannonController } from './combat/cannonControl.ts';
 import { clamp, damp, lerp, rand, easeOutQuart, loadPrefs, savePrefs, DEFAULT_BINDS, BIND_LABELS, formatKey } from './util.js';
 
@@ -1411,6 +1413,7 @@ class Game {
     if (dir.lengthSq() > 1e-4) dir.normalize(); else dir.set(0, 0, 1);
 
     if (result === 'kill') {
+      t.playerKill=true;
       this.kills++;
       p.combo++;
       p.comboT = 7.0;
@@ -1507,32 +1510,51 @@ class Game {
     this.cam.shake(clamp((t.height * 3 - d) / (t.height * 6), 0, 0.2));
   }
 
-  onTitanFall(t) {
-    const pos = t.head.getWorldPosition(_v); pos.y = 0.5;
-    this.vfx.dust(pos, t.s * 5.5, 22);
-    this.audio.fall(pos, t.height);
-    this.cam.shake(clamp(1 - pos.distanceTo(this.player.pos) / 120, 0.1, 0.68));
-    const feet = t.root.position;
-    const dirV = _v2.set(Math.sin(t.fallDir), 0, Math.cos(t.fallDir));
-    for (let i = 0; i < 4; i++) {
-      _v.set(feet.x + dirV.x * t.height * i * 0.3, 0, feet.z + dirV.z * t.height * i * 0.3);
-      const n = this.world.destroyNear(_v, t.s * 2.5, 190, dirV);
-      if (n) { this.vfx.dust(_v, t.s * 3.8, 12); this.audio.thunder(); }
-    }
-    const pp = this.player.pos;
-    if (!this.player.dead && pp.y < t.height * 0.45 && this.player.invuln <= 0) {
-      const along = clamp((pp.x - feet.x) * dirV.x + (pp.z - feet.z) * dirV.z, 0, t.height);
-      const latD = Math.hypot(pp.x - (feet.x + dirV.x * along), pp.z - (feet.z + dirV.z * along));
-      if (latD < t.s * 2.4) {
-        _v.subVectors(pp, feet).setY(0.6).normalize();
-        this.player.vel.addScaledVector(_v, 14);
-        this.cam.shake(0.35);
-        this.hud.pop(pp, 'SHOCKWAVE!', 'small');
+  onBrace(t,point) {
+    this.vfx.dust(point, t.s*2.8, 8);
+    this.vfx.debris(point, 5, 4);
+    this.audio.structureCrack(point);
+    const d=point.distanceTo(this.player.pos);
+    if(d<65)this.cam.shake(.23*(1-d/65));
+  }
+
+  onTopple(source,other,point,seconds) {
+    this.vfx.dust(point,source.s*3.4,10);
+    this.vfx.impactRing(point,source.ragdoll.contacts.direction,other.s*2.8,VFX_COLORS.ARMOR_C,.3);
+    this.audio.step(point,source.height);
+    this.hud.pop(other.nape.c,'TOPPLED · '+seconds.toFixed(1)+'s','kill');
+    if(source.playerKill) {
+      this.stats.toppled=(this.stats.toppled||0)+1;
+      if(this.player.run.time>0) {
+        this.player.run.time=Math.min(ORBIT.linkWindow,this.player.run.time+.65);
+        this.player.run.scan=0;
       }
     }
   }
 
-  explode(pos, source = 'spear',normal=null) {
+  onTitanFall(t) {
+    const feet=t.root.position;
+    const head=t.head.getWorldPosition(_v2);
+    const base=t.ragdoll.contacts?.support || 0;
+    const s=t.s;
+    // Roll the plume along the actual spine, including any sideways slide.
+    this.vfx.fall(feet, head, s, base);
+    const center=_v.lerpVectors(feet,head,.76).setY(.5+base);
+    const d=center.distanceTo(this.player.pos);
+    this.audio.fall(center,t.height);
+    if(d<115)this.cam.shake(clamp(1-d/115,0,.66));
+    const p=this.player;
+    if(base<.6 && !p.dead && !p.grabbedBy && p.invuln<=0 && !this.cannon.mounted) {
+      const impulse=landingForce(this.world.col,feet,head,p.pos,s,_v);
+      if(impulse>.3){
+        p.vel.addScaledVector(_v,impulse);
+        this.cam.shake(.025*impulse);
+        this.hud.pop(p.pos,'SHOCKWAVE!','small');
+      }
+    }
+  }
+
+  explode(pos, source = 'spear',normal=null,incoming=null,direct=null) {
     this.audio.samples?.play('boom', pos, 0.92);
     const R = 19;
     if (this.net.dueling) {
@@ -1576,7 +1598,7 @@ class Game {
       // impact opens a clear line for the following round.
       if(!exposed(this.world.col,pos,t.nape.c,normal)&&!exposed(this.world.col,pos,t.root.position,normal))continue;
       const dmg = Math.round(720 * (1 - bodyD / R) + 260);
-      const r = t.hit('nape', dmg, t.nape.c.clone(), _v2.set(0, 1, 0), 0, { explosive: true });
+      const r = t.hit('nape', dmg, t.nape.c.clone(), blastDirection(t.root.position,pos,incoming,direct===t,_v2), 0, { explosive: true });
       if (r.result === 'kill' || r.result === 'armor-break' || t.huntId !== undefined) {
         this.onStrike(t, r.result, r.armorDmg || r.dealt || dmg, t.nape.c.clone(),source);
       } else {
@@ -1702,7 +1724,7 @@ class Game {
   statsHTML() {
     const s = this.stats, m = Math.floor(s.time / 60), sec = Math.floor(s.time % 60);
     const dist = Math.round(this.engineers.districtHP);
-    return `<span>Titans <b>${this.kills}</b></span><span>Squad Kills <b>${this.squadKills}</b></span><span>Phase <b>${this.wave}</b></span><span>District Integrity <b>${dist}%</b></span><span>Peak Speed <b>${Math.round(s.maxSpeed)} m/s</b></span><span>Best Streak <b>${s.bestCombo}×</b></span>${s.bestAir ? '<span>Air Chain <b>'+s.bestAir+'×</b></span>' : ''}<span>Time <b>${m}:${String(sec).padStart(2, '0')}</b></span>`;
+    return `<span>Titans <b>${this.kills}</b></span><span>Squad Kills <b>${this.squadKills}</b></span><span>Phase <b>${this.wave}</b></span><span>District Integrity <b>${dist}%</b></span><span>Peak Speed <b>${Math.round(s.maxSpeed)} m/s</b></span><span>Best Streak <b>${s.bestCombo}×</b></span>${s.toppled ? '<span>Toppled <b>'+s.toppled+'</b></span>' : ''}${s.bestAir ? '<span>Air Chain <b>'+s.bestAir+'×</b></span>' : ''}<span>Time <b>${m}:${String(sec).padStart(2, '0')}</b></span>`;
   }
 
   victory() {
