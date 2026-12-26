@@ -8,11 +8,13 @@ type Part = {
   b: Vector3;
   r: number;
   side?: number;
+  wingIndex?: number;
   part: string;
   owner: Body;
 };
 type Body = {
   alive: boolean;
+  flight?: { wings: { sides: { broken: number }[] } };
   armCut: number[];
   parts: Part[];
   nape: { c: Vector3; r: number };
@@ -22,6 +24,7 @@ const point = new Vector3();
 
 export function exposed(part: Part | null) {
   if (!part?.owner?.alive || part.part === 'torso') return false;
+  if (part.part === 'wing') return (part.owner.flight?.wings.sides[part.wingIndex ?? 0]?.broken ?? 1) <= 0;
   if (part.part === 'arm' || part.part === 'hand') return part.owner.armCut[part.side === 1 ? 1 : 0] <= 1.2;
   return part.part === 'leg' || part.part === 'ankle' || part.part === 'head' || part.part === 'neck';
 }
@@ -29,6 +32,7 @@ export function exposed(part: Part | null) {
 export function bodyLabel(part: Part | null) {
   if (!part?.owner?.alive) return '';
   const side = part.side === 1 ? 'R' : 'L';
+  if (part.part === 'wing') return exposed(part) ? side + ' WING' : 'DISABLED';
   if (part.part === 'hand' || part.part === 'arm') return exposed(part) ? side + ' ARM' : 'DISABLED';
   if (part.part === 'leg' || part.part === 'ankle') return side + ' LEG';
   if (part.part === 'head') return 'EYES';

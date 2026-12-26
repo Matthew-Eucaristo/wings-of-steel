@@ -1338,6 +1338,76 @@ const duelsOk=duels.count===20 && duels.openings===52 && duels.interlock &&
 failed ||= !duelsOk;
 console.log(`${duelsOk?'PASS':'FAIL'} crown duels        ${JSON.stringify(duels)}`);
 
+const postFlight=await run(`(()=>{
+  const g=game, p=g.player, I=g.input, b=g.prefs.binds;
+  const tick=(n=1)=>{for(let k=0;k<n;k++){g.step(1/60);I.endFrame()}};
+  const until=(fn,n)=>{for(let j=0;j<n&&!fn();j++)tick()};
+  const press=key=>{I.keys.add(key);I.edge.add(key)};
+  const intro=g.prefs.introCutscene,random=Math.random;
+  let seed=84;
+  Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+  try{
+    g.mode='campaign';g.arena='airyard';g.chapterIdx=6;g.maxWave=3;
+    g.weather='dusk';g.prefs.introCutscene=true;g.playerClass='balanced';
+    g.startSession(true,false);
+    g.locked=true;g.syncPause();tick(31);
+    const introOK=g.story.phase==='post' && g.story.letters?.actor.root.visible && !p.model.root.visible;
+    press('Space');tick();I.clear();tick(12);
+    let r=g.engineers.dispatch;
+    const ship=r.ship;
+    const ready=g.story.phase==='play' && g.wave===1 && r.onDeck && r.path.integrity===100;
+    tick(418);
+    const host=r.target, wing=host.parts.find(c=>c.part==='wing');
+    const shot=r.kites[0].charging;
+    const hit=host.hit('wing',20,wing.a.clone(),p.vel,wing.side);
+    tick(4);
+    const denied=shot && hit.result==='wing' && !host.flight.charging && host.flight.stall>0 &&
+      r.path.saved===1 && r.onDeck && Math.abs(p.pos.z-ship.deck.z)<.6;
+    r.damage(100,ship.deck);
+    const lost=p.dead && !r.path.intact && !g.won;
+    __fresh('campaign',false);I.clear();tick(20);
+    r=g.engineers.dispatch;
+    const clean=r.path.integrity===100 && r.onDeck && !p.dead && g.titans.length===1 &&
+      ship.solids.every(c=>g.world.col.unbounded.filter(x=>x===c).length===1);
+    let strikes=0,tows=0;
+    for(let i=0;i<65 && !p.dead && !g.won;i++){
+      const t=r.target;
+      if(!t || p.pos.distanceTo(t.nape.c)>97 || p.pos.y<128){
+        if(!r.onDeck && r.liftCD<=0 && !r.tow){
+          press(b.interact);tick();I.clear();tows++;
+          until(()=>!r.tow,420);tick(39);
+        }else tick(34);
+        continue;
+      }
+      press(b.orbit);tick(2);
+      until(()=>p.run.sweet||!p.run.target,224);
+      if(p.run.sweet){I.mouse.l=I.mouse.lPressed=true;tick();strikes++}
+      I.clear();
+      until(()=>p.run.opening||!t.alive,34);
+      tick(p.run.opening?13:23);
+    }
+    const landed=g.won && g.kills===4 && g.wave===3 && r.delivered && r.onDeck;
+    const rank=g.prefs.progress.chapterRanks.ch7;
+    tick(33);
+    const ending=g.story.phase==='post' && g.story.letters.end && g.story.letters.note.visible;
+    press('Space');tick(2);I.clear();
+    const visible=!document.getElementById('win').classList.contains('hidden');
+    g.returnToMenu();
+    const removed=!ship.root.visible && ship.solids.every(c=>!g.world.col.unbounded.includes(c));
+    return {introOK,ready,denied,lost,clean,landed,strikes,tows,rank,ending,visible,removed};
+  }finally{
+    Math.random=random;
+    g.prefs.introCutscene=intro;
+    g.chapterIdx=0;
+    g.returnToMenu();
+  }
+})()`);
+const postOk=postFlight.introOK && postFlight.ready && postFlight.denied && postFlight.lost &&
+  postFlight.clean && postFlight.landed && postFlight.strikes>=4 && postFlight.tows>0 &&
+  postFlight.rank==='S' && postFlight.ending && postFlight.visible && postFlight.removed;
+failed ||= !postOk;
+console.log((postOk?'PASS':'FAIL')+' airship escort',JSON.stringify(postFlight));
+
 if (shotDir) {
   await run(`(() => { const g = window.game; g.mode = 'campaign'; g.returnToMenu(); g.step(1/60); g.post.render(g.elapsed); })()`);
   await snap('title');

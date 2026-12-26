@@ -90,7 +90,7 @@ class Hook {
   }
   reset() {
     this.swing.reset();
-    this.forearm = -1;
+    this.wing = this.forearm = -1;
     this.retry = 0;
     this.path.clear();
     this.scrapeCD = 0;
@@ -119,6 +119,7 @@ export class Player {
     ];
     this.spearShots = [];
     this.groundN = new THREE.Vector3(0, 1, 0);
+    this.platform = null;
     this.slashHits = new Set();
     this.contact = new CutPose();
     this.vPrev = new THREE.Vector3();
@@ -133,6 +134,7 @@ export class Player {
     const g = this.game;
     for (const s of this.spearShots) g.scene.remove(s.mesh);
     this.spearShots.length = 0;
+    this.platform=null;
     for (const h of this.hooks) h.reset();
     this.pos.copy(g.world.getArenaSpawn ? g.world.getArenaSpawn(g.arena) : g.world.playerSpawn);
     this.vel.set(0, 0, 0);
@@ -463,6 +465,7 @@ export class Player {
     h.swing.reset();
     h.tension = 0;
     h.retry = 0;
+    h.wing = pairSource?.wing ?? col?.wingIndex ?? -1;
     h.forearm = pairSource ? pairSource.forearm : col?.isForearm ? col.armIdx : -1;
     h.path.clear();
     h.state = 'fly';
@@ -474,6 +477,10 @@ export class Player {
     h.owner = pairSource?.owner || lockOwn || null;
     h.house = pairSource?.house || col?.house || blockAt(col, targetPt);
     if (pairSource?.joint) h.local.copy(pairSource.local);
+    if (col?.platform) {
+      h.joint = col.platform;
+      h.joint.worldToLocal(h.local.copy(targetPt));
+    }
     if (col && col.owner && col.ja) {
       h.joint = col.ja;
       h.owner = col.owner;
@@ -707,7 +714,10 @@ export class Player {
     if(run.opening && !clear(run.opening)) run.forget();
     if (!held || run.lockedOut || run.target || this.execLungeT > 0) return;
     const manual = this.hooks.find(h => h.state === 'attached' && !h.path.count && clear(h.owner));
-    const t = manual?.owner || run.opening || (clear(run.next) ? run.next : this.lock);
+    // The Oriel's sight line also marks threats behind a player who has
+    // just reeled back to deck. Deliberate aim or a live hook wins.
+    const aimed = clear(run.next) ? run.next : this.lock;
+    const t = manual?.owner || run.opening || (clear(aimed) ? aimed : g.engineers.dispatch?.target);
     if (!clear(t) || this.gas < ORBIT.launch || this.gasReload > 0) {
       if (inp.actionPressed('orbit')) {
         const reason = this.gas < ORBIT.launch || this.gasReload > 0 ? 'SWAP GAS' :
@@ -892,6 +902,7 @@ export class Player {
       return;
     }
     if (h.owner && (h.owner.remove || (h.forearm >= 0 && h.owner.armCut[h.forearm] > 1.2) || (!h.owner.alive && h.owner.deadT > 10))) { this.release(h); return; }
+    if (h.wing>=0 && (!h.owner?.alive || h.owner?.flight?.wings.sides[h.wing]?.broken>0)) { this.release(h); return; }
     if (h.house && h.house.dead) { this.release(h); return; }
     const tgt = this.anchorOf(h, _v);
     if (h.state === 'fly') {
@@ -1364,9 +1375,13 @@ export class Player {
     const col = g.world.col;
     const wasGround = this.grounded;
     this.grounded = false;
+    this.platform=null;
     col.nearby(p, near);
     for (let i = 0; i < col.dynamics.length; i++) {
       const c = col.dynamics[i];
+      // The harness bends around the glider cloth on a committed orbit.
+      // Body capsules and spars still block free flight.
+      if (c.part==='wing' && (this.run.target===c.owner || this.execLungeT>0 && this.execTarget===c.owner || this.run.exit>0)) continue;
       if (!c.owner || c.owner.root.position.distanceToSquared(p) < 3600) near.push(c);
     }
     const r = TUNE.radius;
@@ -1410,7 +1425,7 @@ export class Player {
               }
             }
             if (_n.y > 0.55 && !(c.owner && (this.execLungeT>0 || this.run.exit>0 ||
-                this.slashT>=0 && !wasGround))) { this.grounded = true; this.groundN.copy(_n); this.groundSurface=c.surface; }
+                this.slashT>=0 && !wasGround))) { this.grounded = true; this.groundN.copy(_n); this.groundSurface=c.surface; this.platform=c.platform??null; }
             else if (Math.abs(_n.y) < 0.35 && !c.owner) {
               this.wallN.copy(_n); this.wallT = 0.24;
 

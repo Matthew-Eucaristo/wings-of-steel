@@ -121,7 +121,7 @@ export class Squad {
 
   issueCommand() {
     const g = this.game, p = g.player;
-    if (this.cmdCD > 0 || p.dead) return false;
+    if (this.cmdCD > 0 || p.dead || g.engineers.dispatch) return false;
     p.model.triggerFlareAnim();
     g.audio.flareLaunch();
     g.audio.squadAck();
@@ -321,7 +321,7 @@ export class Squad {
       return;
     }
 
-    const activeMode = g.mode !== 'training' && g.mode !== 'network';
+    const activeMode = g.mode !== 'training' && g.mode !== 'network' && !g.engineers.dispatch;
     this.cmdCD = Math.max(0, this.cmdCD - dt);
     this.rallyT = Math.max(0, this.rallyT - dt);
     if (this.focusTarget) {

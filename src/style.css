@@ -615,7 +615,7 @@ body:has(#win:not(.hidden)) #subtitles:not([hidden]){z-index:27;bottom:4vh}
 
 /* Keep the primary action reachable on short screens. Give the last row room
    to clear the pinned controls when tabbing through the loadouts. */
-@media(max-height:705px),(max-width:1100px) {
+@media(max-height:778px),(max-width:1100px) {
   #deploy .modal-card{padding-bottom:0;scroll-padding-bottom:68px}
   #deploy .btns{position:sticky;bottom:0;margin:8px -14px 0;padding:9px 12px 11px;z-index:2;background:linear-gradient(#111922,#0d121b);border-top:1px solid #efbe7552}
   #deploy #trial-switch button{position:relative}
@@ -624,4 +624,29 @@ body:has(#win:not(.hidden)) #subtitles:not([hidden]){z-index:27;bottom:4vh}
 @media(max-width:1120px) and (min-width:921px) {
   #deploy .modal-card{padding-inline:15px}
   #deploy #trial-switch button{font-size:14px;padding-inline:11px}
+}
+
+/* Aster is a free-standing chapter. Keep it visible on a new pilot's
+   first deployment without pushing the class choices below the fold. */
+@media(min-width:951px){
+  .chapter-card.post-runner{
+    display:grid;grid-template-columns:19% 1fr auto;align-items:center;text-align:left;
+    column-gap:14px;grid-column:1/-1;padding:10px 16px;
+    background:linear-gradient(107deg,rgba(46,91,110,.4),rgba(31,52,64,.32));
+    border-color:#89bab99c;
+  }
+  .post-runner .ch-num{grid-area:1/1;color:#91e9ed}
+  .post-runner b{grid-area:2/1;margin:2px 0;font-size:14px}
+  .post-runner small{grid-area:1/2/3/3;font:500 15px/1.25 var(--label)}
+  .post-runner .ch-rew{grid-area:1/3/3/4;margin:0;padding:4px 14px 4px 12px;border:none;border-left:1px solid #ecc26f42}
+  .post-runner .ch-rank{inset:50% 9px auto auto;transform:translateY(-50%)}
+  .chapter-card.post-runner.selected{border-color:#ffcf79;background:linear-gradient(110deg,#7850269c,#54452880)}
+  .post-runner.selected .ch-num{color:#ffcf79}
+  #deploy .chapter-card:not(.post-runner){padding:10px 13px}
+}
+@media(max-height:850px) and (min-width:951px){
+  #deploy .chapter-card:not(.post-runner){padding:8px 12px}
+  #deploy .chapter-card.post-runner{padding-block:7px}
+  #deploy .chapter-card .ch-rew{line-height:1.2}
+  #deploy .deploy-opts{margin:9px 0}
 }

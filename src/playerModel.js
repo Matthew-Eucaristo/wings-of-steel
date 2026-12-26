@@ -97,6 +97,7 @@ export const APPEARANCE_PRESETS = {
   rigFinishes: [
     { id: 'steel', label: 'Brushed Steel', metal: '#b4bcc4', sheath: '#5a636c', trim: '#cfa454' },
     { id: 'gunmetal', label: 'Gunmetal', metal: '#5a626b', sheath: '#32373d', trim: '#9ca4ac' },
+    { id: 'brasswing', label: 'Aster Postmaster', metal: '#17546a', sheath: '#702b29', trim: '#ffcd61', unlockKey: 'rigFinish:brasswing' },
     { id: 'obsidian', label: 'Night-Forged', metal: '#272b30', sheath: '#181b1f', trim: '#6eb8ff', unlockKey: 'rigFinish:obsidian' },
     { id: 'gold', label: 'Commander Gold', metal: '#d8b468', sheath: '#3f3830', trim: '#fff0c4', unlockKey: 'rigFinish:gold' },
     { id: 'crimson', label: 'Crimson Alloy', metal: '#8e3830', sheath: '#2d2424', trim: '#e0b060' },

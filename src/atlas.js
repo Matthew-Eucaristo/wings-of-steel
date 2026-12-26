@@ -32,6 +32,7 @@ function objective(g) {
   const e = g.engineers;
   if (e.trial?.goal && g.mode === 'training') return [e.trial.goal, e.trial.bladesOnly ? 'Target' : 'Next gate'];
   if (e.rescue?.goal) return [e.rescue.goal, e.rescue.name];
+  if (e.dispatch)return [e.dispatch.ship.deck,'Oriel'];
   if (e.batteries?.goal) return [e.batteries.goal, e.batteries.name];
   if (e.signals?.goal) return [e.signals.goal, 'Signal tower'];
   if (e.winches?.goal) return [e.winches.goal,e.winches.name];

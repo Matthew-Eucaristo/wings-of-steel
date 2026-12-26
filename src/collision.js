@@ -233,6 +233,15 @@ export class CollisionWorld {
     this.statics.push(c);
     return c;
   }
+  // A few broad moving hulls are cheaper to test explicitly than to
+  // remove and reindex in the static hash on every simulation tick.
+  addMoving(c, frame) {
+    c.platform = frame;
+    c.movingTop = true;
+    this.statics.push(c);
+    this.unbounded.push(c);
+    return c;
+  }
   remove(c) {
     const i = this.statics.indexOf(c);
     if (i < 0) return;
@@ -250,6 +259,7 @@ export class CollisionWorld {
     const s = this.cellSize;
     for (let idx = 0; idx < this.statics.length; idx++) {
       const c = this.statics[idx];
+      if (c.platform) { this.unbounded.push(c); continue; }
       let x, z, rad;
       if (c.kind === 'convex') { x = c.c.x; z = c.c.z; rad = c.radius; }
       else if (c.kind === 'cyl') { x = c.x; z = c.z; rad = c.r; }

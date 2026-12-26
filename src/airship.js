@@ -81,7 +81,7 @@ export function envelope(scale, paint) {
   return { geometry, planes };
 }
 
-export function buildAirship(world, group, batch, mooring) {
+export function buildAirship(world, group, batch, mooring, movable = null) {
   const [cx, cy, cz, yaw, s, paint] = mooring;
   const hull = new THREE.Group();
   group.add(hull);
@@ -91,7 +91,8 @@ export function buildAirship(world, group, batch, mooring) {
   const { geometry, planes } = envelope(1, paint);
   b.add(geometry, null, 'cloth');
   const origin = new THREE.Vector3(cx, cy, cz);
-  const col = world.col.add(new Convex(origin, yaw, planes, 51 * s, { surface: 'wood' }));
+  const solid = (body) => movable ? movable(body) : world.col.add(body);
+  const col = solid(new Convex(origin, yaw, planes, 51 * s, { surface: 'wood' }));
   // Uniform scale affects plane offsets, not their unit normals.
   for (const plane of planes) plane[3] *= s;
   col.airship = true;
@@ -172,7 +173,7 @@ export function buildAirship(world, group, batch, mooring) {
     .multiplyScalar(s)
     .applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw)
     .add(origin);
-  world.col.add(new Convex(deckCenter, yaw, boxPlanes(4 * s, 2.28 * s, 14 * s), 15 * s, { surface: 'wood' }));
+  solid(new Convex(deckCenter, yaw, boxPlanes(4 * s, 2.28 * s, 14 * s), 15 * s, { surface: 'wood' }));
   for (const [z, r] of [
     [48, 1.7],
     [-49, 1.8],

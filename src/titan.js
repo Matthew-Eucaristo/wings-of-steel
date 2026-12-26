@@ -127,7 +127,7 @@ export class Titan {
   }
 
   selectDetail(camera, quality) {
-    const pin = this.heldRock?.visible || this.armCut[0] > 0 || this.armCut[1] > 0 || this.deadT > 0;
+    const pin = !!this.flight || this.heldRock?.visible || this.armCut[0] > 0 || this.armCut[1] > 0 || this.deadT > 0;
     adjustDetail(this, this.body, camera, quality, this.height, 3.65, pin);
     if (this.distanceMesh.visible) {
       this.distanceMesh.material.emissive.setRGB(this.warnGlow * .8 + this.hitFlash, this.hitFlash * .32, .025 * this.hitFlash);
@@ -159,7 +159,7 @@ export class Titan {
     this.root.updateMatrixWorld(true);
     for (let i = 0; i < this.parts.length; i++) {
       const c = this.parts[i];
-      if (c.isForearm && this.armCut[c.armIdx] > 1.2) {
+      if ((c.isForearm && this.armCut[c.armIdx] > 1.2) || (c.part === 'wing' && (!this.alive || this.flight.wings.sides[c.wingIndex].broken>0))) {
         c.a.set(0, -999, 0);
         c.b.set(0, -999, 0);
         continue;
@@ -242,6 +242,7 @@ export class Titan {
     this.hitTwist = randSign() * 0.45;
     this.hitTilt = 0.35;
     const g = this.game;
+    if (this.flight && part === 'wing') return this.flight.breakWing(side,point);
     applyLocationalInjury(this, part, side, dmg);
     if (part === 'nape') {
       if (this.guardT > 0 && !opts.explosive && !opts.heavy) {
@@ -282,7 +283,7 @@ export class Titan {
     if (part === 'ankle' || part === 'leg') {
       this.legCut = (this.type === 'armored' ? 4.8 : 6.5) + dmg / 280;
       if (this.state !== 'grab') this.setState('kneel');
-      g.vfx.bloodPool(this.root.position, 2.2 * this.s);
+      if (!this.flight) g.vfx.bloodPool(this.root.position, 2.2 * this.s);
       g.audio.roar(this.root.position, this.height, 0.8);
       return { result: 'ankle' };
     }
@@ -312,11 +313,12 @@ export class Titan {
   }
 
   get label() {
-    return (TITAN_NAMES[this.type] || 'Titan') + ' ' + Math.round(this.height) + 'm';
+    return (this.flight?.name || TITAN_NAMES[this.type] || 'Titan') + ' ' + Math.round(this.height) + 'm';
   }
 
   threatInfo() {
     if (!this.alive || this.evaded) return null;
+    if(this.flight)return this.flight.warning;
     const t = this.stateT;
     if (this.state === 'swipe') return { kind: 'swipe', windup: Math.min(1, t / WINDUP.swipe), active: t > WINDUP.swipe && t < 0.95 * 0.82 };
     if (this.state === 'slam') return { kind: 'slam', windup: Math.min(1, t / WINDUP.slam), active: t > 1.15 * 0.78 && t < 1.15 * 0.9 };
@@ -332,6 +334,7 @@ export class Titan {
     this.squadMarked = false;
     this.setState('dead');
     initTitanRagdoll(this, dir);
+    this.flight?.death();
     if (this.game.player.grabbedBy === this) this.game.player.releaseGrab(this);
   }
 
@@ -380,6 +383,7 @@ export class Titan {
       }
     }
 
+    if (this.flight && this.alive) return this.flight.update(dt);
     if(this.awaitDuel && this.alive){
       this.speed=0;
       this.animate(dt,0);
@@ -839,6 +843,7 @@ export class Titan {
     this.deadT += dt;
     const t = this.deadT;
     stepTitanRagdoll(this, dt);
+    this.flight?.wings.pose(this,dt,t,0,0);
     const dead = clamp((t - 1.5) / 6, 0, 1);
     this.mat.userData.u.uDead.value = dead;
     if (t > 1.2) {
@@ -864,6 +869,7 @@ export class Titan {
 
   dispose() {
     this.game.scene.remove(this.root);
+    this.flight?.dispose();
     releaseFighter(this);
   }
 }

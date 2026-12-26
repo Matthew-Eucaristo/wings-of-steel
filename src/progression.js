@@ -102,6 +102,23 @@ export const STORY_CHAPTERS = [
     loreQuote: '“I told her to pack light. She took my good coat.”',
     loreBody: 'The last cart through the gate carried a ledger with thirty names still uncrossed. Veya spotted her sister’s name halfway down the page. She climbed the old waterworks to watch for a column of lanterns. In the fog she could see only one. Three signal towers once guided the canal boats home. With a fast pilot and a little fuel, their lamps could mark the way across the high bridge.',
   },
+  {
+    id:'ch7',
+    num:'VII',
+    title:'The Last Post',
+    arena:'airyard',
+    weather:'dusk',
+    convoy:false,
+    waves:3,
+    dispatch:true,
+    boss:'armored',
+    subtitle:'Escort the Oriel. Protect the mail from winged raiders.',
+    unlockReward:{type:'rigFinish',id:'brasswing',label:'Aster Postmaster Rig'},
+    loreTitle:'A Seat on the Train',
+    loreDate:'17th of Autumn, 17:18',
+    loreQuote:'“I wrote the addresses on both sides. In case it rains.”',
+    loreBody:'The rescue train pulled out of Aster just before noon. No one noticed the mailbag under the bench until Rhea came back to sweep the platform. Now the last of the day’s light is catching on the brass fittings of a little blue post ship. There are three moorings between the Oriel and the mountain pass. Something with wings is circling the first.',
+  },
 ];
 
 export const BOSS_TYPES = ['armored', 'beast', 'warhammer', 'founder'];
@@ -171,6 +188,7 @@ export const WEATHERS = [
 ];
 
 export const UNLOCK_RULES = {
+  'rigFinish:brasswing':{req:'Deliver the mail in Chapter VII',check:(p)=>p.chaptersCleared.includes('ch7')},
   'cloak:sunrise': { req: 'Complete Chapter VI', check: (p) => p.chaptersCleared.includes('ch6') },
   'cloak:crimson': { req: 'Complete Chapter I (or 8 total kills)', check: (p) => p.chaptersCleared.includes('ch1') || p.totalKills >= 8 },
   'cloak:obsidian': { req: 'Reach 15 total Titan kills', check: (p) => p.totalKills >= 15 },
@@ -196,7 +214,9 @@ export function defaultProgress() {
 }
 
 export function isChapterUnlocked(progress, idx) {
-  if (idx <= 0 || progress?.unlockAll) return true;
+  // A stand-alone sortie is available from a new save. Earlier story
+  // chapters still use their original progression and rewards.
+  if (idx <= 0 || STORY_CHAPTERS[idx]?.dispatch || progress?.unlockAll) return true;
   const prev = STORY_CHAPTERS[idx - 1];
   return !!(prev && progress?.chaptersCleared?.includes(prev.id));
 }

@@ -7,6 +7,7 @@ type Prey = {
   s: number;
   heading: number;
   speed: number;
+  flight?: { velocity: Vector3 };
   alive: boolean;
   state: string;
   legCut?:number;
@@ -99,8 +100,9 @@ export function steerOrbit(
   // Feed forward the body's travel. A sprinting target would otherwise
   // constantly slip out of reach on the far side of the orbit.
   const speed = t.speed || 0;
-  const bodyX = Math.sin(t.heading) * speed,
-    bodyZ = Math.cos(t.heading) * speed;
+  const drift = t.flight?.velocity;
+  const bodyX = drift?.x ?? Math.sin(t.heading) * speed,
+    bodyZ = drift?.z ?? Math.cos(t.heading) * speed;
   const vx = v.x - bodyX,
     vz = v.z - bodyZ;
   const vr = vx * x + vz * z,
@@ -114,7 +116,7 @@ export function steerOrbit(
   const radial = (-close - vr) * (1 - Math.exp(-12 * dt)) - ((vt * vt) / Math.max(dist, 4)) * dt;
   const tangent = (desired - vt) * (1 - Math.exp(-8.7 * dt)) + ((vr * vt) / Math.max(dist, 4)) * dt;
   const y = t.nape.c.y + Math.min(1.8, t.s * 0.7) - p.y;
-  const lift = (limit(y * 6.1, -28, 35 * thrust) - v.y) * (1 - Math.exp(-13 * dt));
+  const lift = (limit(y * 6.1 + (drift?.y ?? 0), -28, 35 * thrust) - v.y) * (1 - Math.exp(-13 * dt));
   const scale = Math.min(
     1,
     ((tight ? 220 : 184) * thrust * dt) / Math.max(1e-6, Math.hypot(radial, tangent, lift)),

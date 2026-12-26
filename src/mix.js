@@ -1,7 +1,7 @@
 // A 30 second repeat occurs across the second phrase of the encounter cue.
 // Crossfade the matching bars so the opening fanfare is only heard once.
-export function wrapLoop(id, buffer) {
-  const n = buffer.length;
+export function wrapLoop(id, buffer, limit=Infinity) {
+  const n = Math.min(buffer.length, Math.round(limit*buffer.sampleRate));
   const step = buffer.sampleRate;
   const cyclic = id === 'vigil' && n > 53 * step;
   const start = cyclic ? Math.round(step * 22.5) : 0;

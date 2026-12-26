@@ -278,7 +278,7 @@ export class Airyard {
     this.group = new THREE.Group();
     this.group.name = 'Aster Airyard';
     world.scene.add(this.group);
-    const batch = batching({
+    const batch = this.batch = batching({
       cloth: new THREE.MeshStandardMaterial({
         vertexColors: true,
         map: sailcloth(mulberry32(148)),

@@ -1,3 +1,4 @@
+import { Dispatch } from './air/dispatch.js';
 import { Pacer } from './entities/pacer.js';
 import { CrownDuel } from './crownDuel.js';
 import { NapeRun } from './napeRun.js';
@@ -161,6 +162,12 @@ export class Engineers {
 
   reset(mode = 'campaign', permanent=false) {
     this.mode = mode;
+    this.dispatch?.stop();
+    if (mode==='dispatch') {
+      this.postRunner??=new Dispatch(this.game);
+      this.postRunner.reset();
+    }
+    this.dispatch=mode==='dispatch'?this.postRunner:null;
     if(permanent){
       this.drive??=new Windlasses(this.group);
       this.drive.reset();
@@ -221,6 +228,7 @@ export class Engineers {
 
   get atGate() { return this.convoyPos.z >= this.convoyTargetZ - .01; }
   get objectiveComplete() {
+    if(this.dispatch)return this.dispatch.delivered && this.dispatch.path.intact;
     if(this.winches && !this.winches.ready)return false;
     if(this.batteries)return !this.batteries.lost;
     if(this.rescue)return this.rescue.done;
@@ -313,6 +321,7 @@ export class Engineers {
   update(dt, realDt = dt) {
     const g = this.game, p = g.player;
     if (this.mode === 'network') return;
+    if(this.dispatch){this.dispatch.update();return}
     if(this.signals){
       this.signals.update(g);
       return;

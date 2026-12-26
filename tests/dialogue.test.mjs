@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { Dialogue, subtitle, lines, chapterTitle, voiceName } from '../src/dialogue.js';
 import { readSave } from '../src/preferences.js';
 
-test('one Indonesian and one English subtitle for each cut on all four voice takes', () => {
+test('one Indonesian and one English subtitle for each cut on all five voice takes', () => {
   const last = {};
-  assert.equal(lines.size, 44);
+  assert.equal(lines.size, 60);
   for (const [cue, line] of lines) {
     assert.ok(line.start > (last[line.track] ?? 0));
     assert.ok(line.duration > 2);
@@ -18,7 +18,7 @@ test('one Indonesian and one English subtitle for each cut on all four voice tak
     assert.equal(subtitle(cue, 'off'), '');
     assert.notEqual(subtitle(cue, 'id'), subtitle(cue, 'en'));
   }
-  assert.deepEqual(Object.keys(last).sort(), ['coach', 'command', 'operations', 'veya']);
+  assert.deepEqual(Object.keys(last).sort(), ['airmail', 'coach', 'command', 'operations', 'veya']);
   assert.equal(chapterTitle('sealed', 'Chapter', 'id'), 'SATU JAM SETELAH GERBANG DITUTUP');
   assert.equal(chapterTitle('blades', 'WINGS OF STEEL', 'off'), 'WINGS OF STEEL');
   assert.equal(subtitle('missing', 'id'), '');
@@ -69,4 +69,42 @@ test('stored language and dialogue volume are independent and validated', () => 
   const damaged = readSave(defaults, { subtitles: ['en'], voiceVol: Infinity }, {});
   assert.equal(damaged.subtitles, 'en');
   assert.equal(damaged.voiceVol, 0.9);
+});
+
+import { Soundscape } from '../src/soundscape.js';
+
+test('late audio joins at the subtitle cursor, never after a skip or at the end of a line', () => {
+  const { audio, dialogue } = setup();
+  const played = [];
+  audio.ctx.createBufferSource = () => ({
+    connect() {},
+    start(...args) {
+      played.push(args);
+    },
+    stop() {},
+  });
+  const s = (audio.samples = Object.assign(Object.create(Soundscape.prototype), { audio, buffers: new Map() }));
+  dialogue.say('seats', true, true);
+  audio.ctx.currentTime += 0.5;
+  s.buffers.set('coach', {});
+  s.resumeVoice('coach');
+  assert.equal(played.length, 0);
+  s.buffers.set('airmail', {});
+  s.resumeVoice('airmail');
+  s.resumeVoice('airmail');
+  const seats = lines.get('seats');
+  assert.deepEqual(played, [[0, seats.start + 0.5, seats.duration - 0.5]]);
+  s.buffers.clear();
+  dialogue.say('sack', true, true);
+  dialogue.cancel();
+  s.buffers.set('airmail', {});
+  s.resumeVoice('airmail');
+  s.buffers.clear();
+  dialogue.say('borrow', true, true);
+  audio.ctx.currentTime += 5;
+  s.buffers.set('airmail', {});
+  s.resumeVoice('airmail');
+  assert.equal(played.length, 1);
+  dialogue.say('offBow', true);
+  assert.equal(played.length, 2);
 });

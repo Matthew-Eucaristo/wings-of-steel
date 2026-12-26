@@ -41,13 +41,15 @@ export class Story {
     this.school = null;
     this.el = { bars: $('bars'), cap: $('cap'), fade: $('fade'), skip: $('skip'), tut: $('tut') };
   }
-  get active() { return this.phase==='briefing' || this.phase === 'intro' || this.phase === 'approach' || this.phase === 'crossing'; }
+  get active() { return this.phase==='post' || this.phase==='briefing' || this.phase === 'intro' || this.phase === 'approach' || this.phase === 'crossing'; }
   allowWaves() { return this.phase === 'play' && this.game.mode !== 'network'; }
 
   reset(phase = 'title') {
     const g = this.game;
     this.game.audio.dialogue.cancel();
     this.removeColossus();
+    this.letters?.stop();
+    this.letters=null;
     this.brief?.dispose();
     this.brief=null;
     if (this.introTitans) {
@@ -77,11 +79,13 @@ export class Story {
   begin(mode, withCutscene = false, withTutorial = false) {
     const g = this.game;
     g.audio.init();
-    this.wantTutorial = !!withTutorial;
+    if(g.engineers.dispatch)g.audio.samples?.airmail?.();
+    this.wantTutorial = withTutorial = !!withTutorial && !g.engineers.dispatch;
     $('title').classList.add('hidden');
     $('deploy').classList.add('hidden');
     if (mode === 'campaign' && withCutscene) {
-      if(g.engineers.signals)this.startApproach();
+      if (g.engineers.dispatch) this.startPost(false);
+      else if(g.engineers.signals)this.startApproach();
       else if (g.chapterIdx>=1 && g.chapterIdx<=4)this.startBriefing();
       else this.startIntro();
     } else if (mode === 'training') {
@@ -95,6 +99,30 @@ export class Story {
       g.beginPlay(false);
       this.toPlay(true);
     }
+  }
+
+  startPost(end) {
+    const g=this.game;
+    this.phase='post';
+    this.t=0;
+    this.cap=null;
+    this.letters=g.engineers.dispatch.movie(end);
+    this.el.bars.classList.add('on');
+    this.el.skip.classList.remove('hidden');
+    g.cam.override=cam=>this.letters.camera(cam,this.t);
+  }
+
+  updatePost(dt){
+    const g=this.game, i=g.input, shot=this.letters;
+    this.t+=dt;
+    shot.pose(this.t,dt);
+    this.captions(shot.cuts,shot.caps);
+    const skip=this.t>.38 && (i.pressed('Space')||i.pressed('Enter')||i.mouse.lPressed||i.actionPressed('reel'));
+    if(this.t<shot.duration&&!skip)return;
+    this.reset('play');
+    i.clear();
+    if(shot.end) {g.started=true;g.showVictory()}
+    else {g.beginPlay(true);this.toPlay(true)}
   }
 
   startBriefing(){
@@ -350,9 +378,10 @@ export class Story {
     const g = this.game;
     this.phase = 'play';
     this.el.tut.classList.add('hidden');
-    g.squad.reset(g.mode !== 'training' && g.mode !== 'network');
+    g.squad.reset(g.mode !== 'training' && g.mode !== 'network' && !g.engineers.dispatch);
     g.waveT = quick ? 1.5 : 2.8;
     if (g.mode === 'network') return;
+    if(g.engineers.dispatch){ g.engineers.dispatch.begin(); return }
     if(g.engineers.rescue || g.engineers.batteries) {
       const pos=g.player.pos;
       const eng=g.engineers;
@@ -408,6 +437,7 @@ export class Story {
 
   update(rdt) {
     const g = this.game, inp = g.input;
+    if(this.phase==='post')return this.updatePost(rdt);
     if(this.phase==='briefing')return this.updateBriefing(rdt);
     if(this.phase==='crossing'||this.phase==='approach')return this.updateWaterworks(rdt);
     if (this.phase === 'intro') {

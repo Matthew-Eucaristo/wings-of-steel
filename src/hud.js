@@ -329,7 +329,7 @@ export class HUD {
         const th = t.threatInfo();
         if (!th) continue;
         const d = t.root.position.distanceTo(p.pos);
-        const range = th.kind === 'throw' ? 160 : th.kind === 'slam' ? 9 * t.s + 10 : th.kind === 'leap' ? 42 : 5.5 * t.s + 8;
+        const range = th.kind==='broadside' ? 360 : th.kind === 'throw' ? 160 : th.kind === 'slam' ? 9 * t.s + 10 : th.kind === 'leap' ? 42 : 5.5 * t.s + 8;
         if (d > range) continue;
         let el = this.threatEls[n];
         if (!el) {
@@ -340,7 +340,7 @@ export class HUD {
         }
         n++;
         const hot = th.active || th.windup > 0.72;
-        const label = { swipe: 'SWIPE!', slam: 'GROUND SLAM!', throw: 'BOULDER!', grab: 'GRAB!', lunge: 'CHARGE!', leap: 'LEAP!' }[th.kind] || 'INCOMING!';
+        const label = { broadside:g.prefs.subtitles==='id'?'MERIAM!':'BROADSIDE!',swipe: 'SWIPE!', slam: 'GROUND SLAM!', throw: 'BOULDER!', grab: 'GRAB!', lunge: 'CHARGE!', leap: 'LEAP!' }[th.kind] || 'INCOMING!';
         _v.copy(t.nape.c).project(g.cam.camera);
         const behind = _v.z > 1;
         let x = _v.x, y = _v.y;
@@ -369,7 +369,7 @@ export class HUD {
   updateObjective() {
     const g = this.game, eng = g.engineers, e = this.el, p = g.player;
     const beacon = eng.signals?.goal;
-    const op=eng.rescue || eng.batteries || eng.winches;
+    const op=eng.dispatch||eng.rescue || eng.batteries || eng.winches;
     const lesson = g.story.school;
     const gate = lesson ? lesson.guide : (!eng.trial?.bladesOnly && eng.trial?.goal) || beacon || op?.goal;
     const show = (eng.activeConvoy || !!gate) && !p.dead;
@@ -570,7 +570,13 @@ export class HUD {
       ctx.fillStyle = g.net.dueling ? '#ff6345' : '#62e7ff';
       ctx.fillRect(sx-3,sy-3,6,6);
     }
-    if (sq) {
+    if(eng?.dispatch) {
+      const pos=eng.dispatch.ship.deck;
+      const [x,y]=toR(pos.x,pos.z);
+      ctx.fillStyle='#76faff';
+      ctx.fillRect(x-2.4,y-5,4.8,10);
+    }
+    if (sq && !eng?.dispatch) {
       for (let i = 0; i < sq.members.length; i++) {
         const m = sq.members[i];
         if (!m.model.root.visible) continue;
@@ -698,7 +704,7 @@ export class HUD {
 
     const trial = eng?.trial;
     e.trial.classList.toggle('hidden', !trial);
-    e.squadBox.classList.toggle('hidden', !!trial || !sq || g.net.active || !!g.story.school);
+    e.squadBox.classList.toggle('hidden', !!eng.dispatch || !!trial || !sq || g.net.active || !!g.story.school);
     const rival = !!trial && !trial.bladesOnly;
     e.gap.classList.toggle('hidden', !rival);
     if (rival) {
@@ -730,7 +736,7 @@ export class HUD {
       this.setText(e.trialTime,'trialTime',clockTime(trial.time));
       this.setText(e.trialBest,'trialBest',clockTime(trial.record?.time));
       this.setText(e.trialRetry,'trialRetry',`[${formatKey(b.retryTrial)}]  Restart   ·   Gold ${trial.route.gold}s`);
-    } else if (sq) {
+    } else if (sq && !eng.dispatch) {
       const cd = sq.cmdCD;
       const hasTgt = !!(p.lock || p.aim?.collider?.owner?.alive);
       e.flareRow.classList.toggle('cd', cd > 0);
@@ -758,12 +764,21 @@ export class HUD {
       const showTac = g.mode !== 'training' && g.story.allowWaves();
       e.tacbars.classList.toggle('hidden', !showTac);
       if (showTac) {
+        const post=eng.dispatch;
+        this.setText(e.distWrap.firstElementChild,'dlabel',post?'ORIEL':'DISTRICT');
         const dp = Math.round(eng.districtHP);
         this.setWidth(e.distb, 'distb', dp);
         e.distBar.classList.toggle('warn', dp < 45);
         this.setText(e.distpct, 'dpct', dp + '%');
-        e.engWrap.classList.toggle('hidden', eng.mode !== 'campaign');
-        if (eng.mode === 'campaign') {
+        e.engWrap.classList.toggle('hidden', eng.mode !== 'campaign' && !post);
+        if (post) {
+          const route=post.path;
+          const progress=Math.round((route.origin.z-post.startZ)/(post.endZ-post.startZ)*100);
+          this.setText(e.englbl,'elbl',post.id?'RUTE':'ROUTE');
+          this.setWidth(e.engb,'engb',progress);
+          e.engBar.classList.toggle('pinned',false);
+          this.setText(e.engpct,'epct',progress+'%');
+        } else if (eng.mode === 'campaign') {
           const atGate = eng.atGate;
           this.setText(e.englbl, 'elbl', eng.pinned ? 'PINNED' : atGate ? eng.winches&&!eng.winches.ready&&eng.sealProgress>=eng.winches.cap ? 'PULL WINCH' : 'SEALING' : 'CONVOY');
           const pct = atGate ? Math.round(eng.sealProgress * 100) : Math.round(((eng.convoyPos.z - 52) / (eng.convoyTargetZ - 52)) * 100);
@@ -984,6 +999,7 @@ export class HUD {
       g.story.school ? '' : g.net.active ? g.net.roomCode+'  ·  '+(g.net.peers.size+1)+' ONLINE'+ (g.net.dueling ? '' : '  ·  '+aliveCount+' TARGETS LEFT')
         : g.mode === 'training'
         ? (trial?.finished ? 'RUN COMPLETE' : '')
+        : eng?.dispatch ? eng.dispatch.status
         : eng?.rescue?.pending && !aliveCount && !queued
           ? eng.rescue.carrying ? 'RETURN TO HQ' : 'PICK UP THE COURIER'
         : eng?.signals?.pending && !aliveCount && !queued

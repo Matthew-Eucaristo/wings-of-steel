@@ -159,8 +159,96 @@ const coach = {
   ],
 };
 
+const airmail = {
+  seats: [
+    0.22,
+    4.13,
+    'Thirty seats on the rescue train. We filled every one.',
+    'Kereta evakuasi punya tiga puluh kursi. Semuanya terisi.',
+  ],
+  sack: [
+    4.53,
+    8.52,
+    'But someone left a bag of letters on the platform.',
+    'Tapi ada sekantong surat tertinggal di peron.',
+  ],
+  borrow: [
+    9.09,
+    13.1,
+    'So I borrowed a ship. Think you can get us through?',
+    'Jadi kupinjam kapal ini. Bisa bantu kami menyeberang?',
+  ],
+  offBow: [
+    13.73,
+    17.52,
+    'Wings off the bow! Hook one and swing behind it!',
+    'Musuh bersayap di depan! Kait satu, lalu ayun ke belakangnya!',
+  ],
+  redTrace: [
+    18.23,
+    21.71,
+    'Look for the flare. He’s lining up a shot!',
+    'Awas suar merah! Dia sedang membidik!',
+  ],
+  spar: [
+    22.34,
+    25.9,
+    'Cut his wing, or go straight for the neck!',
+    'Tebas sayapnya atau langsung incar tengkuknya!',
+  ],
+  breath: [
+    26.52,
+    29.78,
+    'Good hit! We’ve got a moment to breathe.',
+    'Bagus! Sekarang kita bisa bernapas sebentar.',
+  ],
+  twoMore: [
+    30.57,
+    33.93,
+    'Two more coming in. Take the closest first!',
+    'Dua lagi datang. Habisi yang terdekat dulu!',
+  ],
+  ironBird: [
+    34.44,
+    38.22,
+    'That big one’s wearing iron. Crack it open!',
+    'Yang besar pakai zirah besi. Hancurkan!',
+  ],
+  haul: [
+    38.88,
+    42.61,
+    'Grab the lift line. I’ll haul you back up.',
+    'Raih tali katrolnya. Biar kutarik ke atas.',
+  ],
+  motor: [
+    43.19,
+    46.52,
+    'We just lost an engine. Keep them off us!',
+    'Satu mesin mati! Jauhkan mereka dari kapal!',
+  ],
+  mayday: [
+    47.21,
+    50.58,
+    'One more hit like that and we’re going down!',
+    'Sekali lagi kena seperti itu, kita jatuh!',
+  ],
+  board: [
+    51.33,
+    55.62,
+    'That’s the last of them. You’d better come aboard.',
+    'Itu yang terakhir. Ayo naik ke kapal.',
+  ],
+  address: [56.16, 60.55, 'Look at this one. It’s addressed to me.', 'Lihat yang ini. Suratnya untukku.'],
+  dearMa: [
+    61.27,
+    65.88,
+    'Dear Ma. I saved you a seat on the train.',
+    'Untuk Ibu. Sudah kusisakan satu kursi di kereta.',
+  ],
+  nextTrain: [66.58, 70.25, 'Well. I’ll have to catch the next one.', 'Yah, aku harus naik kereta berikutnya.'],
+};
 export const lines = new Map();
-for (const [track, entries] of Object.entries({ command, operations, veya, coach })) {
+for (const [track, entries] of Object.entries({ command, operations, veya, coach, airmail })) {
   for (const [key, [start, end, en, id]] of Object.entries(entries)) {
     lines.set(key, { track, start, duration: end - start, en, id });
   }
@@ -174,6 +262,7 @@ export function subtitle(key, language) {
 
 export function voiceName(key, language) {
   switch (lines.get(key)?.track) {
+    case 'airmail':
     case 'coach':
       return 'RHEA';
     case 'operations':
@@ -186,6 +275,12 @@ export function voiceName(key, language) {
 }
 
 const chapters = {
+  seats: 'BAB VII · SURAT TERAKHIR',
+  sack: 'PELABUHAN UDARA ASTER',
+  borrow: 'RHEA · PILOT ORIEL',
+  address: 'SATU SURAT TERSISA',
+  dearMa: 'UNTUK IBU',
+  nextTrain: 'PULANG',
   couriers: 'BAB II · BAYANGAN MENARA JAM',
   trees: 'BAB III · HUTAN PARA RAKSASA',
   crews: 'BAB IV · BENTENG TERKEPUNG',

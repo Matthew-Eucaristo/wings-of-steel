@@ -33,13 +33,38 @@ export class Soundscape {
       this.load(id).catch(() => console.warn('Unavailable game audio:', id));
     }
   }
+  // Stream chapter-specific audio on selection. A silent or offline
+  // audio context never holds up play or the timeline of the subtitles.
+  airmail() {
+    if (this.postLoading) return;
+    this.postLoading = true;
+    for (const id of ['airmail', 'propeller'])
+      this.load(id).catch(() => console.warn('Unavailable game audio:', id));
+  }
   async load(id) {
     const ctx = this.audio.ctx;
     const response = await fetch(asset('audio/' + id + '.mp3'));
     if (!response.ok) return;
     const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+    if (id === 'propeller') {
+      this.buffers.set(id, buffer);
+      const { start, end } = wrapLoop(id, buffer, 9.17);
+      const s = ctx.createBufferSource();
+      s.buffer = buffer;
+      s.loop = true;
+      s.loopStart = start;
+      s.loopEnd = end;
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      const pan = ctx.createStereoPanner();
+      s.connect(gain).connect(pan).connect(this.audio.master);
+      s.start(0, start);
+      this.motor = { s, gain: gain.gain, pan: pan.pan };
+      return;
+    }
     if (!['rain', 'wind', 'score', 'vigil', 'market', 'viaduct'].includes(id)) {
       this.buffers.set(id, buffer);
+      this.resumeVoice(id);
       return;
     }
     const { start, end } = wrapLoop(id, buffer);
@@ -103,16 +128,29 @@ export class Soundscape {
     return !!this.speaker && this.audio.voiceVol > 0;
   }
   stopVoice() {
+    this.pendingLine = null;
     this.speaker?.stop();
     this.speaker = null;
   }
-  voice({ track, start, duration }) {
+  voice(line) {
+    if (!this.audio.ok()) return;
+    // Keep one pending take. Decode can finish after the first subtitle,
+    // particularly if the player deploys directly on a slow connection.
+    this.pendingLine = { line, at: this.audio.ctx.currentTime };
+    this.resumeVoice(line.track);
+  }
+  resumeVoice(track) {
+    const cue = this.pendingLine;
     const buffer = this.buffers.get(track);
-    if (!buffer || !this.audio.ok()) return;
+    if (!cue || cue.line.track !== track || !buffer) return;
+    this.pendingLine = null;
+    const { start, duration } = cue.line;
+    const offset = Math.max(0, this.audio.ctx.currentTime - cue.at);
+    if (!this.audio.ok() || offset + 0.12 >= duration) return;
     const source = this.audio.ctx.createBufferSource();
     source.buffer = buffer;
     source.connect(this.audio.voice);
-    source.start(0, start, duration);
+    source.start(0, start + offset, duration - offset);
     this.speaker = source;
     source.onended = () => {
       if (source === this.speaker) this.speaker = null;
@@ -140,6 +178,24 @@ export class Soundscape {
       const rail = railMix(g, active, this.lineMix);
       bed.get('viaduct')?.setTargetAtTime(rail.gain * amb * (combat ? 0.38 : 0.82), t, 0.28);
       this.linePan.setTargetAtTime(rail.pan, t, 0.08);
+    }
+    if (this.motor) {
+      const r = g.engineers.dispatch;
+      let strength = 0,
+        pan = 0,
+        rate = 1;
+      if (r && (active || g.story.active)) {
+        const c = g.cam.camera.position,
+          p = r.ship.deck;
+        const d = Math.max(22, p.distanceTo(c));
+        const relative = ((p.x - c.x) * g.cam.right.x + (p.z - c.z) * g.cam.right.z) / d;
+        strength = Math.min(0.46, 12 / (d + 8)) * amb;
+        pan = Math.max(-0.86, Math.min(0.86, relative));
+        rate = (r.path.integrity < 60 ? 0.79 : 0.91) + Math.min(0.31, r.path.speed / 69);
+      }
+      this.motor.pan.setTargetAtTime(pan, t, 0.094);
+      this.motor.gain.setTargetAtTime(strength, t, 0.24);
+      this.motor.s.playbackRate.setTargetAtTime(rate, t, 0.33);
     }
     bed.get('rain')?.setTargetAtTime(rain * amb * 1.9, t, 0.42);
     bed.get('wind')?.setTargetAtTime(amb * (21 - 17 * rain), t, 0.45);
