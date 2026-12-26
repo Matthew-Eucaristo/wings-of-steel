@@ -1,4 +1,4 @@
-import { wrapLoop, bootCue, encounterMix } from './mix.js';
+import { wrapLoop, bootCue, encounterMix, railMix } from './mix.js';
 import { asset } from './assets.js';
 
 export class Soundscape {
@@ -10,6 +10,7 @@ export class Soundscape {
     this.nextClick = 0;
     this.sources = new Map();
     this.combat = false;
+    this.lineMix = { gain: 0, pan: 0 };
     for (const id of [
       'command',
       'veya',
@@ -24,6 +25,7 @@ export class Soundscape {
       'rain',
       'wind',
       'market',
+      'viaduct',
       'score',
       'vigil',
     ]) {
@@ -35,14 +37,19 @@ export class Soundscape {
     const response = await fetch(asset('audio/' + id + '.mp3'));
     if (!response.ok) return;
     const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
-    if (!['rain', 'wind', 'score', 'vigil', 'market'].includes(id)) {
+    if (!['rain', 'wind', 'score', 'vigil', 'market', 'viaduct'].includes(id)) {
       this.buffers.set(id, buffer);
       return;
     }
     const { start, end } = wrapLoop(id, buffer);
     const gain = ctx.createGain();
     gain.gain.value = 0;
-    gain.connect(this.audio.master);
+    if (id === 'viaduct') {
+      const pan = ctx.createStereoPanner();
+      gain.connect(pan);
+      pan.connect(this.audio.master);
+      this.linePan = pan.pan;
+    } else gain.connect(this.audio.master);
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     source.loop = true;
@@ -128,6 +135,11 @@ export class Soundscape {
     bed.get('score')?.setTargetAtTime(combat ? 0 : music, t, 0.22);
     bed.get('vigil')?.setTargetAtTime(combat ? music : 0, t, 0.22);
     bed.get('market')?.setTargetAtTime(city * amb * 1.38, t, 0.56);
+    if (this.linePan) {
+      const rail = railMix(g, active, this.lineMix);
+      bed.get('viaduct')?.setTargetAtTime(rail.gain * amb * (combat ? 0.38 : 0.82), t, 0.28);
+      this.linePan.setTargetAtTime(rail.pan, t, 0.08);
+    }
     bed.get('rain')?.setTargetAtTime(rain * amb * 1.9, t, 0.42);
     bed.get('wind')?.setTargetAtTime(amb * (21 - 17 * rain), t, 0.45);
   }

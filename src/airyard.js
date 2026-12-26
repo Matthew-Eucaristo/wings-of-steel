@@ -1,3 +1,5 @@
+import { loadingHall } from './terminal.js';
+import { Railway } from './railway.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { AIRYARD } from './field.js';
@@ -60,7 +62,7 @@ function batching(materials) {
       }
       lists.clear();
     }
-    return { add, bar, box, flush };
+    return { parent, add, bar, box, flush };
   };
 }
 
@@ -122,17 +124,21 @@ function scenery(b, block, world) {
   // The launch platform, spare gas and cable depot.
   block(0, 14, -174, 52, 28, 24);
   b.box(0, 14, -174, 52, 28, 24, stone);
+  loadingHall(b.parent, b, world.lampPower);
   b.box(0, 27.6, -174, 52.5, 0.85, 24.4, iron, 'metal');
   for (let i = -12; i <= 12; i++) {
     b.box(i * 2, 28.016, -174, 1.94, 0.045, 23.9, i % 2 ? '#98674a' : '#905d43');
     if (Math.abs(i) > 5) b.box(i * 2, 28.07, -162.8, 1.67, 0.058, 0.89, gold);
   }
   for (let k of [-1, 1]) {
-    for (let i = -4; i <= 4; i++) {
-      b.box(6 * i, 14, -174 + k * 12, 1, 28, 1, iron, 'metal');
-      b.box(6 * i, 26, -174 + k * 12, 0.5, 1, 1.7, '#ffb85f', 'light');
+    for (let i = -4; i < 4; i++) {
+      const x = (i + 0.5) * 6;
+      const height = Math.abs(x) < 6 ? 18.8 : 27.5;
+      b.box(x, height * 0.5, -174 + k * 12, 0.45, height, 0.7, iron, 'metal');
+      b.box(x, 18.94, -174 + k * 12, 0.63, 1.04, 0.82, gold, 'metal');
+      b.box(x, 26.56, -174 + k * 12, 0.55, 0.72, 1.1, '#ffb85f', 'light');
     }
-    b.box(0, 19, -174 + k * 12, 52, 1, 0.98, iron, 'metal');
+    b.box(0, 18.45, -174 + k * 12, 52, 0.49, 0.62, iron, 'metal');
     for (let i = -3; i <= 3; i++) b.box(25 * k, 28.98, -174 + 3 * i, 0.2, 1.96, 0.2, iron);
     b.box(25 * k, 29.9, -174, 0.29, 0.32, 19, gold);
     for (let u of [-1, 1]) b.box(5 * k + u * 1.38, 0.15, 15, 0.25, 0.26, 354, iron, 'metal');
@@ -297,6 +303,7 @@ export class Airyard {
       );
     scenery(batch(stage), block, world);
     this.smoke = steam(stage, world.uniformsTime);
+    this.line = new Railway(stage, world);
     this.props = moorings.map(([x, y, z, ...spec]) =>
       buildAirship(world, this.group, batch, [X + x, y, Z + z, ...spec]),
     );
@@ -336,6 +343,7 @@ export class Airyard {
   }
 
   update(time, quality) {
+    this.line.update(time, quality);
     this.smoke.visible = quality > 0;
     for (const prop of this.props) prop.rotation.z = time * 3.33;
   }

@@ -51,3 +51,20 @@ export function flightBed(inFlight, speed, speaking, impact, gas, reel, charge) 
     spin: charge > 0.05 ? charge * 0.115 * focus : 0,
   };
 }
+
+// The bridge is never traversed by the player. Its sound should still drift
+// past in the corresponding direction and yield to speech and combat.
+export function railMix(game, active, into) {
+  const origin = active && game.arena === 'airyard' && game.world.airyard?.line.soundOrigin;
+  into.gain = into.pan = 0;
+  if (!origin) return into;
+  const eye = game.cam.camera.position;
+  const d = eye.distanceTo(origin);
+  const gain = Math.max(0, 1 - d / 486);
+  const x = origin.x - eye.x,
+    z = origin.z - eye.z;
+  const right = game.cam.right;
+  into.gain = gain * gain * 0.92;
+  into.pan = (0.8 * (x * right.x + z * right.z)) / Math.max(1, d);
+  return into;
+}

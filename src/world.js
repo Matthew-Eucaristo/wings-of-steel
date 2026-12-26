@@ -383,6 +383,9 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
   g = mix(g, vec3(0.42, 0.34, 0.22) * (0.8 + macro*0.4), dirt * 0.6);
   float ang = atan(vWPos.x, vWPos.z);
   float forest = (1.-smoothstep(0.6,0.9,abs(abs(ang)-3.14159))) * smoothstep(TOWN_EDGE, TOWN_EDGE + 30.0, length(vWPos.xz));
+  // Pine shade under the outer line. The soft margin follows its tree belt.
+  float pines=1.-smoothstep(9.,27.,abs(length(yard)-304.-7.*sin(14.*atan(yard.x,yard.y))+macro*4.));
+  g = mix(g, g * vec3(.36,.5,.39), pines);
   g = mix(g, g * vec3(0.55, 0.62, 0.45), forest);
   vec3 cb = cob.rgb * mix(0.8, 1.15, macro) * vec3(1.3, 1.22, 1.1);
   float puddles = uWet * smoothstep(.28,.64,fbm2(vWPos.xz*.27)) * tm;
