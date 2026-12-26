@@ -169,7 +169,7 @@ export class Windlasses extends GateDrive {
     const event = this.advance(dt, p.hooks, game.input.action('reel'));
     this.pose(game.elapsed);
     if (event) {
-      for (const h of p.hooks) if (h.winch === event) p.release(h, true);
+      for (const h of p.hooks) if (h.winch === event) p.release(h);
       p.vel.y = Math.max(8, p.vel.y);
       p.gas = Math.min(100, p.gas + 38);
       game.audio.samples?.play('bell', event.point, 0.94);

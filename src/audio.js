@@ -189,6 +189,13 @@ export class Audio {
     this.burst(o,{f0:4700,f1:1300,q:3.4,dur:.13,vol:.28,att:.002});
     this.tone(o,{type:'triangle',f0:1120+440*power,f1:530,dur:.13,vol:.12,att:.003});
   }
+  wireChime() {
+    if (!this.ok()) return;
+    // Short rising cable chirp against the sustained winch noise.
+    const out = this.out(null, .33, .11);
+    this.tone(out, { type: 'triangle', f0: 910, f1: 1540, dur: .095, vol: .22 });
+    this.burst(out, { f0: 2200, f1: 4600, q: 6, dur: .09, vol: .27, att: .002 });
+  }
   bladeReady() {
     if (!this.ok()) return;
     const o=this.out(null,.32,.14);

@@ -245,8 +245,9 @@ export class Arms {
     for (const h of this.hands) {
       const { side, root } = h;
       const kick = gun && st.side === side ? Math.min(st.fireCd / 0.16, 1) ** 3 : 0;
-      const bank = p.run.target && !gun ? p.run.side * side : 0;
-      const follow = !gun && !steady ? Math.sin(p.run.exit * Math.PI / .49) : 0;
+      const bank = gun ? 0 : (p.run.target ? p.run.side : p.swingBank) * side;
+      const follow = !gun && !steady ? Math.max(Math.sin(p.run.exit * Math.PI / .49),
+        p.slingAnim > 0 && !p.hooked && !p.grounded ? .74 * Math.sin(p.slingAnim * Math.PI / .48) : 0) : 0;
       h.bank = damp(h.bank || 0, bank, 9, dt);
       const pull = p.hooks[side > 0 ? 1 : 0].state === 'attached' ? 1 : 0;
       h.pull = damp(h.pull || 0, pull, 13, dt);

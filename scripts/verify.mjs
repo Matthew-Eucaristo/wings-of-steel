@@ -1,12 +1,11 @@
+import { createServer } from 'vite';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, rmSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, mkdirSync, rmSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const PORT = 5199 + (process.pid % 100);
-const CDP = 9310 + (process.pid % 400);
 const CHROME = process.env.CHROME || [
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/home/ubuntu/.local/bin/google-chrome',
@@ -18,22 +17,27 @@ const CHROME = process.env.CHROME || [
 const shotDir = process.env.SHOTS || '';
 if (shotDir) mkdirSync(shotDir, { recursive: true });
 
-const vite = spawn('node_modules/.bin/vite', ['--port', String(PORT), '--strictPort'], { stdio: ['ignore', 'pipe', 'pipe'] });
-await new Promise((resolve, reject) => {
-  vite.stdout.on('data', (d) => d.toString().includes(String(PORT)) && resolve());
-  vite.on('exit', (c) => reject(new Error('vite exited ' + c)));
+if (!CHROME) throw new Error('Set CHROME to an installed Chrome or Chromium executable.');
+// Use separate ports and browser profiles in parallel test worktrees. The
+// OS chooses the debugging endpoint and Chrome announces it in this profile.
+const vite = await createServer({
+  logLevel: 'error',
+  server: { host: '127.0.0.1', port: 0, strictPort: false, hmr: false },
 });
+await vite.listen();
+const origin = 'http://127.0.0.1:' + vite.httpServer.address().port + '/';
 const profile=mkdtempSync(join(tmpdir(),'wos-verify-'));
 const chrome = spawn(CHROME, [
-  '--headless=new', '--enable-unsafe-swiftshader', `--remote-debugging-port=${CDP}`, `--user-data-dir=${profile}`,
-  '--window-size=1440,900', '--enable-webgl', '--ignore-gpu-blocklist', '--no-first-run', `http://localhost:${PORT}/`,
+  '--headless=new', '--enable-unsafe-swiftshader', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
+  '--window-size=1440,900', '--enable-webgl', '--ignore-gpu-blocklist', '--no-first-run', origin,
 ], { stdio: 'ignore' });
 let stopping=false;
 const shutdown = (code) => {
   if(stopping)return;
   stopping=true;
-  vite.kill('SIGTERM');
-  const cleanup=()=>{
+  const stopVite = vite.close().catch((error) => console.warn(error.message));
+  const cleanup=async()=>{
+    await stopVite;
     try { rmSync(profile,{recursive:true,force:true,maxRetries:4,retryDelay:120}); }
     catch(e){ console.warn('Could not clean up test profile',e.message); }
     process.exit(code);
@@ -48,17 +52,22 @@ process.on('unhandledRejection', (err) => { console.error(err); shutdown(1); });
 process.on('SIGINT',()=>shutdown(130));
 process.on('SIGTERM',()=>shutdown(143));
 
+chrome.on('error', (err) => { console.error(err.message); shutdown(1); });
 let wsUrl;
-for (let i = 0; i < 50 && !wsUrl; i++) {
+for (let i = 0; i < 240 && !wsUrl; i++) {
+  if (chrome.exitCode !== null) throw new Error('Chrome stopped before opening the game.');
   try {
-    const list = await (await fetch(`http://127.0.0.1:${CDP}/json/list`)).json();
-    wsUrl = list.find((x) => x.type === 'page' && x.url.includes(String(PORT)))?.webSocketDebuggerUrl;
+    const port = parseInt(readFileSync(join(profile, 'DevToolsActivePort'), 'utf8'), 10);
+    const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+    wsUrl = list.find((x) => x.type === 'page' && x.url.startsWith(origin))?.webSocketDebuggerUrl;
   } catch {}
   if (!wsUrl) await sleep(200);
 }
-if (!wsUrl) { console.error('Chrome did not start'); shutdown(1); }
+if (!wsUrl) throw new Error('Chrome did not open the expected game URL');
 
 const ws = new WebSocket(wsUrl);
+ws.addEventListener('close', () => { if (!stopping) { console.error('Browser lost'); shutdown(1); } });
+ws.addEventListener('error', () => { if (!stopping) shutdown(1); });
 await new Promise((r) => ws.addEventListener('open', r, { once: true }));
 let id = 0;
 const pending = new Map();
@@ -86,7 +95,7 @@ const snap = async (name) => {
 await cdp('Page.enable');
 await cdp('Runtime.enable');
 await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
-for (let i = 0; i < 180; i++) { if (await run('!!window.game')) break; await sleep(200); }
+for (let i = 0; i < 540; i++) { if (await run('!!window.game')) break; await sleep(200); }
 if (!(await run('!!window.game'))) {
   console.error('window.game never initialized; errors:', pageErrors);
   throw new Error('WebGL game initialization failed');
@@ -924,6 +933,57 @@ const cables = await run(`(()=>{
 const cableOk=cables.bends>0&&cables.unwound&&cables.travel>12&&Number.isFinite(cables.highestStep)&&cables.highestStep<3;
 failed ||= !cableOk;
 console.log(`${cableOk?'PASS':'FAIL'} manual tethers       ${JSON.stringify(cables)}`);
+
+const swings = await run(`(()=>{
+  const g=window.game,p=g.player,I=g.input,B=g.prefs.binds;
+  const comfort=g.prefs.comfort, prior=p.hookMode;
+  g.prefs.comfort=true;
+  p.hookMode='auto';
+  g.arena='town';
+  g.exercise='flight';
+  const samples=[];
+  for (const hz of [30,60,90,144]) {
+    I.clear();
+    __fresh('training');
+    const tick=()=>{g.step(1/hz);I.endFrame()};
+    for (let i=0;i<Math.round(hz*.18);i++)tick();
+    p.gas=60;
+    for (const k of [B.hookL,B.forward,B.boost,B.right]) {I.keys.add(k);I.edge.add(k)}
+    let ready=0;
+    for (let i=0;i<hz*2;i++) {
+      tick();
+      if(!p.slingHand?.swing.gold)continue;
+      if(++ready<=hz*.125)continue;
+      const element=document.getElementById('sling');
+      const seen=element.classList.contains('gold') && !element.classList.contains('hidden') &&
+        element.textContent.includes('RELEASE');
+      const gas=p.gas,speed=p.speed,heading=p.vel.clone().normalize();
+      I.keys.delete(B.hookL); I.keys.delete(B.right);
+      tick();
+      const ok=seen && !p.hooked && p.slingGold && p.slingAnim>0 &&
+        p.gas>gas+3.5 && p.speed>speed+8 && p.vel.clone().normalize().dot(heading)>.98 &&
+        element.textContent.includes('PERFECT');
+      samples.push({hz,ok,t:+(i/hz).toFixed(3),dv:+p.slingDelta.toFixed(1)});
+      break;
+    }
+  }
+  I.clear();g.arena='airyard';__fresh('training');
+  for(let i=0;i<15;i++){g.step(1/60);I.endFrame()}
+  const cranes=p.cand.every(c=>c.ok && c.point.y>p.pos.y+8);
+  const noFreeBoost=p.slingAnim===0&&!p.slingGold;
+  const a=p.hooks[0];
+  a.owner={alive:true,armCut:[7,0]};a.forearm=0;a.state='attached';
+  p.updateHook(a,1/60);
+  const arm=a.state==='ret'&&!a.owner&&a.forearm===-1&&p.slingCD===0;
+  g.prefs.comfort=comfort;
+  p.hookMode=prior;
+  return {samples,cranes,noFreeBoost,arm};
+})()`);
+const times=swings.samples.map(s=>s.t);
+const swingsOk=times.length===4&&Math.max(...times)-Math.min(...times)<.075&&
+  swings.samples.every(s=>s.ok)&&swings.cranes&&swings.noFreeBoost&&swings.arm;
+failed ||= !swingsOk;
+console.log(`${swingsOk?'PASS':'FAIL'} slingshot timing     ${JSON.stringify(swings)}`);
 
 const aerial = await run(`(()=>{
  const g=window.game,p=g.player,I=g.input;

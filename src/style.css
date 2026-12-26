@@ -561,3 +561,10 @@ body:has(#win:not(.hidden)) #subtitles:not([hidden]){z-index:27;bottom:4vh}
 #cap p:empty{display:none}
 @media(max-height:700px){#subtitles:not([hidden]){bottom:84px}}
 @media(max-width:720px){#subtitle-options button{letter-spacing:.05em;font-size:12px;padding-inline:1px}}
+
+#sling{position:absolute;left:0;top:42px;transform:translateX(-50%);background:linear-gradient(90deg,#0e2439cb,#08131bfa,#0e2439cb);color:#b9f3ff;font:700 12px/1 var(--label);letter-spacing:1.5px;white-space:pre;padding:6px 13px 7px;box-shadow:0 3px 12px #0512214d}
+#sling i{position:absolute;left:0;right:0;bottom:0;height:2px;transform-origin:left center;background:currentColor}
+#sling.gold{color:#ffd97d}
+#sling.gold:not(.launched){background:linear-gradient(100deg,#efb84f,#fff2bb,#f5c873);color:#291a0f;box-shadow:0 0 16px #ffb83479}
+#sling.gold:not(.launched) i{background:#fffbdf;box-shadow:0 0 5px #ffc563}
+#sling.launched{font-size:14px}

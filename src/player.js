@@ -1,3 +1,4 @@
+import { Swing, SLING, slingLaunch, driveSpeed } from './physics/slingshot.ts';
 import { CablePath } from './physics/cable.ts';
 import { exposed, pickCut, reachable } from './combat/precision.ts';
 import { LUNGE, lungeReach, lungeSpeed } from './combat/approach.ts';
@@ -41,6 +42,11 @@ const PROBE_OFFSETS = [
   [0.05, 0.02],
   [0.18, -0.04],
 ];
+// Only widen the search when the regular fan misses. A pilot looking down
+// an empty street can still catch a high boom, mast or overhanging cornice.
+const HIGH_PROBES = [
+  [.27,.205], [.21,.158], [.56,.13], [.32,.31], [.075,.26], [.45,.235],
+];
 
 const CLASSES = {
   light: { style: 'blades', cylinders: 2, blades: 4, spears: 2, speed: 1.12, steer: 1.2, thrust: 1.1, damage: 1.15 },
@@ -74,21 +80,17 @@ export const TUNE = {
 class Hook {
   constructor(side) {
     this.side = side;
-    this.state = 'none';
     this.tip = new THREE.Vector3();
     this.path = new CablePath();
-    this.scrapeCD = 0;
+    this.swing = new Swing();
     this.target = new THREE.Vector3();
-    this.len = 0;
-    this.joint = null;
     this.local = new THREE.Vector3();
-    this.owner = null;
-    this.house = this.winch = null;
-    this.t = 0;
-    this.tension = 0;
-    this.cool = false;
+    this.reset();
   }
   reset() {
+    this.swing.reset();
+    this.forearm = -1;
+    this.retry = 0;
     this.path.clear();
     this.scrapeCD = 0;
     this.state = 'none';
@@ -174,7 +176,9 @@ export class Player {
     this.spearCd = 0;
     this.spearRegenT = 0;
     this.autoCycleT = 0;
-    this.slingCD = 0;
+    this.slingCD = this.slingAnim = this.slingSide = this.slingDelta = 0;
+    this.slingGold = false;
+    this.swingBank = 0;
     this.execTarget = null;
     this.execLungeT = 0;
     this.lungeSpeed = 0;
@@ -276,7 +280,7 @@ export class Player {
       const h = this.hooks[i];
       if ((h.state === 'attached' || h.state === 'fly') && h.house === house) {
         this.game.vfx.sparks(h.tip, 12);
-        this.release(h, true);
+        this.release(h);
       }
     }
   }
@@ -356,14 +360,15 @@ export class Player {
         : null;
 
     let bestScore = -1e9;
-    for (let k = 0; k < PROBE_OFFSETS.length; k++) {
-      const [ox, oy] = PROBE_OFFSETS[k];
+    for (let k = 0; k < PROBE_OFFSETS.length + HIGH_PROBES.length; k++) {
+      if (k === PROBE_OFFSETS.length && out.ok) break;
+      const [ox, oy] = k < PROBE_OFFSETS.length ? PROBE_OFFSETS[k] : HIGH_PROBES[k - PROBE_OFFSETS.length];
       _probeDir.copy(_v3)
         .addScaledVector(cam.right, side * ox)
         .addScaledVector(UP, oy)
         .normalize();
       const hit = g.world.col.raycast(camPos, _probeDir, range + 14, { dynamics: true, inflate: 1.25 }, _sideRayHit);
-      if (!hit) continue;
+      if (!hit || !hit.hookable) continue;
       const d = hit.point.distanceTo(this.pos);
       if (d < 4.5 || d > range) continue;
 
@@ -393,7 +398,7 @@ export class Player {
     }
   }
 
-  fire(h, orbit = null) {
+  fire(h, orbit = null, automatic = false) {
     const g = this.game;
     const idx = h.side < 0 ? 0 : 1;
     const cand = this.cand[idx];
@@ -407,7 +412,10 @@ export class Player {
       cand.collider = cand.winch = null;
       cand.lockOwner = orbit;
     } else this.computeCandidate(idx);
-    if (!cand.ok) { g.hud.flash('no-anchor'); g.audio.click(); return; }
+    if (!cand.ok) {
+      if (!automatic) { g.hud.flash('no-anchor'); g.audio.click(); }
+      return;
+    }
     const from = this.model.gearPos(h.side, _v2);
     let pairSource = null;
     let targetPt = cand.point;
@@ -437,7 +445,10 @@ export class Player {
       if (length>.08) {
         const hit=g.world.col.raycast(from,_v3.divideScalar(length),length-.08,{dynamics:false},_wallRayHit);
         if (hit) {
-          if(!hit.hookable || hit.t<.75) { g.hud.flash('no-anchor');g.audio.click();return; }
+          if (!hit.hookable || hit.t < .75) {
+            if (!automatic) { g.hud.flash('no-anchor'); g.audio.click(); }
+            return;
+          }
           pairSource=null;
           targetPt=hit.point;
           col=hit.collider;
@@ -446,6 +457,10 @@ export class Player {
         }
       }
     }
+    h.swing.reset();
+    h.tension = 0;
+    h.retry = 0;
+    h.forearm = pairSource ? pairSource.forearm : col?.isForearm ? col.armIdx : -1;
     h.path.clear();
     h.state = 'fly';
     h.t = 0;
@@ -473,17 +488,38 @@ export class Player {
     g.cam.impactFov = Math.max(g.cam.impactFov, 0.55);
   }
 
-  release(h, forced = false) {
-    if (h.state === 'none' || h.state === 'ret') return;
-    if (!forced && h.state === 'attached' && h.tension > 0.35 && this.attachedCount === 1 && !this.grounded && this.slingCD <= 0) {
-      const sp = this.vel.length();
-      if (sp > 16 && this.vel.y > 1.0) {
-        this.vel.multiplyScalar(1 + Math.min(0.14, sp / 340));
-        this.vel.y += 3.8;
-        this.slingCD = 0.65;
-        this.game.onSlingshot(this.pos, this.vel);
-      }
+  get slingHand() {
+    if (!this.hooked || this.dead || this.grounded || this.run.target || this.execLungeT > 0 || this.slingCD > 0 ||
+      this.grabbedBy || this.wallRun || this.impactT > 0 || this.braking || this.vel.y < -1.3 ||
+      this.vel.lengthSq() < SLING.minimum ** 2) return null;
+    let best = null;
+    for (const h of this.hooks) {
+      if (h.state !== 'attached' || h.winch || !h.swing.ready || h.house?.dead ||
+        (h.forearm >= 0 && h.owner?.armCut[h.forearm] > 1.2)) continue;
+      if (!best || h.swing.gold > best.swing.gold ||
+        (h.swing.gold === best.swing.gold && h.swing.tension > best.swing.tension)) best = h;
     }
+    return best;
+  }
+
+  slingshot(h) {
+    this.slingGold = h.swing.gold > 0;
+    this.slingDelta = slingLaunch(this.vel, this.slingGold);
+    this.slingCD = SLING.recovery;
+    this.slingAnim = 0.48;
+    this.slingSide = h.side;
+    if (this.slingGold) {
+      this.gas = Math.min(100, this.gas + 4);
+      this.dashCD = 0;
+    }
+    this.game.onSlingshot(this.pos, this.vel, this.slingGold);
+  }
+
+  release(h) {
+    if (h.state === 'none' || h.state === 'ret') return;
+    h.swing.reset();
+    h.forearm = -1;
+    h.retry = .18;
     h.state = 'ret';
     h.t = 0;
     h.joint = null;
@@ -560,7 +596,7 @@ export class Player {
     this.run.land();
     this.run.forget();
     this.grabbedBy = t; this.struggle = 0;
-    for (const h of this.hooks) this.release(h, true);
+    for (const h of this.hooks) this.release(h);
     this.vel.set(0, 0, 0);
     this.game.onGrabbed();
   }
@@ -598,14 +634,15 @@ export class Player {
     this.run.land();
     this.run.forget();
     this.dead = true;
-    for (const h of this.hooks) this.release(h, true);
+    for (const h of this.hooks) this.release(h);
     this.game.onPlayerDeath(why);
   }
 
   updateVitals(dt) {
     const g = this.game;
     this.dashCD -= dt;
-    this.slingCD -= dt;
+    this.slingCD = Math.max(0, this.slingCD - dt);
+    this.slingAnim = Math.max(0, this.slingAnim - dt);
     this.invuln -= dt;
     this.comboT -= dt;
     this.hurtAgo += dt;
@@ -651,7 +688,7 @@ export class Player {
       const h = this.hooks[run.hook];
       if (!held || h.owner !== run.target || !clear(run.target) || this.gas <= 0 ||
         this.gasReload > 0 || !clearLine(col, this.pos, this.anchorOf(h,_v))) {
-        if (held) this.release(h,true);
+        if (held) this.release(h);
         run.end();
       }
     }
@@ -671,7 +708,7 @@ export class Player {
     const preferred = t === run.opening ? run.returnSide : 0;
     const side = chooseFlank(col,t,this.pos,this.vel,mx || preferred);
     const hook = manual || this.hooks[side > 0 ? 0 : 1];
-    for (const h of this.hooks) if (h !== manual) this.release(h,true);
+    for (const h of this.hooks) if (h !== manual) this.release(h);
     if (!manual) this.fire(hook,t);
     if (hook.owner !== t) { run.lockedOut=true; return; }
     run.begin(t,this.hooks.indexOf(hook),side);
@@ -699,7 +736,15 @@ export class Player {
     const want1 = run.target ? run.hook === 1 : inp.action('hookR') || inp.mouse.r;
     this.autoCycleT = Math.max(0, this.autoCycleT - dt);
     const autoCycleOn = g.prefs.autoCycle !== false;
-    if (autoCycleOn && !this.hooks[0].winch && !this.hooks[1].winch && this.hookMode === 'auto' && want0 && want1 && this.speed > 7 && this.autoCycleT <= 0 && (!this.lock || this.pos.distanceTo(this.lock.nape.c) > 85)) {
+    const dual = !run.target && want0 && want1 && this.hookMode === 'auto' && autoCycleOn &&
+      !this.hooks[0].winch && !this.hooks[1].winch;
+    if (!want0 && !want1 && this.hooked) {
+      // Select once, before either hand is removed. The same swing must give
+      // the same launch on RMB and simultaneous left/right key release.
+      const h = this.slingHand;
+      if (h) this.slingshot(h);
+    }
+    if (dual && this.speed > 7 && this.autoCycleT <= 0 && (!this.lock || this.pos.distanceTo(this.lock.nape.c) > 85)) {
       if (this.hooks[0].state === 'attached' && this.hooks[1].state === 'attached') {
         const mx = (inp.action('right') ? 1 : 0) - (inp.action('left') ? 1 : 0);
         const mz = (inp.action('forward') ? 1 : 0) - (inp.action('back') ? 1 : 0);
@@ -716,8 +761,10 @@ export class Player {
         }
         const lifting = mz > 0 && !mx && this.hooks.some(h => supportingAnchor(h, this.pos, g.cam.forwardFlat));
         if (!lifting && worst && (worstScore < 0.25 || worstDist < 7)) {
-          worst.state = 'none'; worst.joint = null; worst.owner = null; worst.house = null; worst.cool = false; worst.tension = 0;
-          this.fire(worst); worst.cool = true;
+          worst.reset();
+          this.fire(worst, null, true);
+          worst.cool = true;
+          worst.retry = .24;
           this.autoCycleT = 0.24; g.cam.shake(0.02);
         }
       }
@@ -725,11 +772,21 @@ export class Player {
     for (let i = 0; i < 2; i++) {
       const h = this.hooks[i];
       const w = i === 0 ? want0 : want1;
-      if (w && (h.state === 'none' || h.state === 'ret') && !h.cool) { this.fire(h); h.cool = true; }
-      if (!w) { h.cool = false; this.release(h); }
+      h.retry = Math.max(0, h.retry - dt);
+      if (w && (h.state === 'none' || h.state === 'ret') &&
+        (!h.cool || (dual && h.retry <= 0 && this.cand[i].ok))) {
+        this.fire(h, null, h.cool);
+        h.cool = true;
+        h.retry = 0.21;
+      }
+      if (!w) {
+        h.cool = false;
+        this.release(h);
+      }
     }
 
     const wasReady=run.ready;
+    const wasGold = this.hooked && this.slingHand?.swing.gold > 0;
     run.evaluate(this.pos, this.hooks[run.hook]?.state === 'attached');
     const m = inp.mouse;
     updatePistols(this, dt);
@@ -795,6 +852,7 @@ export class Player {
       }
     } else this.stride=.65;
     run.evaluate(this.pos, this.hooks[run.hook]?.state === 'attached');
+    if (!wasGold && this.hooked && this.slingHand?.swing.gold > 0) g.audio.wireChime();
     if (run.ready && !wasReady && run.target.armor<=0) g.audio.bladeReady();
     if (this.combatStyle !== 'pistols') this.combat(dt);
     this.depot(dt);
@@ -814,8 +872,8 @@ export class Player {
       }
       return;
     }
-    if (h.owner && (h.owner.remove || (!h.owner.alive && h.owner.deadT > 10))) { this.release(h, true); return; }
-    if (h.house && h.house.dead) { this.release(h, true); return; }
+    if (h.owner && (h.owner.remove || (h.forearm >= 0 && h.owner.armCut[h.forearm] > 1.2) || (!h.owner.alive && h.owner.deadT > 10))) { this.release(h); return; }
+    if (h.house && h.house.dead) { this.release(h); return; }
     const tgt = this.anchorOf(h, _v);
     if (h.state === 'fly') {
       h.t += dt;
@@ -841,7 +899,7 @@ export class Player {
     if (h.state !== 'attached' || h.winch || this.run.target && this.hooks[this.run.hook] === h) return;
     const oldCount=h.path.count;
     if (!h.path.update(this.game.world.col,this.pos,h.tip,h.len)) {
-      this.release(h,true);
+      this.release(h);
       return;
     }
     if(h.path.count || oldCount) {
@@ -1151,7 +1209,7 @@ export class Player {
       if (driveSpd > 6.0 && curSpd > 1.2) {
         _v2.copy(v).divideScalar(curSpd).lerp(dir, 1 - Math.exp(-turnRate * dt)).normalize();
         const multGain = Math.max(0, driveSpd - 5.0) * TUNE.boostRate * thrustMult;
-        const nextSpd = Math.min(maxSpd, curSpd + (multGain + TUNE.boostFloor) * dt);
+        const nextSpd = driveSpeed(curSpd, maxSpd, (multGain + TUNE.boostFloor) * dt);
         v.copy(_v2).multiplyScalar(nextSpd);
       } else {
         v.addScaledVector(dir, TUNE.boostFloor * 2.2 * dt);
@@ -1167,7 +1225,7 @@ export class Player {
     // Either key order works, including a fresh stick flick while holding boost.
     const evadePressed = first && mx && gasHeld && (gasPressed || inp.actionPressed(mx < 0 ? 'left' : 'right'));
     if (evadePressed && sidestep(g.world.col, g.titans, this, cam.rightFlat, mx)) {
-      if (run.target) { this.release(this.hooks[run.hook], true); run.end(); }
+      if (run.target) { this.release(this.hooks[run.hook]); run.end(); }
       this.grounded = false;
       this.gasOn = true;
       this.coyoteT = 0;
@@ -1193,7 +1251,7 @@ export class Player {
       }
       dir.normalize();
       const curSpd = v.length();
-      const boostedSpd = Math.min(TUNE.boostCap * this.classDef.speed, Math.max(curSpd * 1.16, curSpd + 5.5));
+      const boostedSpd = driveSpeed(curSpd, TUNE.boostCap * this.classDef.speed, Math.max(curSpd * .16, 5.5));
       if (curSpd > 1) {
         _v2.copy(v).divideScalar(curSpd).lerp(dir, 0.65).normalize();
         v.copy(_v2).multiplyScalar(boostedSpd);
@@ -1213,6 +1271,7 @@ export class Player {
       _n.divideScalar(dist);
       if (orbit && i === run.hook) {
         h.len = dist;
+        h.swing.reset();
         h.tension = Math.min(1, v.length() * .05);
         continue;
       }
@@ -1260,6 +1319,8 @@ export class Player {
         }
         p.addScaledVector(_n, (dist - free) * 0.82);
       }
+      if (!control || this.grounded || h.winch || this.braking || this.execLungeT > 0) h.swing.reset();
+      else h.swing.step(dt, dist, v.lengthSq(), v.dot(_n), _n.y, v.y, h.tension, basePull, h.side);
       if (dist < 2.2 && !this.grounded && h.owner == null) h.len = Math.max(h.len, 2.0+tail);
     }
 
@@ -1345,7 +1406,7 @@ export class Player {
       const n=this.wallN;
       if(probeLedge(col,p,n,r,winched?5.1:1.64,this.vault)){
         const rise=this.vault.lift;
-        if(winched)for (const h of this.hooks) if(!h.owner)this.release(h,true);
+        if(winched)for (const h of this.hooks) if(!h.owner)this.release(h);
         vaultVelocity(v,rise,TUNE.gravity,n,winched);
         this.wallT=this.climbT=this.impactT=this.jumpBuffer=0;
         this.vaultTime=this.vault.edge!==null ? .97 : Math.min(.64,.28+Math.max(0,rise)*.08);
@@ -1417,7 +1478,7 @@ export class Player {
       if (d < this.strikeRadius(this.lock) && d > 0.6 && clearLine(this.game.world.col,this.pos,this.lock.nape.c)) {
         this.run.attack(this.lock);
         if (this.run.target) {
-          this.release(this.hooks[this.run.hook], true);
+          this.release(this.hooks[this.run.hook]);
           this.run.end();
         }
         this.lungeFrom = this.vel.length();
@@ -1496,7 +1557,7 @@ export class Player {
         if (r.result === 'kill') {
           this.gas = Math.min(100, this.gas + 16);
           this.hp = Math.min(100, this.hp + 10);
-          for (const h of this.hooks) if (h.owner === t) this.release(h, true);
+          for (const h of this.hooks) if (h.owner === t) this.release(h);
           if (!this.grounded) {
             const side=flyThrough(g.world.col,t,this.pos,this.vel,t===run.chosen ? run.cutSide : 0,relV,perfect,timed ? g.titans : null);
             run.reward(side,perfect);
@@ -1509,7 +1570,7 @@ export class Player {
         } else if (!this.grounded && this.blade>0 && t.alive && !g.net.active &&
             (r.result==='armor-break' || (r.result==='nape' && perfect && t.isBoss))) {
           const departing=kickAway(g.world.col,t,this.pos,this.vel,t===run.chosen?run.cutSide:0);
-          for (const h of this.hooks) if (h.owner===t) this.release(h,true);
+          for (const h of this.hooks) if (h.owner===t) this.release(h);
           run.offer(t,departing);
         }
         g.onStrike(t, r.result, r.armorDmg || r.dealt || dmg, t.nape.c.clone());
@@ -1646,6 +1707,9 @@ export class Player {
     const rawFwd = v.dot(this.game.cam.forwardFlat);
     this.smoothLat = damp(this.smoothLat || 0, rawLat, 7.5, dt);
     this.smoothFwd = damp(this.smoothFwd || 0, rawFwd, 7.5, dt);
+    this.swingBank = this.grounded || this.run.target ? 0 : this.hooks[0].swing.bank + this.hooks[1].swing.bank;
+    const spread = this.slingAnim > 0 && !this.grounded && !this.run.target && !att ?
+      Math.sin(Math.PI * this.slingAnim / .48) * this.slingSide * (this.slingGold ? 1 : .64) : 0;
     this.model.update(dt, _v, this.quat, {
       grounded: this.grounded && !att,
       speed: this.grounded ? Math.hypot(v.x, v.z) : this.speed,
@@ -1654,9 +1718,9 @@ export class Player {
       fwdVel: this.smoothFwd,
       lookSwayX: this.game.cam.swayYaw || 0,
       lookSwayY: this.game.cam.swayPitch || 0,
-      bank: this.run.target && this.hooked ? this.run.side : 0,
+      bank: this.run.target && att ? this.run.side : this.swingBank,
       cross: this.run.sweep && this.slashT>=0,
-      flyby: this.run.exitSide * Math.sin(Math.PI*this.run.exit/.49),
+      flyby: spread || this.run.exitSide * Math.sin(Math.PI*this.run.exit/.49),
       charge: this.charge,
       wall: this.climbing ? 'climb' : this.wallRun ? 'run' : null,
       hooked: att,

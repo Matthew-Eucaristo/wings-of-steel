@@ -54,7 +54,7 @@ function makeSteps(g) {
     },
     {
       title: 'Chain Rooftop Swings',
-      hint: 'Release mid-air and grapple a fresh anchor <b>2×</b> without touching the ground.',
+      hint: 'Release and re-hook <b>2×</b> in the air. Let go on gold for a faster slingshot.',
       check: (s) => s.airAttach >= 2,
     },
     {

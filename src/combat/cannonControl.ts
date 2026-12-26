@@ -59,7 +59,7 @@ export class CannonController {
     c.volleyTarget = c.tracking = null;
     this.game.cam.execT = 0;
     const p = this.game.player;
-    for (const h of p.hooks) p.release(h, true);
+    for (const h of p.hooks) p.release(h);
     p.run?.end();
     p.run?.land();
     p.vel.set(0, 0, 0);

@@ -1589,7 +1589,7 @@ class Game {
   onMissionFail(reason) {
     if (this.player.dead) return;
     this.player.dead = true;
-    for (const h of this.player.hooks) this.player.release(h, true);
+    for (const h of this.player.hooks) this.player.release(h);
     this.onPlayerDeath(reason, 'OPERATION FAILED');
   }
 
@@ -1607,10 +1607,10 @@ class Game {
   }
   onCrash() { this.cam.shake(0.65); this.flash = 0.14; this.hud.toast('<span style="font-size:19px">HEAVY IMPACT!</span>', 0.8); }
   onBump(v) { this.cam.shake(v / 120); }
-  onSlingshot(pos, vel) {
+  onSlingshot(pos, vel, perfect) {
     _v.copy(vel).normalize();
-    this.vfx.impactRing(pos, _v, 2.8, VFX_COLORS.SLASH, 0.2);
-    this.vfx.burst(pos, _v.negate(), 6);
+    this.vfx.impactRing(pos, _v, perfect ? 3.9 : 2.8, perfect ? 0xffd67b : VFX_COLORS.SLASH, 0.2);
+    this.vfx.burst(pos, _v.negate(), perfect ? 12 : 6);
     this.audio.dash();
     this.cam.impactFov = Math.max(this.cam.impactFov, 2.6);
     this.cam.shake(0.07);

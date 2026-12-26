@@ -1,3 +1,4 @@
+import { SLING } from './physics/slingshot.ts';
 import { bodyLabel } from './combat/precision.ts';
 import { ORBIT, bladeAccess } from './physics/orbit.ts';
 import { strongest, TRAUMA } from './combat/trauma.ts';
@@ -86,6 +87,7 @@ export class HUD {
       spinbar: $('spinbar'),
       spinfill: $('spinbar')?.querySelector('i'),
       rebound: $('rebound'),
+      sling: $('sling'), slingText: $('sling').firstElementChild, slingMeter: $('sling').lastElementChild,
       radio: $('radio'),
       upgrades: $('upgrades'),
       upcards: $('upcards'),
@@ -434,6 +436,7 @@ export class HUD {
     e.help.classList.add('hidden');
     if (e.spearAlert) e.spearAlert.classList.add('hidden');
     if (e.rebound) e.rebound.classList.add('hidden');
+    e.sling.classList.add('hidden');
     if (e.spinbar) e.spinbar.classList.remove('on');
     e.pops.innerHTML = '';
     e.killfeed.innerHTML = '';
@@ -755,6 +758,26 @@ export class HUD {
       if (showSpin) e.spinfill.style.width = ch * 100 + '%';
     }
     if (e.rebound) e.rebound.classList.toggle('hidden', !((p.impactT || 0) > 0 && !p.dead));
+    const sling = p.slingHand;
+    const launched = p.slingAnim > 0 && !p.hooked && !p.grounded;
+    const showLaunch = (sling || launched) && !p.dead && !p.run.target && !p.grabbedBy &&
+      p.impactT <= 0 && !p.canExecute && p.charge < .05 && !mountedCannon;
+    e.sling.classList.toggle('hidden', !showLaunch);
+    if (showLaunch) {
+      const pad = g.input.padActions;
+      let key = g.input.mouse.r ? 'RMB' : '';
+      for (const [action, trigger] of [['hookL', 'LT'], ['hookR', 'RT']]) {
+        if (g.input.action(action)) key += (key ? ' + ' : '') + (pad.has(action) ? trigger : formatKey(b[action]));
+      }
+      const perfect = launched ? p.slingGold : sling.swing.gold > 0;
+      const label = launched ? (perfect ? 'PERFECT SLING' : 'SLINGSHOT') + '  +' + Math.round(p.slingDelta) + ' m/s' :
+        'RELEASE  ' + key;
+      this.setText(e.slingText, 'sling', label);
+      e.sling.classList.toggle('gold', perfect);
+      e.sling.classList.toggle('launched', launched);
+      const t = launched ? p.slingAnim / .48 : perfect ? sling.swing.gold / SLING.window : sling.swing.charge;
+      e.slingMeter.style.transform = 'scaleX(' + t.toFixed(3) + ')';
+    }
 
     for (let i = 0; i < 2; i++) {
       const h = p.hooks[i];
