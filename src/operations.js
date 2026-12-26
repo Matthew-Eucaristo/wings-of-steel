@@ -1,3 +1,4 @@
+import { objective } from './locale/mission.js';
 import * as THREE from 'three';
 import { traveler } from './entities/crossing.js';
 import { mulberry32 } from './util.js';
@@ -245,7 +246,7 @@ export class RescueTeam extends RescueRun {
     g.audio.samples?.play(home ? 'bell' : 'buckles', null, home ? 0.8 : 0.6);
     if (this.done) g.audio.dialogue.say('safe', true);
     else if (!home) g.audio.dialogue.say('sling', true);
-    document.getElementById('obj').textContent = this.objective;
+    document.getElementById('obj').textContent = objective(g,this);
     g.hud.radio(
       home
         ? this.done
@@ -413,8 +414,9 @@ export class BatteryDefense extends BatteryLine {
       g.hud.radio('DAX · They’re on the guns! Get over there!');
       g.audio.dialogue.say('guns', true);
     }
-    if (this.lastLabel !== this.objective) {
-      document.getElementById('obj').textContent = this.lastLabel = this.objective;
+    const label = objective(g,this);
+    if (this.lastLabel !== label) {
+      document.getElementById('obj').textContent = this.lastLabel = label;
     }
   }
 }

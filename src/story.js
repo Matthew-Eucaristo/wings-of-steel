@@ -1,3 +1,6 @@
+import { chapter } from './locale/archive.js';
+import { ui } from './locale/interface.js';
+import { objective } from './locale/mission.js';
 import { subtitle, chapterTitle } from './dialogue.js';
 import { setGape } from './entities/visage.js';
 import { briefing } from './briefing.js';
@@ -370,8 +373,48 @@ export class Story {
     this.toPlay(false);
     g.prefs.fieldTutorial = false;
     savePrefs(g.prefs);
-    g.hud.toast('OPERATION LIVE<br><span>' + STORY_CHAPTERS[g.chapterIdx].subtitle + '</span>', 2.4);
+    g.hud.toast('OPERATION LIVE<br><span>' + chapter(STORY_CHAPTERS[g.chapterIdx],g.prefs.language).subtitle + '</span>', 2.4);
     if (!skipped) g.audio.dialogue.say('flyHome', true);
+  }
+
+  waveLabel() {
+    const g = this.game;
+    return g.mode === 'endless' ? ui(g,'WAVE')+' '+g.wave : ui(g,'PHASE')+' '+g.wave+' / '+g.maxWave;
+  }
+
+  // Locale changes also happen with a paused simulation. Updating labels
+  // must never launch another wave, move the camera or advance a trial.
+  refreshText() {
+    const g = this.game, eng = g.engineers;
+    if (this.phase !== 'play') return;
+    if (g.mode === 'network') return g.net.refreshText();
+    if (eng.dispatch) {
+      eng.dispatch.waveLabel();
+      eng.dispatch.prompt();
+      return;
+    }
+    if (g.mode === 'training') {
+      const course = eng.trial;
+      $('wave').textContent = ui(g,course.route.name).toUpperCase();
+      if (course.bladesOnly) course.prompt(g);
+      else $('obj').textContent = ui(g,'Follow the gold gates or practice strikes on sparring Titans.');
+      return;
+    }
+    if (g.mode === 'endless') {
+      $('wave').textContent = g.wave ? this.waveLabel() : ui(g,'ENDLESS DEFENSE');
+      $('obj').textContent = g.arena === 'airyard'
+        ? (g.prefs.language==='id' ? 'Jaga lapangan udara  ·  Peta ' : 'Hold the airyard  ·  Seed ') + g.world.airyard.seed
+        : ui(g, g.arena === 'aqueduct' ? 'Defend the aqueduct against incoming waves.' : 'Defend Halvard District against escalating Titan waves.');
+      return;
+    }
+    const entry = chapter(STORY_CHAPTERS[g.chapterIdx],g.prefs.language);
+    $('wave').textContent = g.wave ? this.waveLabel() : entry.title.toUpperCase();
+    const op = eng.rescue || eng.batteries || eng.signals;
+    if (op) $('obj').textContent = objective(g,op);
+    else if (eng.winches && (eng.winches.last || eng.atGate)) eng.winches.prompt(g);
+    else if (eng.atGate) $('obj').textContent = ui(g,'Protect the gate. Stay within 32 m to speed up repairs.');
+    else if (g._waveDone && g.wave >= g.maxWave) $('obj').textContent = ui(g,'Catch up with the engineers. Stay close to speed up the final push.');
+    else $('obj').textContent = entry.subtitle;
   }
 
   toPlay(quick) {
@@ -382,6 +425,7 @@ export class Story {
     g.waveT = quick ? 1.5 : 2.8;
     if (g.mode === 'network') return;
     if(g.engineers.dispatch){ g.engineers.dispatch.begin(); return }
+    this.refreshText();
     if(g.engineers.rescue || g.engineers.batteries) {
       const pos=g.player.pos;
       const eng=g.engineers;
@@ -389,16 +433,12 @@ export class Story {
       g.cam.yaw=Math.atan2(first.x-pos.x,first.z-pos.z);
       g.cam.pitch=Math.atan2(first.y-pos.y,Math.hypot(first.x-pos.x,first.z-pos.z));
       g.cam.computeAxes();
-      $('wave').textContent=STORY_CHAPTERS[g.chapterIdx].title.toUpperCase();
-      $('obj').textContent=(eng.rescue||eng.batteries).objective;
     }else if(g.engineers.signals) {
       const pos=g.player.pos;
       const tower=g.engineers.signals.points[0];
       g.cam.yaw=Math.atan2(tower.x-pos.x,tower.z-pos.z);
       g.cam.pitch=Math.atan2(tower.y-pos.y-4,Math.hypot(tower.x-pos.x,tower.z-pos.z));
       g.cam.computeAxes();
-      $('wave').textContent=STORY_CHAPTERS[g.chapterIdx].title.toUpperCase();
-      $('obj').textContent=g.engineers.signals.objective;
     } else if (g.mode === 'training') {
       const course=g.engineers.trial;
       const firstGate=course.points[0];
@@ -411,16 +451,11 @@ export class Story {
       g.cam.camera.position.y += .55;
       g.cam.camera.lookAt(firstGate);
       g.cam.camera.updateMatrixWorld();
-      $('wave').textContent = g.engineers.trial.route.name.toUpperCase();
-      if(course.bladesOnly)course.update(g,0);
-      else $('obj').textContent = 'Follow the gold gates or practice strikes on sparring Titans.';
     } else if (g.mode === 'endless') {
-      $('wave').textContent = g.wave ? `WAVE ${g.wave}` : 'ENDLESS DEFENSE';
       if (g.arena === 'airyard') {
         g.cam.yaw=0;
         g.cam.pitch=.028;
         g.cam.computeAxes();
-        $('obj').textContent = 'Hold the airyard  ·  Seed ' + g.world.airyard.seed;
         return;
       }
       if (g.arena === 'aqueduct') {
@@ -428,10 +463,6 @@ export class Story {
         g.cam.pitch = -.11;
         g.cam.computeAxes();
       }
-      $('obj').textContent = g.arena === 'aqueduct' ? 'Defend the aqueduct against incoming waves.' : 'Defend Halvard District against escalating Titan waves.';
-    } else {
-      $('wave').textContent = g.wave ? `PHASE ${g.wave} / ${g.maxWave}` : STORY_CHAPTERS[g.chapterIdx].title.toUpperCase();
-      $('obj').textContent = STORY_CHAPTERS[g.chapterIdx].subtitle;
     }
   }
 

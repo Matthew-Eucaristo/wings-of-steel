@@ -1,3 +1,5 @@
+import { place } from './locale/archive.js';
+import { ui } from './locale/interface.js';
 // Cartography is rebuilt from the current collision world only on opening
 // the map. During flight the HUD tracks one projected pin and one radar dot.
 import { Vector3 } from 'three';
@@ -426,18 +428,19 @@ export class Atlas {
     ctx.stroke();
     ctx.restore();
 
-    el('atlas-name').textContent = ARENAS.find((a) => a.id === g.arena)?.name || 'Halvard';
+    const arena = ARENAS.find((a) => a.id === g.arena);
+    el('atlas-name').textContent = arena ? place(arena,g.prefs.language).name : 'Halvard';
     el('atlas-mode').textContent = g.net.active
-      ? 'ROOM SNAPSHOT  /  ONLINE'
+      ? ui(g, 'ROOM SNAPSHOT  /  ONLINE')
       : zone === AIRYARD
-        ? 'SEED ' + g.world.airyard.seed + '  /  PAUSED'
-        : 'FIELD SURVEY  /  PAUSED';
+        ? g.prefs.language==='id'?'KODE ' + g.world.airyard.seed + '  /  JEDA' : 'SEED ' + g.world.airyard.seed + '  /  PAUSED'
+        : ui(g, 'FIELD SURVEY  /  PAUSED');
     el('atlas-legend').textContent = el('obj').textContent;
     el('atlas-status').textContent = this.target
-      ? this.label + ' · ' + Math.round(this.target.distanceTo(g.player.pos)) + ' m'
-      : 'Click the map to place a waypoint.';
+      ? ui(g,this.label) + ' · ' + Math.round(this.target.distanceTo(g.player.pos)) + ' m'
+      : ui(g,'Click the map to place a waypoint.');
     el('atlas-clear').disabled = !this.target;
     el('atlas-back').textContent =
-      formatKey(g.prefs.binds.map) + ' · ' + (this.autoResume ? 'Return to flight' : 'Back to pause');
+      formatKey(g.prefs.binds.map) + ' · ' + ui(g,this.autoResume ? 'Return to flight' : 'Back to pause');
   }
 }

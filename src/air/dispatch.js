@@ -76,7 +76,7 @@ export class Dispatch {
     return this.letters;
   }
   get id() {
-    return this.game.prefs.subtitles === 'id';
+    return this.game.prefs.language === 'id';
   }
   get goal() {
     if (!this.path.phase || this.game.won || (this.returning && this.onDeck)) return null;
@@ -167,6 +167,9 @@ export class Dispatch {
     g.waveT = 1.7;
     g._waveDone = false;
   }
+  waveLabel() {
+    $('wave').textContent = (this.id ? 'POS UDARA' : 'AIR MAIL') + '   ·   ' + this.game.wave + ' / ' + SORTIES.length;
+  }
   launch(wave) {
     const g = this.game;
     if (!this.path.start(wave)) return;
@@ -175,7 +178,7 @@ export class Dispatch {
     this.kites = this.path.leg.escorts.map((spec) => new Kite(this, spec, g));
     g.spawnQueue.length = 0;
     g.wavePlan = { types: [], boss: null, aliveCap: this.kites.length };
-    $('wave').textContent = (this.id ? 'POS UDARA' : 'AIR MAIL') + '   ·   ' + wave + ' / ' + SORTIES.length;
+    this.waveLabel();
     this.say(['', 'offBow', 'twoMore', 'ironBird'][wave], true);
     if (wave > 1) {
       const f = this.target;
@@ -361,7 +364,7 @@ export class Dispatch {
     const g = this.game,
       p = g.player,
       b = g.prefs.binds;
-    const pad = g.input.padActions.size > 0;
+    const pad = g.input.usingPad;
     const lift = pad ? 'R3' : formatKey(b.interact);
     const orbit = pad ? 'L3' : formatKey(b.orbit);
     const attack = pad ? 'X' : 'LMB';

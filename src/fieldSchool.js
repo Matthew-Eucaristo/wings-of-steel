@@ -188,8 +188,7 @@ export class FieldSchool {
   paint(prompt) {
     const g = this.g,
       el = this.el;
-    const id =
-      g.prefs.subtitles === 'id' || (g.prefs.subtitles === 'off' && navigator.language?.startsWith('id'));
+    const id = g.prefs.language === 'id';
     const lang = id ? 'id' : 'en';
     if (g.input.padActions.size || g.input.padSlash) this.pad = true;
     else if (g.input.keys.size || g.input.mouse.l || g.input.mouse.r || g.input.mouse.m) this.pad = false;

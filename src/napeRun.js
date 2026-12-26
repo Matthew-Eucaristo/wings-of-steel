@@ -1,3 +1,5 @@
+import { ui } from './locale/interface.js';
+import { napeInstruction } from './locale/mission.js';
 import { rankRun } from './combat/runScore.js';
 import { Vector3 } from 'three';
 import { clockTime } from './trials.js';
@@ -120,9 +122,6 @@ export class NapeRun {
     const changed = down !== this.index;
     this.index = down;
     this.finished = down === this.targets.length;
-    const orbit = formatKey(g.prefs.binds.orbit);
-    const retry = formatKey(g.prefs.binds.retryTrial);
-    let next;
     if (this.finished) {
       const result = rankRun(this.time, p.run.best, p.run.perfects);
       this.result = result;
@@ -133,6 +132,30 @@ export class NapeRun {
         this.record = result;
         savePrefs(g.prefs);
       }
+      g.audio.samples?.play('bell', null, 1.3);
+      g.hud.toast(
+        ui(g, result.medal) +
+          ' · ' +
+          clockTime(result.score) +
+          '<br><span>' +
+          (this.improved ? ui(g, 'New best · ') : '') +
+          ui(g, 'Five napes cleared') +
+          '</span>',
+        4,
+      );
+    }
+    this.prompt(g, changed);
+  }
+  prompt(g, changed = false) {
+    const p = g.player;
+    const orbit = g.input.usingPad ? 'L3' : formatKey(g.prefs.binds.orbit);
+    const sides = formatKey(g.prefs.binds.left) + ' / ' + formatKey(g.prefs.binds.right);
+    const retry = g.input.usingPad ? 'R3' : formatKey(g.prefs.binds.retryTrial);
+    let next;
+    if (g.prefs.language === 'id') {
+      next = napeInstruction(this, p, changed, orbit, retry, sides, g.input.usingPad);
+    } else if (this.finished) {
+      const result = this.result;
       next =
         'Chain ×' +
         p.run.best +
@@ -143,22 +166,15 @@ export class NapeRun {
         ' s  ·  [' +
         retry +
         '] Retry';
-      g.audio.samples?.play('bell', null, 1.3);
-      g.hud.toast(
-        result.medal +
-          ' · ' +
-          clockTime(result.score) +
-          '<br><span>' +
-          (this.improved ? 'New best · ' : '') +
-          'Five napes cleared</span>',
-        4,
-      );
     } else if (changed || p.run.next) {
       next = 'Release and press ' + orbit + ' again for the next Titan. Stay airborne!';
     } else if (p.run.target) {
-      next = 'Click LMB on gold. Wait for the full ring for a perfect cut.';
+      next =
+        (g.input.usingPad ? 'Press X' : 'Click LMB') + ' on gold. Wait for the full ring for a perfect cut.';
     } else {
-      next = 'Aim at a Titan. Hold ' + orbit + ' or middle mouse to orbit. A / D choose a side.';
+      next = g.input.usingPad
+        ? 'Aim at a Titan. Hold L3 to orbit. Steer with the left stick.'
+        : 'Aim at a Titan. Hold ' + orbit + ' or middle mouse to orbit. ' + sides + ' choose a side.';
     }
     if (next !== this.last) document.getElementById('obj').textContent = this.last = next;
   }

@@ -1,3 +1,4 @@
+import { ui } from '../locale/interface.js';
 import * as THREE from 'three';
 import { PlayerModel } from '../playerModel.js';
 import { Ribbon } from '../particles.js';
@@ -113,7 +114,7 @@ export class MultiplayerClient {
       pistols:{side:1,fireCd:0,reloadT:0},slashT:-1,age:0
     });
     this.setStatus(this.statusText,true);
-    if(this.active) g.hud.killFeed('<b>'+name+'</b> joined room <em>'+this.roomCode+'</em>');
+    if(this.active) g.hud.killFeed(name,this.roomCode,0,true);
   }
   handleMessage(msg) {
     if(!msg || typeof msg!=='object') return;
@@ -186,9 +187,16 @@ export class MultiplayerClient {
     g.cam.target.copy(p.pos);
     this.targets=[];
     this.syncHunt(true);
-    if(this.dueling) document.getElementById('wave').textContent='ODM DUEL';
-    document.getElementById('obj').textContent=this.dueling?'Track rival scouts on the radar. Land a clean strike to knock them back.':'Clear all five shared training targets with your squad.';
+    this.refreshText();
     g.hud.toast(this.dueling?'DUEL LIVE':'SQUAD HUNT',1.4);
+  }
+  refreshText() {
+    const g = this.game;
+    document.getElementById('wave').textContent = this.dueling
+      ? ui(g,'ODM DUEL') : ui(g,'SQUAD HUNT') + '  ·  ' + (this.hunt?.round ?? 1);
+    document.getElementById('obj').textContent = ui(g,this.dueling
+      ? 'Track rival scouts on the radar. Land a clean strike to knock them back.'
+      : 'Clear all five shared training targets with your squad.');
   }
   syncHunt(rebuild) {
     if(!this.hunt || this.netMode!=='coop') return;
@@ -210,7 +218,7 @@ export class MultiplayerClient {
         g.titans.push(t);
         return t;
       });
-      document.getElementById('wave').textContent='SQUAD HUNT  ·  '+this.hunt.round;
+      this.refreshText();
     }
     this.hunt.targets.forEach((s,i)=>{
       const t=this.targets[i];
@@ -218,7 +226,7 @@ export class MultiplayerClient {
         t.die(axis);
         g.vfx.napeKill(t.nape.c,axis);
         const by=this.peers.get(this.hunt.by);
-        if(by) g.hud.killFeed('<b>'+by.callsign+'</b> eliminated <em>'+t.label+'</em>');
+        if(by) g.hud.killFeed(by.callsign,t.label);
       }
       if(t.alive && (t.armor>s.armor || t.hp>s.hp)) t.hitFlash=1;
       if(t.alive && t.armor>0 && s.armor===0) {

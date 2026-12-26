@@ -52,6 +52,11 @@ export class PrecisionRange {
       available = !!(await navigator.xr?.isSessionSupported('immersive-vr'));
     } catch {}
     el('range-xr').disabled = !available;
+    if(this.game.prefs.language==='id'){
+      el('range-xr').textContent=available?'MASUK VR':'VR TAK TERSEDIA';
+      el('range-xr').title=available?'Posisi tetap · Gunakan kontroler yang terlacak':'Memerlukan headset WebXR dan koneksi aman';
+      return;
+    }
     el('range-xr').textContent = available ? 'ENTER VR' : 'VR UNAVAILABLE';
     el('range-xr').title = available
       ? 'Stationary · Use a tracked controller'

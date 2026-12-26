@@ -1,4 +1,5 @@
 import { FRAME_TARGETS } from './frameBudget.js';
+import { ui } from './locale/interface.js';
 export const defaults = {
   aa: 'fxaa',
   ao: 'ssao',
@@ -98,10 +99,12 @@ export function bindGraphics(game, save) {
     };
     row.append(input);
     box.append(row);
-    return { id, input, values };
+    return { id, input, label, row, values };
   });
   const sync = () => {
-    for (const { id, input, values } of inputs) {
+    for (const { id, input, label, row, values } of inputs) {
+      row.firstChild.data = ui(game,label);
+      if (values) values.forEach(([,title],index)=>input.options[index].text = ui(game,title));
       if (values) input.value = prefs[id];
       else input.checked = prefs[id];
       input.disabled =
@@ -109,12 +112,12 @@ export function bindGraphics(game, save) {
         (prefs.quality === 0 &&
           ['ao', 'airDetail', 'mist', 'reflections', 'rooms', 'indirect', 'shadows', 'bloom'].includes(id));
     }
-    document.getElementById('quality-note').textContent =
+    document.getElementById('quality-note').textContent = ui(game,
       prefs.quality === 0
         ? 'Low disables shadows, bloom, AO, reflections and fog. SMAA falls back to FXAA.'
         : prefs.dynamicScale
           ? 'Resolution adapts to the target FPS and your display during combat.'
-          : 'Fixed resolution. Render scale is limited by your preset and display.';
+          : 'Fixed resolution. Render scale is limited by your preset and display.');
   };
   return sync;
 }

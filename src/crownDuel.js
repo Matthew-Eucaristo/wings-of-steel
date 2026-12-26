@@ -1,3 +1,5 @@
+import { ui } from './locale/interface.js';
+import { duelInstruction } from './locale/mission.js';
 import { Vector3 } from 'three';
 import { challengers, duelResult } from './combat/runScore.js';
 import { lanes } from './napeRun.js';
@@ -66,10 +68,6 @@ export class CrownDuel {
       }
     }
     if (this.started) this.time += dt;
-    const z = g.input.padActions.size ? 'L3' : formatKey(g.prefs.binds.orbit);
-    const slash = g.input.padActions.size ? 'X' : 'LMB';
-    const retry = formatKey(g.prefs.binds.retryTrial);
-    let text;
     if (!t.alive) {
       this.finished = true;
       this.index = 1;
@@ -81,6 +79,31 @@ export class CrownDuel {
         this.record = r;
         savePrefs(g.prefs);
       }
+      g.audio.samples?.play('bell', null, 1.35);
+      g.hud.toast(
+        ui(g, r.medal) +
+          ' · ' +
+          clockTime(r.score) +
+          '<br><span>' +
+          (this.improved ? ui(g, 'New best · ') : '') +
+          ui(g, 'Crown Duel') +
+          '</span>',
+        4,
+      );
+    }
+    this.prompt(g);
+  }
+  prompt(g) {
+    const p = g.player,
+      t = this.foe;
+    const z = g.input.usingPad ? 'L3' : formatKey(g.prefs.binds.orbit);
+    const slash = g.input.usingPad ? 'X' : 'LMB';
+    const retry = g.input.usingPad ? 'R3' : formatKey(g.prefs.binds.retryTrial);
+    let text;
+    if (g.prefs.language === 'id') {
+      text = duelInstruction(this, p, t, z, slash, retry, g);
+    } else if (this.finished) {
+      const r = this.result;
       text =
         this.name +
         ' down. ' +
@@ -90,16 +113,6 @@ export class CrownDuel {
         ' s · [' +
         retry +
         '] Retry';
-      g.audio.samples?.play('bell', null, 1.35);
-      g.hud.toast(
-        r.medal +
-          ' · ' +
-          clockTime(r.score) +
-          '<br><span>' +
-          (this.improved ? 'New best · ' : '') +
-          'Crown Duel</span>',
-        4,
-      );
     } else if (p.execLungeT > 0 && p.execTarget === t) {
       text = 'Release ' + z + ' to prepare the next line.';
     } else if (p.run.opening) {

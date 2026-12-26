@@ -157,7 +157,7 @@ export class Squad {
       const cannonsAssigned = g.engineers?.requestArtillery(tgt) || 0;
       g.hud.radio(
         cannonsAssigned > 0
-          ? `CAPT. RENO: Target marked! Squad converging & ${cannonsAssigned} Garrison cannons firing!`
+          ? g.prefs?.language==='id'?'RENO · Sasaran ditandai! Regu mendekat dan '+cannonsAssigned+' meriam menembak!' : `CAPT. RENO: Target marked! Squad converging & ${cannonsAssigned} Garrison cannons firing!`
           : 'CAPT. RENO: Copy that! All wings converging on marked Titan!',
       );
     } else {
@@ -246,7 +246,7 @@ export class Squad {
 
     if (p.grabbedBy === t) {
       t.hit('arm', 190, m.pos, m.vel, t.grabSide === 1 ? 1 : -1);
-      g.hud.radio(`${m.name.toUpperCase()}: Hang on Commander! Severing its grip!`);
+      g.hud.radio(g.prefs?.language==='id'?m.name.toUpperCase()+' · Bertahan, Komandan! Kubantu kau lepas!':`${m.name.toUpperCase()}: Hang on Commander! Severing its grip!`);
       return;
     }
 
@@ -258,7 +258,7 @@ export class Squad {
       const r = t.hit('nape', this.focusTarget === t ? 210 : Math.max(0, Math.min(210, t.hp - 1)), t.nape.c, m.vel, 0, { explosive: true });
       if (r.result === 'kill') {
         g.squadKills++;
-        g.hud.killFeed(`<b>${m.name}</b> eliminated <em>${t.label}</em>`);
+        g.hud.killFeed(m.name,t.label);
         return;
       }
       if (r.result === 'armor-break') {
@@ -277,7 +277,7 @@ export class Squad {
       if (r.result === 'armor-break') {
         g.vfx.armorShatter(t.nape.c, m.vel, t);
         g.audio.armorShatter(t.nape.c);
-        g.hud.radio(`${m.name.toUpperCase()}: Armored nape cracked open! Finish it!`);
+        g.hud.radio(g.prefs?.language==='id'?m.name.toUpperCase()+' · Zirahnya retak! Habisi!':`${m.name.toUpperCase()}: Armored nape cracked open! Finish it!`);
       } else if (t.legCut <= 0 && Math.random() < 0.7) {
         t.hit('ankle', 180, t.root.position, m.vel, 1);
         g.vfx.bloodSpray(t.root.position, m.vel, 18, 0.85);
@@ -296,7 +296,7 @@ export class Squad {
         g.vfx.napeKill(t.nape.c, m.vel);
         g.audio.flesh(t.nape.c, false);
         g.hud.pop(t.nape.c, m.name.split(' ')[1].toUpperCase(), 'small');
-        g.hud.killFeed(`<b>${m.name}</b> eliminated <em>${t.label}</em>`);
+        g.hud.killFeed(m.name,t.label);
       } else {
         g.vfx.bloodSpray(t.nape.c, m.vel, 18, 0.85);
       }

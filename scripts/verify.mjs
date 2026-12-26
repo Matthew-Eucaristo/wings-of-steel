@@ -468,10 +468,10 @@ for (const p of flow.phases) console.log(`     t=${p.t} cap="${p.cap}" fade=${p.
 
 const tutorial = await run(`(() => {
   const g=game, i=g.input, p=g.player;
-  const before=[g.playerClass,g.arena,g.cam.fp,g.prefs.fieldTutorial,g.prefs.subtitles,g.prefs.binds.orbit];
+  const before=[g.playerClass,g.arena,g.cam.fp,g.prefs.fieldTutorial,g.prefs.language,g.prefs.binds.orbit];
   const tick=frames=>{for(let n=0;n<frames;n++){g.step(1/60);i.endFrame();}};
   const records=[];
-  g.prefs.subtitles='id';
+  g.prefs.language='id';
   g.prefs.binds.orbit='KeyU';
   for(const [loadout,arena,fp] of [['balanced','town',false],['gunslinger','forest',true]]){
     g.playerClass=loadout;g.arena=arena;g.startSession(false,true);
@@ -500,7 +500,7 @@ const tutorial = await run(`(() => {
       !g.stats.bestCombo&&p.hp===100&&p.gas===100&&!p.hooked&&p.className===loadout;
     records.push({loadout,arena,rebound,alone,retry,pair,roof,release,clear});
   }
-  [g.playerClass,g.arena,g.cam.fp,g.prefs.fieldTutorial,g.prefs.subtitles,g.prefs.binds.orbit]=before;
+  [g.playerClass,g.arena,g.cam.fp,g.prefs.fieldTutorial,g.prefs.language,g.prefs.binds.orbit]=before;
   g.hud.syncBindHints();__fresh();
   return records;
 })()`);
@@ -1483,6 +1483,41 @@ const postOk=postFlight.introOK && postFlight.ready && postFlight.denied && post
 failed ||= !postOk;
 console.log((postOk?'PASS':'FAIL')+' airship escort',JSON.stringify(postFlight));
 
+const interfaceCheck=await run(`(() => {
+  const g=window.game, byId=id=>document.getElementById(id);
+  const choose=language=>document.querySelector('[data-ui-language="'+language+'"]').click();
+  const old=[g.mode,g.exercise,g.arena,g.prefs.language,g.prefs.subtitles];
+  const keep=()=>JSON.stringify([g.prefs.progress,g.prefs.duelBests,g.prefs.binds,g.prefs.subtitles]);
+  const progress=keep(),node=byId('openplay'),quick=byId('switch-language');
+  try {
+    choose('en');
+    quick.click();
+    const read=()=>JSON.parse(localStorage.getItem('wos-prefs-v2'));
+    const welcome=document.documentElement.lang==='id' && quick.lang==='en'
+      && node.textContent.trim()==='Main' && read().language==='id' && read().subtitles===old[4];
+    g.exercise='duel';g.arena='airyard';
+    __fresh('training',false);
+    g.locked=false;g.syncPause();
+    const r=g.engineers.trial;
+    const before=()=>[r.time,g.player.pos.toArray(),g.cam.yaw,g.cam.pitch,r.foe.hp];
+    const snapshot=JSON.stringify(before());
+    const check=(name,word)=>byId('wave').textContent===name && byId('obj').textContent.includes(word);
+    const initial=check('DUEL MAHKOTA','Tahan ');
+    choose('en');
+    const english=check('CROWN DUEL','Hold ') && byId('openplay')===node && node.textContent.trim()==='Play';
+    choose('id');
+    const back=check('DUEL MAHKOTA','Tahan ') && JSON.stringify(before())===snapshot &&
+      keep()===progress && r===g.engineers.trial && g.prefs.subtitles===old[4] &&
+      document.querySelector('[data-ui-language=id]').getAttribute('aria-pressed')==='true';
+    return {welcome,initial,english,back};
+  } finally {
+    g.returnToMenu();[g.mode,g.exercise,g.arena]=old;choose(old[3]);
+  }
+})()`);
+const langOK=Object.values(interfaceCheck).every(Boolean);
+failed ||= !langOK;
+console.log((langOK?'PASS':'FAIL')+' switch interface language',JSON.stringify(interfaceCheck));
+
 if (shotDir) {
   await run(`(() => { const g = window.game; g.mode = 'campaign'; g.returnToMenu(); g.step(1/60); g.post.render(g.elapsed); })()`);
   await snap('title');
@@ -1538,8 +1573,8 @@ if (shotDir) {
     const t = __titan('normal', 40, 14); t.root.position.x = -8; t.grabSide = 1; t.setState('swipe'); t.stateT = 0.35;
     const b = __titan('tank', 70, 18); b.root.position.x = 30; b.setState('throw'); b.stateT = 0.6;
     g.player.pos.set(0, 9, 22); g.cam.yaw = 0; g.cam.pitch = 0.05;
-    g.hud.killFeed('<b>YOU</b> eliminated <em>Sprinter 9m</em>');
-    g.hud.killFeed('<b>Sgt. Mira</b> eliminated <em>Standard 13m</em>');
+    g.hud.killFeed('YOU','Sprinter 9m');
+    g.hud.killFeed('Sgt. Mira','Standard 13m');
     g.hud.damageFrom(new THREE.Vector3(-20, 9, 22));
     for (let i = 0; i < 4; i++) { g.step(1/60); g.input.endFrame(); }
     g.post.render(g.elapsed);
@@ -1561,7 +1596,7 @@ if (shotDir) {
   await run(`(() => { const g = window.game; g.locked = false; g.syncPause(); })()`);
   await snap('paused');
   await cdp('Emulation.setDeviceMetricsOverride', { width: 1024, height: 640, deviceScaleFactor: 1, mobile: false });
-  await run(`(() => { const g = window.game; __fresh('campaign', true); const t = __titan('normal', 40, 14); t.root.position.x = -8; g.player.pos.set(0, 9, 22); g.cam.yaw = 0; g.cam.pitch = 0.05; g.hud.killFeed('<b>YOU</b> eliminated <em>Sprinter 9m</em>'); dispatchEvent(new Event('resize')); for (let i = 0; i < 3; i++) g.step(1/60); g.post.render(g.elapsed); })()`);
+  await run(`(() => { const g = window.game; __fresh('campaign', true); const t = __titan('normal', 40, 14); t.root.position.x = -8; g.player.pos.set(0, 9, 22); g.cam.yaw = 0; g.cam.pitch = 0.05; g.hud.killFeed('YOU','Sprinter 9m'); dispatchEvent(new Event('resize')); for (let i = 0; i < 3; i++) g.step(1/60); g.post.render(g.elapsed); })()`);
   await sleep(240);
   await snap('hud-small');
   await run(`(() => { const g = window.game; g.returnToMenu(); g.step(1/60); g.post.render(g.elapsed); })()`);

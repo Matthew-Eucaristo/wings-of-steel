@@ -1,3 +1,6 @@
+import { objective } from './locale/mission.js';
+import { chapter, place, sky, outcomes, falls, tactics } from './locale/archive.js';
+import { Interface, clientLanguage, ui, toggle } from './locale/interface.js';
 import { FrameBudget, drawingRatio } from './frameBudget.js';
 import ForgeWorker from './entities/forge.worker.js?worker&inline';
 import { RigLibrary } from './entities/rigLibrary.js';
@@ -60,6 +63,7 @@ class Input {
     this.edge = new Set();
     this.padKeys = new Set();
     this.padActions = new Set();
+    this.usingPad = false;
     this.padEdge = new Set();
     this.rebinding = null;
     this.mouse = { l: false, r: false, lPressed: false, dx: 0, dy: 0 };
@@ -72,12 +76,14 @@ class Input {
       }
       if (!game.locked && !game.story?.active) return;
       if (['Space', 'Tab', 'KeyQ', 'KeyE'].includes(e.code)) e.preventDefault();
+      this.usingPad = false;
       if (!this.keys.has(e.code)) this.edge.add(e.code);
       this.keys.add(e.code);
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('mousedown', (e) => {
       if (!game.locked) return;
+      this.usingPad = false;
       if (e.button === 1) {
         e.preventDefault();
         if (!this.mouse.m) this.mouse.mPressed = true;
@@ -105,6 +111,7 @@ class Input {
     let p;
     try { p = navigator.getGamepads?.()[0]; }
     catch { return; } // Unavailable if the frame's permissions policy disallows gamepads.
+    if (!p) this.usingPad = false;
     if (!p && !this.padActions.size && !this.padKeys.size && !this.padSlash) return;
     const nextK = new Set();
     const nextA = new Set();
@@ -115,7 +122,7 @@ class Input {
       if (bt[6]?.value > 0.25) nextA.add('hookL'); if (bt[7]?.value > 0.25) nextA.add('hookR');
       if (bt[4]?.pressed || bt[5]?.pressed) nextA.add('boost');
       if (bt[10]?.pressed) nextA.add('orbit');
-      if (bt[11]?.pressed && this.game.engineers?.dispatch) nextA.add('interact');
+      if (bt[11]?.pressed && this.game.mode!=='training' && !this.game.story.school) nextA.add('interact');
       if (bt[0]?.pressed) nextA.add('reel');
       if (bt[1]?.pressed) nextA.add('hookMode');
       if (bt[3]?.pressed) nextA.add('reloadGas');
@@ -146,6 +153,8 @@ class Input {
     for (const k of nextK) if (!this.padKeys.has(k)) this.edge.add(k);
     for (const a of nextA) if (!this.padActions.has(a)) this.padEdge.add(a);
     this.padKeys = nextK;
+    if(nextA.size || this.padSlash || nextK.size || Math.abs(p?.axes[2])>.22 || Math.abs(p?.axes[3])>.22)this.usingPad=true;
+    else if(this.keys.size || this.mouse.l || this.mouse.r || this.mouse.m)this.usingPad=false;
     this.padActions = nextA;
   }
   key(c) { return this.keys.has(c) || this.padKeys.has(c); }
@@ -178,7 +187,8 @@ class Game {
       musicVol: 0.65,
       sfxVol: 0.9,
       voiceVol: 0.9,
-      subtitles: navigator.language?.split('-')[0] === 'id' ? 'id' : 'en',
+      language: clientLanguage(navigator.language),
+      subtitles: clientLanguage(navigator.language),
       ambience: 0.65,
       invertY: false,
       music: true,
@@ -197,6 +207,7 @@ class Game {
       progress: defaultProgress(),
     }, APPEARANCE_PRESETS);
 
+    this.locale = new Interface(this);
     const canvas = document.getElementById('c');
     const renderer = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }));
     this.frameBudget = new FrameBudget();
@@ -308,6 +319,7 @@ class Game {
     const renderDeployOptions = () => {
       document.getElementById('yard-options').classList.toggle('hidden', this.arena!=='airyard' || this.mode!=='endless');
       seed.value=this.yardSeed;
+      const local = this.prefs.language === 'id';
       const isCamp = this.mode === 'campaign';
       const training = this.mode==='training';
       const duel=training && this.exercise==='duel';
@@ -327,11 +339,12 @@ class Game {
           this.prefs.race === 'gold' ? 'Follow the cyan pilot to match the gold medal time.' :
           best ? 'Best ' + clockTime(best.time) + ' · Race your violet ghost. Cyan guide if no replay.' :
             'Chase the gold pace until you set your first record.';
-        document.getElementById('race-tip').textContent = hint;
+        document.getElementById('race-tip').textContent = local && best && this.prefs.race==='best'
+          ? 'Rekor '+clockTime(best.time)+' · Kejar bayangan ungu milikmu. Biru muda jika rekaman belum ada.' : ui(this,hint);
       }
       document.getElementById('classes').classList.toggle('hidden',cutting);
       document.getElementById('class-label').classList.toggle('hidden',cutting);
-      document.getElementById('start').textContent=duel ? 'START CROWN DUEL' : cutting ? 'START NAPE RUN' : 'DEPLOY';
+      document.getElementById('start').textContent=ui(this,duel ? 'START CROWN DUEL' : cutting ? 'START NAPE RUN' : 'DEPLOY');
       for (const btn of document.querySelectorAll('[data-exercise]')){
         const on=btn.dataset.exercise===this.exercise;
         btn.classList.toggle('selected',on);
@@ -340,12 +353,14 @@ class Game {
       if (cutting) {
         document.getElementById('run-orbit').textContent=formatKey(this.prefs.binds.orbit);
         const challenger=challengers[this.arena];
-        document.getElementById('run-name').textContent=duel?challenger.title.toUpperCase():'NAPE RUN';
-        document.getElementById('run-tip').textContent=duel?
+        document.getElementById('run-name').textContent=ui(this,duel?challenger.title:'Nape Run').toUpperCase();
+        document.getElementById('run-tip').textContent=local ? (duel
+          ? 'Tebas saat emas. Kait lagi saat penanda biru muncul. Untuk emas, lakukan dua tebasan silang dalam '+challenger.gold+' dtk termasuk bonus.'
+          : 'Klik saat emas. Rangkai 5 tebasan dalam 14 dtk termasuk bonus. Tiap sambungan memangkas 0,45 dtk dan tebasan sempurna 0,24 dtk.') : duel?
           'Slash on gold. Re-hook at the blue marker for a cross cut. Gold needs two cross cuts in '+challenger.gold+'s after bonuses.' :
           'Click on gold. Gold needs a chain of five in 14s after bonuses. Each link saves 0.45s and each perfect cut saves 0.24s.';
         const rec=(duel?this.prefs.duelBests:this.prefs.napeBests)?.[this.arena];
-        document.getElementById('run-best').textContent=rec ? 'BEST '+clockTime(rec.score) : 'SCOUT · DUAL BLADES';
+        document.getElementById('run-best').textContent=rec ? (local?'REKOR ':'BEST ')+clockTime(rec.score) : ui(this,'SCOUT · DUAL BLADES');
       }
       document.getElementById('pane-campaign').classList.toggle('active', isCamp);
       document.getElementById('pane-arena').classList.toggle('active', !isCamp);
@@ -357,14 +372,18 @@ class Game {
 
       const chList = document.getElementById('chapter-list');
       chList.innerHTML = '';
-      STORY_CHAPTERS.forEach((ch, idx) => {
+      STORY_CHAPTERS.forEach((entry, idx) => {
+        const ch = chapter(entry,this.prefs.language);
         const unlocked = isChapterUnlocked(this.prefs.progress, idx);
         const rank = this.prefs.progress.chapterRanks?.[ch.id] || '';
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'chapter-card' + (ch.dispatch?' post-runner':'') + (this.chapterIdx === idx ? ' selected' : '') + (!unlocked ? ' locked' : '');
-        b.innerHTML = `<span class="ch-num">CH. ${ch.num}</span>${rank ? `<span class="ch-rank">${rank}</span>` : ''}<b>${ch.title}</b><small>${unlocked ? ch.subtitle : `Clear Chapter ${STORY_CHAPTERS[idx - 1].num} to unlock`}</small><div class="ch-rew">${unlocked ? 'Reward: ' + ch.unlockReward.label : 'LOCKED'}</div>`;
-        if(ch.dispatch)b.querySelector('.ch-num').textContent = 'CH. VII · AIR RAID';
+        const prefix = local ? 'BAB' : 'CH.';
+        const hint = unlocked ? ch.subtitle : local ? `Tuntaskan Bab ${STORY_CHAPTERS[idx-1].num} dulu` : `Clear Chapter ${STORY_CHAPTERS[idx-1].num} to unlock`;
+        const reward = unlocked ? (local?'Hadiah · ':'Reward: ')+ch.unlockReward.label : (local?'TERKUNCI':'LOCKED');
+        b.innerHTML = `<span class="ch-num">${prefix} ${ch.num}</span>${rank ? `<span class="ch-rank">${rank}</span>` : ''}<b>${ch.title}</b><small>${hint}</small><div class="ch-rew">${reward}</div>`;
+        if(ch.dispatch)b.querySelector('.ch-num').textContent = local ? 'BAB VII · SERBUAN UDARA' : 'CH. VII · AIR RAID';
         b.onclick = () => {
           if (!unlocked) return;
           if(ch.dispatch)this.audio.samples?.airmail();
@@ -385,7 +404,8 @@ class Game {
         b.type = 'button';
         b.dataset.arena=ar.id;
         b.classList.toggle('selected', this.arena === ar.id);
-        b.innerHTML = `<b>${ar.name}</b><small>${ar.desc}</small>`;
+        const card = place(ar,this.prefs.language);
+        b.innerHTML = `<b>${card.name}</b><small>${card.desc}</small>`;
         b.onclick = () => { this.arena = ar.id; renderDeployOptions(); };
         arList.appendChild(b);
       }
@@ -395,16 +415,16 @@ class Game {
       for (const w of WEATHERS) {
         const b = document.createElement('button');
         b.type = 'button';
-        b.textContent = w.name;
+        b.textContent = sky(w,this.prefs.language);
         b.classList.toggle('selected', this.weather === w.id);
         b.onclick = () => { this.weather = w.id; this.world.applyAtmosphere(this.weather); renderDeployOptions(); };
         wList.appendChild(b);
       }
 
-      optIntro.textContent = `INTRO CUTSCENE: ${this.prefs.introCutscene ? 'ON' : 'OFF'}`;
+      optIntro.textContent = toggle(this, 'INTRO CUTSCENE', this.prefs.introCutscene);
       optIntro.classList.toggle('toggle-on', !!this.prefs.introCutscene);
       optTut.classList.toggle('hidden',isCamp && !!STORY_CHAPTERS[this.chapterIdx]?.dispatch);
-      optTut.textContent = `FIELD TUTORIAL: ${this.prefs.fieldTutorial ? 'ON' : 'OFF'}`;
+      optTut.textContent = toggle(this, 'FIELD TUTORIAL', this.prefs.fieldTutorial);
       optTut.classList.toggle('toggle-on', !!this.prefs.fieldTutorial);
     };
     for (const btn of document.querySelectorAll('[data-race]')) {
@@ -541,36 +561,38 @@ class Game {
     let sel = 0;
 
     const render = () => {
+      const lang = this.prefs.language, local = lang==='id';
+      const prefix = local ? 'BAB' : 'CHAPTER';
       tabsEl.innerHTML = '';
       STORY_CHAPTERS.forEach((ch, idx) => {
         const unlocked = isChapterUnlocked(this.prefs.progress, idx);
         const b = document.createElement('button');
         b.type = 'button';
-        b.textContent = `CH. ${ch.num}${unlocked ? '' : ' 🔒'}`;
+        b.textContent = `${local?'BAB':'CH.'} ${ch.num}${unlocked ? '' : ' 🔒'}`;
         b.classList.toggle('active', idx === sel);
         b.onclick = () => { sel = idx; render(); };
         tabsEl.appendChild(b);
       });
-      const ch = STORY_CHAPTERS[sel];
+      const ch = chapter(STORY_CHAPTERS[sel],lang);
       const unlocked = isChapterUnlocked(this.prefs.progress, sel);
       const cleared = this.prefs.progress.chaptersCleared.includes(ch.id);
       const rank = this.prefs.progress.chapterRanks?.[ch.id];
-      const arenaName = ARENAS.find((a) => a.id === ch.arena)?.name || ch.arena;
-      const weatherName = WEATHERS.find((w) => w.id === ch.weather)?.name || ch.weather;
+      const arenaName = place(ARENAS.find((a) => a.id === ch.arena),lang).name;
+      const weatherName = sky(WEATHERS.find((w) => w.id === ch.weather),lang);
       if (unlocked) {
         pageEl.innerHTML = `
-          <div class="st-meta"><span>CHAPTER ${ch.num} · ${arenaName} · ${weatherName}</span><span>${ch.loreDate}${rank ? ` · RANK ${rank}` : ''}</span></div>
+          <div class="st-meta"><span>${prefix} ${ch.num} · ${arenaName} · ${weatherName}</span><span>${ch.loreDate}${rank ? ` · ${local?'PERINGKAT':'RANK'} ${rank}` : ''}</span></div>
           <h3>${ch.loreTitle}</h3>
           <blockquote>${ch.loreQuote}</blockquote>
           <p>${ch.loreBody}</p>
-          <div class="st-reward">${cleared ? 'UNLOCKED REWARD: ' : 'CLEAR REWARD: '}${ch.unlockReward.label}</div>`;
+          <div class="st-reward">${local ? (cleared?'DIPEROLEH · ':'HADIAH · ') : cleared ? 'UNLOCKED REWARD: ' : 'CLEAR REWARD: '}${ch.unlockReward.label}</div>`;
         playBtn.classList.remove('hidden');
       } else {
         pageEl.innerHTML = `
-          <div class="st-meta"><span>CHAPTER ${ch.num} · ARCHIVE SEALED</span><span>CLASSIFIED</span></div>
+          <div class="st-meta"><span>${prefix} ${ch.num} · ${local?'ARSIP TERSEGEL':'ARCHIVE SEALED'}</span><span>${local?'RAHASIA':'CLASSIFIED'}</span></div>
           <h3>${ch.title}</h3>
-          <p>Complete Chapter ${STORY_CHAPTERS[sel - 1].num} (${STORY_CHAPTERS[sel - 1].title}) to unseal this chapter's War Chronicle and unlock deployment.</p>
-          <div class="st-reward">LOCKED REWARD: ${ch.unlockReward.label}</div>`;
+          <p>${local ? `Tuntaskan Bab ${STORY_CHAPTERS[sel-1].num} (${chapter(STORY_CHAPTERS[sel-1],lang).title}) untuk membuka kronik dan memainkan bab ini.` : `Complete Chapter ${STORY_CHAPTERS[sel - 1].num} (${STORY_CHAPTERS[sel - 1].title}) to unseal this chapter's War Chronicle and unlock deployment.`}</p>
+          <div class="st-reward">${local?'HADIAH TERKUNCI · ':'LOCKED REWARD: '}${ch.unlockReward.label}</div>`;
         playBtn.classList.add('hidden');
       }
     };
@@ -582,7 +604,7 @@ class Game {
     };
     document.getElementById('closestory').onclick = () => modal.classList.add('hidden');
     playBtn.onclick = () => {
-      const ch = STORY_CHAPTERS[sel];
+      const ch = chapter(STORY_CHAPTERS[sel],lang);
       this.mode = 'campaign';
       this.chapterIdx = sel;
       this.arena = ch.arena;
@@ -616,12 +638,14 @@ class Game {
     pvpBtn.onclick = () => { netMode = 'pvp'; syncMode(); };
 
     this.net.onStatus = (text, ok, peerCount) => {
-      statusEl.textContent = ok ? `${text} · ${peerCount} remote scout${peerCount === 1 ? '' : 's'} online` : text;
+      statusEl.textContent = this.prefs.language==='id'
+        ? ok ? `Terhubung · ${this.net.roomCode} · ${this.net.netMode.toUpperCase()} · ${peerCount} rekan daring` : ui(this,text)
+        : ok ? `${text} · ${peerCount} remote scout${peerCount === 1 ? '' : 's'} online` : text;
       statusEl.classList.toggle('ok', ok);
       const waiting = !!this.net.ws && !ok;
       launch.disabled = waiting;
-      launch.textContent = ok ? 'ENTER ROOM' : 'LOCAL SKIRMISH';
-      connect.textContent = ok || waiting ? 'DISCONNECT' : 'CONNECT TO ROOM';
+      launch.textContent = ui(this,ok ? 'ENTER ROOM' : 'LOCAL SKIRMISH');
+      connect.textContent = ui(this,ok || waiting ? 'DISCONNECT' : 'CONNECT TO ROOM');
       urlEl.disabled = roomEl.disabled = callsignEl.disabled = ok || waiting;
     };
 
@@ -677,6 +701,7 @@ class Game {
     faceBtn.onclick = () => { this.cam.wardrobeZoom = 1.08; faceBtn.classList.add('toggle-on'); fullBtn.classList.remove('toggle-on'); };
 
     let dragging = false, lastX = 0;
+    this.locale = new Interface(this);
     const canvas = document.getElementById('c');
     canvas.addEventListener('pointerdown', (e) => {
       if (!this.cam.customizing) return;
@@ -701,12 +726,12 @@ class Game {
         const unlocked = !item.unlockKey || isCosmeticUnlocked(this.prefs.progress, item.unlockKey);
         const b = document.createElement('button');
         b.type = 'button';
-        b.textContent = unlocked ? item.label : `${item.label} 🔒`;
+        b.textContent = ui(this,item.label)+(unlocked?'':' 🔒');
         b.classList.toggle('selected', A[prop] === item.id);
         b.classList.toggle('locked', !unlocked);
         b.onclick = () => {
           if (!unlocked) {
-            unlockHintEl.textContent = `Unlock: ${unlockHint(item.unlockKey)}`;
+            unlockHintEl.textContent = this.prefs.language==='id' ? ui(this,unlockHint(item.unlockKey)) : `Unlock: ${unlockHint(item.unlockKey)}`;
             this.audio.click();
             return;
           }
@@ -727,13 +752,15 @@ class Game {
         const unlocked = !item.unlockKey || isCosmeticUnlocked(this.prefs.progress, item.unlockKey);
         const b = document.createElement('button');
         b.type = 'button';
-        b.title = unlocked ? item.label : `${item.label} — Unlock: ${unlockHint(item.unlockKey)}`;
+        const name=ui(this,item.label);
+        b.title = unlocked ? name : this.prefs.language==='id' ? name+' · '+ui(this,unlockHint(item.unlockKey)) : `${name} — Unlock: ${unlockHint(item.unlockKey)}`;
+        b.setAttribute('aria-label',b.title);
         b.style.background = item.id;
         b.classList.toggle('selected', A[prop] === item.id);
         b.classList.toggle('locked', !unlocked);
         b.onclick = () => {
           if (!unlocked) {
-            unlockHintEl.textContent = `Unlock ${item.label}: ${unlockHint(item.unlockKey)}`;
+            unlockHintEl.textContent = this.prefs.language==='id' ? b.title : `Unlock ${item.label}: ${unlockHint(item.unlockKey)}`;
             this.audio.click();
             return;
           }
@@ -797,6 +824,19 @@ class Game {
       document.getElementById('ambience-val').textContent = ambience.value + '%';
       savePrefs(this.prefs);
     };
+    this.locale.bind((language) => {
+      if (language === this.prefs.language) return;
+      this.prefs.language = language;
+      this.locale.apply();
+      if(this.started)this.story.refreshText();
+      this.updateBestBanner();
+      this.hud.syncBindHints();
+      this.drill.probe();
+      this.replay.ui.available(this.replay.ready, this);
+      this.renderDeployOptions();
+      syncModal();
+      savePrefs(this.prefs);
+    });
     const languages = [...document.querySelectorAll('#subtitle-options button')];
     for (const b of languages) b.onclick = () => {
       this.prefs.subtitles = b.dataset.language;
@@ -829,7 +869,7 @@ class Game {
         const row = document.createElement('div');
         row.className = 'bind-row';
         const span = document.createElement('span');
-        span.textContent = label;
+        span.textContent = ui(this,label);
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'bind-key';
@@ -837,7 +877,7 @@ class Game {
         btn.onclick = () => {
           [...bindList.querySelectorAll('.bind-key')].forEach((x) => x.classList.remove('listening'));
           btn.classList.add('listening');
-          btn.textContent = 'PRESS KEY…';
+          btn.textContent = ui(this,'PRESS KEY…');
           this.input.rebinding = (code) => {
             this.input.rebinding = null;
             if (code !== 'Escape') {
@@ -880,17 +920,17 @@ class Game {
       document.getElementById('voice-val').textContent = voiceR.value + '%';
       sfxVolR.value = Math.round(this.prefs.sfxVol * 100);
       document.getElementById('sfxvol-val').textContent = Math.round(this.prefs.sfxVol * 100) + '%';
-      invBtn.textContent = `INVERT Y-AXIS: ${this.prefs.invertY ? 'ON' : 'OFF'}`;
+      invBtn.textContent = toggle(this, 'INVERT Y-AXIS', this.prefs.invertY);
       invBtn.classList.toggle('toggle-on', !!this.prefs.invertY);
-      musBtn.textContent = `COMBAT SOUNDTRACK: ${this.prefs.music ? 'ON' : 'OFF'}`;
+      musBtn.textContent = toggle(this, 'COMBAT SOUNDTRACK', this.prefs.music);
       musBtn.classList.toggle('toggle-on', !!this.prefs.music);
-      shakeBtn.textContent = `CAMERA SHAKE: ${this.prefs.shake ? 'ON' : 'OFF'}`;
+      shakeBtn.textContent = toggle(this, 'CAMERA SHAKE', this.prefs.shake);
       shakeBtn.classList.toggle('toggle-on', !!this.prefs.shake);
-      viewBtn.textContent = `CAMERA: ${this.prefs.fpDefault ? 'FIRST-PERSON' : 'THIRD-PERSON'}`;
+      viewBtn.textContent = this.prefs.language==='id' ? (this.prefs.fpDefault ? 'KAMERA · ORANG PERTAMA' : 'KAMERA · ORANG KETIGA') : `CAMERA: ${this.prefs.fpDefault ? 'FIRST-PERSON' : 'THIRD-PERSON'}`;
       viewBtn.classList.toggle('toggle-on', !!this.prefs.fpDefault);
-      autoCycleBtn.textContent = `AUTO-CYCLE CABLES: ${this.prefs.autoCycle ? 'ON' : 'OFF'}`;
+      autoCycleBtn.textContent = toggle(this, 'AUTO-CYCLE CABLES', this.prefs.autoCycle);
       autoCycleBtn.classList.toggle('toggle-on', !!this.prefs.autoCycle);
-      fpsBtn.textContent = `FPS COUNTER: ${this.prefs.showFps ? 'ON' : 'OFF'}`;
+      fpsBtn.textContent = toggle(this, 'FPS COUNTER', this.prefs.showFps);
       fpsBtn.classList.toggle('toggle-on', !!this.prefs.showFps);
       renderBinds();
     };
@@ -963,9 +1003,9 @@ class Game {
     const el = document.getElementById('bestbanner');
     if (!el) return;
     if (this.prefs.bestKills > 0) {
-      el.textContent = `BEST RECORD · RANK ${this.prefs.bestRank || 'B'} · ${this.prefs.bestKills} TITANS · PHASE ${this.prefs.bestWave}`;
+      el.textContent = this.prefs.language==='id' ? `REKOR · PERINGKAT ${this.prefs.bestRank || 'B'} · ${this.prefs.bestKills} RAKSASA · FASE ${this.prefs.bestWave}` : `BEST RECORD · RANK ${this.prefs.bestRank || 'B'} · ${this.prefs.bestKills} TITANS · PHASE ${this.prefs.bestWave}`;
     } else {
-      el.textContent = 'HALVARD DISTRICT  ·  SURVEY CORPS';
+      el.textContent = this.prefs.language==='id' ? 'DISTRIK HALVARD  ·  KORPS PENGINTAI' : 'HALVARD DISTRICT  ·  SURVEY CORPS';
     }
   }
 
@@ -1208,7 +1248,7 @@ class Game {
     if (!quiet) {
       const msg = this.mode === 'endless'
         ? 'DEFENSE LIVE<br><span style="font-size:17px">Survey Corps squadron airborne!</span>'
-        : `OPERATION LIVE<br><span style="font-size:17px">${STORY_CHAPTERS[this.chapterIdx].subtitle}</span>`;
+        : `OPERATION LIVE<br><span style="font-size:17px">${chapter(STORY_CHAPTERS[this.chapterIdx],this.prefs.language).subtitle}</span>`;
       this.hud.toast(msg, 2.2);
     }
     this.syncPause();
@@ -1342,23 +1382,24 @@ class Game {
     if(this.engineers.rescue){
       const run=this.engineers.rescue;
       run.wave=this.wave;
-      document.getElementById('obj').textContent=run.objective;
+      document.getElementById('obj').textContent=objective(this,run);
       if(run.pending)this.hud.radio('DAX · Cross the courier’s ring above the roof, then return to the gold ring at HQ.');
     }
     const relay = this.engineers.signals;
     if (relay) {
       relay.wave = this.wave;
-      document.getElementById('obj').textContent = relay.objective;
-      this.hud.radio('VEYA · Fly over the '+relay.name+' tower. The flash stuns enemies within 92 m and refills your gear.');
+      document.getElementById('obj').textContent = objective(this,relay);
+      this.hud.radio(this.prefs.language==='id'?'VEYA · Terbang di atas menara '+ui(this,relay.name)+'. Kilatan cahayanya melumpuhkan musuh dalam radius 92 m dan mengisi perlengkapanmu.':'VEYA · Fly over the '+relay.name+' tower. The flash stuns enemies within 92 m and refills your gear.');
     }
     const plan = (this.wavePlan = buildWavePlan(this.mode, this.chapterIdx, this.wave, this.maxWave));
     this.spawnQueue = plan.boss ? [plan.boss, ...plan.types] : plan.types.slice();
     this.spawnBurst = 0;
     this.spawnGroupT = 0;
-    const label = this.mode === 'endless' ? `WAVE ${this.wave}` : `PHASE ${this.wave} / ${this.maxWave}`;
+    const label = this.story.waveLabel();
+    const local = this.prefs.language==='id';
     document.getElementById('wave').textContent = label;
-    const bossTxt = plan.boss ? ` · ${TITAN_NAMES[plan.boss].toUpperCase()} DETECTED!` : '';
-    this.hud.toast(`${label}<br><span style="font-size:17px">${this.spawnQueue.length} Titans inbound${bossTxt}</span>`, 2.2);
+    const bossTxt = plan.boss ? ` · ${ui(this,TITAN_NAMES[plan.boss]).toUpperCase()} ${local?'TERDETEKSI!':'DETECTED!'}` : '';
+    this.hud.toast(`${label}<br><span style="font-size:17px">${this.spawnQueue.length} ${local?'raksasa mendekat':'Titans inbound'}${bossTxt}</span>`, 2.2);
     this.audio.horn();
     this.cam.shake(0.4);
   }
@@ -1370,7 +1411,7 @@ class Game {
       this.spawnBurst--;
       const ti = new Titan(this, this.pickFarSpawnPoint(), { type });
       this.titans.push(ti);
-      if (ti.isBoss) this.hud.radio(`PRIORITY ALERT: ${ti.label.toUpperCase()} detected! Its nape takes several strikes — hit hard and fast, or break its guard with Thunder Spears & Focus Fire!`, 5.5);
+      if (ti.isBoss) this.hud.radio(this.prefs.language==='id' ? ui(this,TITAN_NAMES[ti.type]).toUpperCase()+' TERDETEKSI! Tebas tengkuknya berkali-kali. Gunakan Tombak Petir dan tembakan serentak untuk menembus pertahanannya!' : `PRIORITY ALERT: ${ti.label.toUpperCase()} detected! Its nape takes several strikes — hit hard and fast, or break its guard with Thunder Spears & Focus Fire!`, 5.5);
       return;
     }
     this.spawnGroupT -= dt;
@@ -1386,7 +1427,7 @@ class Game {
       this.waveT=.93;
       return;
     }
-    const label = this.mode === 'endless' ? `WAVE ${this.wave} CLEARED` : `PHASE ${this.wave} CLEARED`;
+    const label = this.prefs.language==='id'? ui(this,this.mode==='endless'?'WAVE':'PHASE')+' '+this.wave+' SELESAI' : this.mode === 'endless' ? `WAVE ${this.wave} CLEARED` : `PHASE ${this.wave} CLEARED`;
     this.hud.toast(`<span style="font-size:21px;color:#9effc4">${label}</span>`, 1.7);
     this.audio.comboSting(3);
     this.triggerImpact(0.24, 0.35, 0.45, 1, 0);
@@ -1397,9 +1438,9 @@ class Game {
       }
       if (this.engineers.activeConvoy) {
         const atGate = this.engineers.atGate;
-        document.getElementById('obj').textContent = atGate
+        document.getElementById('obj').textContent = ui(this,atGate
           ? 'Stay close to the wagon to help seal the gate.'
-          : 'Catch up with the engineers. Stay close to speed up the final push.';
+          : 'Catch up with the engineers. Stay close to speed up the final push.');
         this.hud.radio(atGate ? 'Last sector clear. Help us raise the barricade!' : 'Avenue clear. Bring the wagon to the gate!');
       }
       return;
@@ -1429,7 +1470,7 @@ class Game {
     this.pendingUpgrades = null;
     this.hud.showUpgrades(null);
     this.audio.bladeSwap();
-    this.hud.toast(`EQUIPPED: ${chosen.title}`, 1.2);
+    this.hud.toast(this.prefs.language==='id'? 'TERPASANG · '+ui(this,chosen.title) : `EQUIPPED: ${chosen.title}`, 1.2);
     this.waveT = Math.min(this.waveT, 2.5);
   }
 
@@ -1475,15 +1516,15 @@ class Game {
       this.hud.pop(point, dmg, 'kill');
       this.hud.hitmarker('kill');
       const lbl = source === 'pistol' ?
-        (p.run.exit > .46 && p.run.chain > 1 ? 'AIR SHOT ×' + p.run.chain + '!' : 'PRECISION SHOT!') : source === 'counter' ? 'RETURN TO SENDER!' :
+        (p.run.exit > .46 && p.run.chain > 1 ? ui(this,'AIR SHOT ×') + p.run.chain + '!' : 'PRECISION SHOT!') : source === 'counter' ? 'RETURN TO SENDER!' :
         source === 'cannon' ? 'DIRECT HIT!' : source === 'spear' ? 'THUNDER STRIKE!' :
-        p.run.exit > .46 && p.run.chain > 1 ? 'AIR CHAIN ×' + p.run.chain + '!' :
+        p.run.exit > .46 && p.run.chain > 1 ? ui(this,'AIR CHAIN ×') + p.run.chain + '!' :
         p.run.exit > .46 && p.run.perfect ? 'PERFECT CUT!' : p.speed > 40 ? 'LIGHTNING EXECUTION!' : p.spin > 0 ? 'SPIRAL SEVER!' : p.combo >= 3 ? 'UNSTOPPABLE!' : 'CLEAN SEVER!';
       this.hud.toast(lbl, 1.15);
       this.hud.combo(p.combo);
       if (p.combo >= 3) this.audio.comboSting(p.combo);
       if (p.combo === 2 && !this.story.school) this.audio.dialogue.say(p.run.chain >= 2 ? 'doubleCut' : 'hit');
-      this.hud.killFeed(`<b>YOU</b> eliminated <em>${t.label}</em>${p.combo >= 2 ? ` · ${p.combo}×` : ''}`);
+      this.hud.killFeed(this.prefs.language==='id' ? 'KAMU' : 'YOU',t.label,p.combo);
       this.stats.bestCombo = Math.max(this.stats.bestCombo, p.combo);
       if (p.run.chain > 1) this.stats.bestAir = Math.max(this.stats.bestAir || 0, p.run.chain);
       if (melee) {
@@ -1515,7 +1556,7 @@ class Game {
       this.vfx.sparks(point, 20, VFX_COLORS.ARMOR_C);
       this.vfx.flash(point, 1.8, VFX_COLORS.ARMOR_C);
       this.audio.steelClash(point);
-      this.hud.pop(point, `-${dmg} ARMOR`, 'small');
+      this.hud.pop(point, `-${dmg} ${ui(this,'ARMOR')}`, 'small');
       this.hud.hitmarker('armor');
       this.hud.toast('<span style="font-size:17px;color:#ffd996">Reinforced armor! Fire Thunder Spear or Focus Order</span>', 1.0);
       this.triggerImpact(0.05, 0.03, 0.12, 0.55, 0.45);
@@ -1533,7 +1574,7 @@ class Game {
         this.cam.hitJolt(0.68, 0.09);
       } else this.triggerImpact(.025,.24,.1,.71,.31);
     } else if (result==='wing') {
-      this.hud.pop(point,this.prefs.subtitles==='id'?'SAYAP LUMPUH':'WING DISABLED','kill');
+      this.hud.pop(point,this.prefs.language==='id'?'SAYAP LUMPUH':'WING DISABLED','kill');
       this.hud.hitmarker('armor');
       this.triggerImpact(.074,.12,.16,.56,.43);
     } else if (result === 'deflect') {
@@ -1580,7 +1621,7 @@ class Game {
     this.vfx.dust(point,source.s*3.4,10);
     this.vfx.impactRing(point,source.ragdoll.contacts.direction,other.s*2.8,VFX_COLORS.ARMOR_C,.3);
     this.audio.step(point,source.height);
-    this.hud.pop(other.nape.c,'TOPPLED · '+seconds.toFixed(1)+'s','kill');
+    this.hud.pop(other.nape.c,this.prefs.language==='id'?'ROBOH · '+seconds.toFixed(1)+' dtk':'TOPPLED · '+seconds.toFixed(1)+'s','kill');
     if(source.playerKill) {
       this.stats.toppled=(this.stats.toppled||0)+1;
       if(this.player.run.time>0) {
@@ -1667,7 +1708,7 @@ class Game {
       }
     }
     const n = this.world.destroyNear(pos, 9.5, 220);
-    if (n) this.hud.toast(`<span style="font-size:17px">${n} STRUCTURE${n > 1 ? 'S' : ''} COLLAPSED</span>`, 0.9);
+    if (n) this.hud.toast(`<span style="font-size:17px">${n} ${this.prefs.language==='id'?'BANGUNAN RUNTUH':'STRUCTURE'+(n>1?'S':'')+' COLLAPSED'}</span>`, 0.9);
     const pd = this.player.pos.distanceTo(pos);
     if (pd < R * 0.42 && exposed(this.world.col,pos,this.player.pos,normal)) {
       _v.copy(this.player.pos).sub(pos).normalize();
@@ -1758,10 +1799,11 @@ class Game {
     this.deathTimer = setTimeout(() => {
       this.deathTimer = null;
       if (!this.started || !this.player.dead) return;
-      document.getElementById('deadtitle').textContent = customTitle;
-      document.getElementById('deadwhy').textContent = msg;
-      const tip = DEATH_TIPS[why]?.((act) => formatKey(this.prefs.binds[act]));
-      document.getElementById('deadtip').textContent = tip ? 'TIP · ' + tip : '';
+      const local = this.prefs.language === 'id';
+      document.getElementById('deadtitle').textContent = ui(this, customTitle);
+      document.getElementById('deadwhy').textContent = local ? (this.net.dueling && why==='swat' ? 'Kamu kalah dalam duel udara.' : falls[why] || '') : msg;
+      const tip = (local?tactics:DEATH_TIPS)[why]?.((act) => formatKey(this.prefs.binds[act]));
+      document.getElementById('deadtip').textContent = tip ? (local?'KIAT · ':'TIP · ') + tip : '';
       document.getElementById('deadstats').innerHTML = this.statsHTML();
       document.getElementById('dead').classList.remove('hidden');
       document.getElementById('paused').classList.add('hidden');
@@ -1784,12 +1826,18 @@ class Game {
 
   statsHTML() {
     const s = this.stats, m = Math.floor(s.time / 60), sec = Math.floor(s.time % 60);
-    if(this.engineers.dispatch){
-      const path=this.engineers.dispatch.path;
-      return `<span>Raiders <b>${this.kills}</b></span><span>Hull <b>${path.integrity}%</b></span><span>Shots stopped <b>${path.saved}</b></span><span>Time <b>${clockTime(s.time)}</b></span>`;
-    }
-    const dist = Math.round(this.engineers.districtHP);
-    return `<span>Titans <b>${this.kills}</b></span><span>Squad Kills <b>${this.squadKills}</b></span><span>Phase <b>${this.wave}</b></span><span>District Integrity <b>${dist}%</b></span><span>Peak Speed <b>${Math.round(s.maxSpeed)} m/s</b></span><span>Best Streak <b>${s.bestCombo}×</b></span>${s.toppled ? '<span>Toppled <b>'+s.toppled+'</b></span>' : ''}${s.bestAir ? '<span>Air Chain <b>'+s.bestAir+'×</b></span>' : ''}<span>Time <b>${m}:${String(sec).padStart(2, '0')}</b></span>`;
+    const path = this.engineers.dispatch?.path;
+    const rows = path ? [
+      ['Raiders', this.kills], ['Hull', path.integrity+'%'], ['Shots stopped',path.saved], ['Time', clockTime(s.time)],
+    ] : [
+      ['Titans',this.kills],['Squad Kills',this.squadKills],['Phase',this.wave],
+      ['District Integrity',Math.round(this.engineers.districtHP)+'%'],['Peak Speed',Math.round(s.maxSpeed)+' m/s'],
+      ['Best Streak',s.bestCombo+'×'],
+      ...(s.toppled ? [['Toppled',s.toppled]] : []),
+      ...(s.bestAir ? [['Air Chain',s.bestAir+'×']] : []),
+      ['Time',m+':'+String(sec).padStart(2,'0')],
+    ];
+    return rows.map(([key,value])=>`<span>${ui(this,key)} <b>${value}</b></span>`).join('');
   }
 
   victory() {
@@ -1807,11 +1855,12 @@ class Game {
     if ((rankOrder[rank] || 0) > (rankOrder[this.prefs.progress.chapterRanks[ch.id]] || 0)) this.prefs.progress.chapterRanks[ch.id] = rank;
     this.recordScore(rank);
     const next = STORY_CHAPTERS[this.chapterIdx + 1];
-    document.getElementById('wintitle').textContent = `CHAPTER ${ch.num} CLEARED`;
-    document.getElementById('windesc').textContent = this.engineers.dispatch ? 'The Oriel reached the pass. Every letter made it home.' : this.engineers.winches ? 'The iron seal is in place. Veya still has thirty names on her list.' : this.chapterIdx===0 ? 'A timber barricade buys the city one night. Three couriers are missing in the market.' : this.engineers.batteries ? 'The road is clear. '+this.engineers.batteries.status : this.engineers.rescue ? 'All three couriers are back at HQ. Their list gives the rescue team a place to start.' : this.engineers.signals ? 'All three beacons are alight. The last thirty refugees made it across.' : `${ch.title} — ${ch.subtitle}`;
-    document.getElementById('winreward').textContent = firstClear ? `REWARD UNLOCKED · ${ch.unlockReward.label}` : '';
+    const local = this.prefs.language==='id';
+    document.getElementById('wintitle').textContent = local ? `BAB ${ch.num} SELESAI` : `CHAPTER ${ch.num} CLEARED`;
+    document.getElementById('windesc').textContent = local ? outcomes[ch.id] : this.engineers.dispatch ? 'The Oriel reached the pass. Every letter made it home.' : this.engineers.winches ? 'The iron seal is in place. Veya still has thirty names on her list.' : this.chapterIdx===0 ? 'A timber barricade buys the city one night. Three couriers are missing in the market.' : this.engineers.batteries ? 'The road is clear. '+this.engineers.batteries.status : this.engineers.rescue ? 'All three couriers are back at HQ. Their list gives the rescue team a place to start.' : this.engineers.signals ? 'All three beacons are alight. The last thirty refugees made it across.' : `${ch.title} — ${ch.subtitle}`;
+    document.getElementById('winreward').textContent = firstClear ? (local ? 'HADIAH BARU · ' : 'REWARD UNLOCKED · ')+chapter(ch,this.prefs.language).unlockReward.label : '';
     document.getElementById('nextch').classList.toggle('hidden', !next);
-    document.getElementById('nextch').textContent = next ? `NEXT: CH. ${next.num} ${next.title.toUpperCase()}` : '';
+    document.getElementById('nextch').textContent = next ? (local ? 'LANJUT · BAB ' : 'NEXT: CH. ')+next.num+' '+chapter(next,this.prefs.language).title.toUpperCase() : '';
     document.getElementById('cont').classList.toggle('primary-btn', !next);
     document.getElementById('cont').classList.toggle('ghost', !!next);
     document.getElementById('winrank').textContent = rank;
@@ -1848,7 +1897,7 @@ class Game {
       if (sh.map) { sh.map.dispose(); sh.map = null; }
     }
     if (showToast && this.hud) {
-      this.hud.toast(`<span style="font-size:18px">Graphics: ${['LOW', 'MEDIUM', 'HIGH'][q]}</span>`, 1.0);
+      this.hud.toast(`<span style="font-size:18px">${this.prefs.language==='id'?'Grafis · ':'Graphics: '}${ui(this,['LOW', 'MEDIUM', 'HIGH'][q])}</span>`, 1.0);
     }
   }
 
@@ -1991,7 +2040,7 @@ class Game {
         this.prefs.sensMult = clamp(this.prefs.sensMult * f, 0.3, 2.5);
         this.cam.sens = 0.0022 * this.prefs.sensMult;
         savePrefs(this.prefs);
-        this.hud.toast(`<span style="font-size:18px">Sensitivity ${this.prefs.sensMult.toFixed(2)}×</span>`, 0.9);
+        this.hud.toast(`<span style="font-size:18px">${this.prefs.language==='id'?'Sensitivitas':'Sensitivity'} ${this.prefs.sensMult.toFixed(2)}×</span>`, 0.9);
       }
     }
     if (inp.actionPressed('hookMode')) {
@@ -2003,7 +2052,7 @@ class Game {
       this.prefs.music = !this.prefs.music;
       this.audio.musicOn = this.prefs.music;
       savePrefs(this.prefs);
-      this.hud.toast(`<span style="font-size:18px">Soundtrack: ${this.audio.musicOn ? 'ON' : 'OFF'}</span>`, 0.9);
+      this.hud.toast(`<span style="font-size:18px">${toggle(this,'Soundtrack',this.audio.musicOn)}</span>`, 0.9);
     }
 
     if (dt > 0) {

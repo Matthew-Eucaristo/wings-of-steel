@@ -108,7 +108,7 @@ export class Theater {
     this.entry.classList.toggle('hidden', !ready);
     this.hint.classList.toggle('hidden', !ready);
     if (!ready) return;
-    const id = game.prefs.subtitles === 'id';
+    const id = game.prefs.language === 'id';
     const text = id ? 'Putar ulang' : 'Watch replay';
     this.entry.textContent = text.toUpperCase();
     this.hint.textContent =
@@ -160,7 +160,7 @@ export class Theater {
 
   open(d) {
     const { course, film, g } = d;
-    const id = (this.id = g.prefs.subtitles === 'id');
+    const id = (this.id = g.prefs.language === 'id');
     this.name.textContent = course.route.name;
     el('badge').lastElementChild.textContent = id ? 'Tayangan ulang' : 'Action replay';
     el('score').textContent = course.medal + '   /   ' + clockTime(course.result.score);

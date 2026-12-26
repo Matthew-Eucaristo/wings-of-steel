@@ -1,3 +1,4 @@
+import {guideKeys} from './locale/controls.js';
 import { FrameStats } from './frameBudget.js';
 import { SLING } from './physics/slingshot.ts';
 import { bodyLabel } from './combat/precision.ts';
@@ -10,6 +11,7 @@ import { clockTime } from './trials.js';
 import { CITY, sector, inSector } from './field.js';
 import { WALL_R, GAP_HALF } from './world.js';
 import { formatKey } from './util.js';
+import { ui, hudText } from './locale/interface.js';
 import { BOSS_HIT_CAP } from './titan.js';
 
 const $ = (id) => document.getElementById(id);
@@ -147,13 +149,19 @@ export class HUD {
     if (e.spearKeyAlert) e.spearKeyAlert.textContent = k('spear');
     if (e.cmdKeyHud) e.cmdKeyHud.textContent = k('command');
     if (e.struggleKey) e.struggleKey.textContent = k('reel');
-    if (e.rebound) e.rebound.textContent = `${k('reel')} · WALL-KICK`;
-    if (e.helpCloseHint) e.helpCloseHint.textContent = `[${k('help')}] Close`;
+    const id = this.game.prefs.language === 'id';
+    this._prev = {};
+    if (e.rebound) e.rebound.textContent = k('reel')+(id?' · TOLAK DINDING':' · WALL-KICK');
+    if (e.helpCloseHint) e.helpCloseHint.textContent = `[${k('help')}] ${id?'Tutup':'Close'}`;
 
+    for(const el of document.querySelectorAll('#guide [data-keys]')){
+      el.textContent=guideKeys(el.dataset.keys,k,id);
+    }
+    const sides=k('left')+' / '+k('right');
     $('radar-map-key').textContent=k('map');
     const helpItems = [
       [`<kbd>${k('hookL')}</kbd><kbd>${k('hookR')}</kbd> / <kbd>RMB</kbd>`, 'Left / Right / Dual Hooks'],
-      [`<kbd>${k('orbit')}</kbd> / <kbd>MMB</kbd>`, 'Hold to orbit · A / D choose side'],
+      [`<kbd>${k('orbit')}</kbd> / <kbd>MMB</kbd>`, id?'Tahan untuk orbit · '+sides+' pilih sisi':'Hold to orbit · '+sides+' choose side'],
       [`<kbd>${k('reel')}</kbd>`, 'Winch Reel / Jump / Wall-Kick'],
       [`<kbd>${k('boost')}</kbd>+<kbd>${k('forward')}${k('left')}${k('back')}${k('right')}</kbd>`, 'Momentum Boost & Steer'],
       [`<kbd>${k('back')}</kbd>+<kbd>${k('boost')}</kbd>`, 'Air Brake'],
@@ -169,18 +177,18 @@ export class HUD {
       [`<kbd>${k('interact')}</kbd>`, 'Mount / Dismount cannon'],
     ];
     if (e.helpGrid) {
-      e.helpGrid.innerHTML = helpItems.map(([keys, desc]) => `<div>${keys} ${desc}</div>`).join('');
+      e.helpGrid.innerHTML = helpItems.map(([keys, desc]) => `<div>${keys} ${ui(this.game,desc)}</div>`).join('');
     }
     const pauseBinds = $('pause-binds');
     if (pauseBinds) {
-      pauseBinds.innerHTML = helpItems.slice(0, 8).map(([keys, desc]) => `<div>${keys} ${desc}</div>`).join('');
+      pauseBinds.innerHTML = helpItems.slice(0, 8).map(([keys, desc]) => `<div>${keys} ${ui(this.game,desc)}</div>`).join('');
     }
   }
 
   setText(el, key, val) {
     if (el && this._prev[key] !== val) {
       this._prev[key] = val;
-      el.textContent = val;
+      el.textContent = hudText(this.game.prefs.language, key, val);
     }
   }
 
@@ -230,7 +238,7 @@ export class HUD {
     if (o.z > 1) return;
     const d = document.createElement('div');
     d.className = 'p ' + cls;
-    d.textContent = text;
+    d.textContent = ui(this.game,text);
     d.style.left = o.x + 'px';
     d.style.top = o.y + 'px';
     this.el.pops.appendChild(d);
@@ -246,7 +254,7 @@ export class HUD {
   }
 
   radio(msg, dur = 4.2) {
-    this.el.radio.textContent = msg;
+    this.el.radio.textContent = ui(this.game,msg);
     this.el.radio.classList.remove('hidden');
     this.radioT = dur;
   }
@@ -257,15 +265,27 @@ export class HUD {
       return;
     }
     this.el.upcards.innerHTML = choices
-      .map((c, idx) => `<div class="up-card"><b><kbd>${idx+1}</kbd> ${c.title}</b><small>${c.desc}</small></div>`)
+      .map((c, idx) => `<div class="up-card"><b><kbd>${idx+1}</kbd> ${ui(this.game,c.title)}</b><small>${ui(this.game,c.desc)}</small></div>`)
       .join('');
     this.el.upTimer.style.transform = 'scaleX(1)';
     this.el.upgrades.classList.remove('hidden');
   }
 
-  killFeed(html) {
+  // Keep pilot and room names as text even for events received from a relay.
+  killFeed(who, target, combo = 0, joined = false) {
     const d = document.createElement('div');
-    d.innerHTML = html;
+    const id = this.game.prefs.language==='id';
+    const author = document.createElement('b');
+    author.textContent = who;
+    const other = document.createElement('em');
+    const verb = joined ? (id?' masuk ke ruang ':' joined room ') : (id?' menumbangkan ':' eliminated ');
+    if (joined || !id) other.textContent = target;
+    else {
+      const i = target.lastIndexOf(' ');
+      other.textContent = i<0 ? target : ui(this.game,target.slice(0,i)) + target.slice(i);
+    }
+    d.append(author, verb, other);
+    if (combo >= 2) d.append(' · ' + combo + '×');
     this.el.killfeed.prepend(d);
     while (this.el.killfeed.children.length > 3) this.el.killfeed.lastChild.remove();
     setTimeout(() => d.remove(), 4300);
@@ -301,9 +321,9 @@ export class HUD {
         g.audio.dialogue.say('sidestep');
         g.stats.evadeWarning = g.audio.dialogue.key === 'sidestep';
       }
-      const binding = g.input.padActions.size ? 'LB + STICK' : key('boost') + ' + ' + key('left') + '/' + key('right');
+      const binding = g.input.usingPad ? 'LB + STICK' : key('boost') + ' + ' + key('left') + '/' + key('right');
       const attack = danger.attacker.state === 'reach' ? 'GRAB' : danger.attacker.state.toUpperCase();
-      this.setText(el.firstElementChild, 'incoming', (ready ? 'EVADE' : attack) + '  ·  ' + binding);
+      this.setText(el.firstElementChild, 'incoming', ui(g, ready ? 'EVADE' : attack) + '  ·  ' + binding);
       el.classList.toggle('open', ready);
       el.lastElementChild.style.transform = 'scaleX(' + Math.max(.02, danger.seconds/EVADE.warn) + ')';
       return;
@@ -312,7 +332,7 @@ export class HUD {
     const facing = _v.subVectors(closest.pos,p.pos).normalize().dot(g.cam.forward) > COUNTER.arc;
     const ready = p.combatStyle !== 'pistols' && p.blade > 0 && !g.cannon.mounted && !p.grabbedBy;
     const parry = facing && ready && seconds <= .22;
-    const label = parry ? 'PARRY  ·  LMB' : !facing ? 'BOULDER  ·  TURN' :
+    const label = parry ? g.input.usingPad?'PARRY  ·  X':'PARRY  ·  LMB' : !facing ? 'BOULDER  ·  TURN' :
       ready ? 'BOULDER  ·  GET READY' : 'BOULDER  ·  DODGE';
     el.classList.toggle('open', parry);
     this.setText(el.firstElementChild,'incoming',label);
@@ -340,7 +360,7 @@ export class HUD {
         }
         n++;
         const hot = th.active || th.windup > 0.72;
-        const label = { broadside:g.prefs.subtitles==='id'?'MERIAM!':'BROADSIDE!',swipe: 'SWIPE!', slam: 'GROUND SLAM!', throw: 'BOULDER!', grab: 'GRAB!', lunge: 'CHARGE!', leap: 'LEAP!' }[th.kind] || 'INCOMING!';
+        const label = { broadside:g.prefs.language==='id'?'MERIAM!':'BROADSIDE!',swipe: 'SWIPE!', slam: 'GROUND SLAM!', throw: 'BOULDER!', grab: 'GRAB!', lunge: 'CHARGE!', leap: 'LEAP!' }[th.kind] || 'INCOMING!';
         _v.copy(t.nape.c).project(g.cam.camera);
         const behind = _v.z > 1;
         let x = _v.x, y = _v.y;
@@ -359,7 +379,7 @@ export class HUD {
           el.style.transform = `rotate(${-a + Math.PI / 4}rad)`;
           el.firstChild.style.transform = '';
         }
-        el.lastChild.textContent = label;
+        el.lastChild.textContent = ui(g,label);
         el.style.display = 'block';
       }
     }
@@ -389,11 +409,24 @@ export class HUD {
     e.objm.style.left = sx + 'px';
     e.objm.style.top = (gate ? Math.max(96,sy - 36) : sy) + 'px';
     e.objm.classList.toggle('alert', !!(eng.pinned||eng.batteries?.priority?.danger));
-    this.setText(e.objtxt, 'objtxt', (lesson ? (g.prefs.subtitles === 'id' ? 'SASARAN ' : 'TARGET ') : op?.goal ? op.name.toUpperCase()+' · ' : beacon ? eng.signals.name.toUpperCase()+' LIGHT · ' : gate ? (eng.ringsCleared === 0 ? 'START ' : 'GATE ' + (eng.ringsCleared + 1) + ' · ') : eng.pinned ? 'CONVOY PINNED ' : 'CONVOY ') + dist + 'm');
+    const id = g.prefs.language==='id';
+    const origin = lesson ? (id?'SASARAN ':'TARGET ') :
+      op?.goal ? ui(g,op.name).toUpperCase()+' · ' :
+      beacon ? (id?'SUAR '+ui(g,eng.signals.name).toUpperCase():eng.signals.name.toUpperCase()+' LIGHT')+' · ' :
+      gate ? eng.ringsCleared===0 ? (id?'MULAI ':'START ') : (id?'GERBANG ':'GATE ')+(eng.ringsCleared+1)+' · ' :
+      eng.pinned ? (id?'KONVOI TERKEPUNG ':'CONVOY PINNED ') : (id?'KONVOI ':'CONVOY ');
+    this.setText(e.objtxt,'objtxt',origin+dist+'m');
   }
 
   toast(text, dur = 1.6) {
-    this.el.toast.innerHTML = text;
+    this.el.toast.innerHTML = ui(this.game,text);
+    if (this.game.prefs.language==='id' && this.el.toast.childElementCount) {
+      // Keep all markup and style from the existing game event. Translate
+      // only recognised literal text nodes, never user-provided HTML.
+      const walker=document.createTreeWalker(this.el.toast,NodeFilter.SHOW_TEXT);
+      let node;
+      while((node=walker.nextNode()))node.data=ui(this.game,node.data);
+    }
     this.el.toast.style.opacity = 1;
     this.toastT = dur;
   }
@@ -402,7 +435,7 @@ export class HUD {
     const b = this.game.prefs?.binds || {};
     const map = {
       'no-anchor': 'No anchor surface in range',
-      blades: `Blades shattered! Press [${formatKey(b.reloadBlade)}] to swap`,
+      blades: this.game.prefs.language==='id' ? `Bilah patah! Tekan [${formatKey(b.reloadBlade)}] untuk mengganti` : `Blades shattered! Press [${formatKey(b.reloadBlade)}] to swap`,
       swap: '',
       lowgas: 'LOW GAS PRESSURE',
     };
@@ -410,7 +443,7 @@ export class HUD {
   }
 
   resupply(name) {
-    if (this.resT <= 0) this.toast(`<span style="font-size:18px;color:#9effc4">RESUPPLIED — ${name}</span>`, 0.8);
+    if (this.resT <= 0) this.toast(`<span style="font-size:18px;color:#9effc4">${this.game.prefs.language==='id'?'BEKAL TERISI · ':'RESUPPLIED — '}${ui(this.game,name)}</span>`, 0.8);
     this.resT = 0.7;
   }
 
@@ -418,7 +451,7 @@ export class HUD {
 
   combo(n) {
     if (n >= 2) {
-      this.el.combo.textContent = `${n}× STREAK`;
+      this.el.combo.textContent = `${n}× ${this.game.prefs.language==='id'?'KOMBO':'STREAK'}`;
       this.el.combo.style.opacity = 1;
       this.comboT = 3.2;
     }
@@ -654,7 +687,7 @@ export class HUD {
     e.injury.classList.toggle('hidden', !wound);
     if(wound) {
       const penalty = wound === 'chest' ? ' ↑' : ' ↓';
-      this.setText(e.injury.firstElementChild, 'injury', TRAUMA[wound].label + penalty);
+      this.setText(e.injury.firstElementChild, 'injury', ui(g,TRAUMA[wound].label) + penalty);
       this.setWidth(e.injury.lastElementChild, 'recovery', Math.round(100*p.injuries[wound]));
     }
     this.setText(e.viewbadge, 'vbadge', g.cam.fp ? '1ST' : '3RD');
@@ -703,6 +736,7 @@ export class HUD {
     }
 
     const trial = eng?.trial;
+    const retryKey = trial && (g.input.usingPad?'R3':formatKey(b.retryTrial));
     e.trial.classList.toggle('hidden', !trial);
     e.squadBox.classList.toggle('hidden', !!eng.dispatch || !!trial || !sq || g.net.active || !!g.story.school);
     const rival = !!trial && !trial.bladesOnly;
@@ -723,19 +757,19 @@ export class HUD {
       this.setText(e.trialLabel,'trialLabel',phase+'  ·  CUTS ×'+trial.crosses);
       this.setText(e.trialTime,'trialTime',clockTime(trial.result?.score ?? trial.time));
       this.setText(e.trialBest,'trialBest',clockTime(trial.record?.score));
-      this.setText(e.trialRetry,'trialRetry',`[${formatKey(b.retryTrial)}] Retry  ·  Gold ${trial.route.gold}s`);
+      this.setText(e.trialRetry,'trialRetry',`[${retryKey}] Retry  ·  Gold ${trial.route.gold}s`);
     } else if (trial?.kind==='nape') {
       const phase=trial.finished ? trial.medal : trial.started ? 'NAPE RUN' : 'READY';
       this.setText(e.trialLabel,'trialLabel',phase+'  ·  '+trial.index+'/5');
       this.setText(e.trialTime,'trialTime',clockTime(trial.result?.score ?? trial.time));
       this.setText(e.trialBest,'trialBest',clockTime(trial.record?.score));
-      this.setText(e.trialRetry,'trialRetry',`[${formatKey(b.retryTrial)}] Retry   ·   Chain ×${p.run.best}   ·   ${p.run.perfects} perfect`);
+      this.setText(e.trialRetry,'trialRetry',`[${retryKey}] Retry   ·   Chain ×${p.run.best}   ·   ${p.run.perfects} perfect`);
     } else if (trial) {
       const label=trial.finished ? trial.medal : trial.index ? 'IN FLIGHT' : 'READY';
       this.setText(e.trialLabel, 'trialLabel',label+'  ·  '+trial.index+'/'+trial.points.length);
       this.setText(e.trialTime,'trialTime',clockTime(trial.time));
       this.setText(e.trialBest,'trialBest',clockTime(trial.record?.time));
-      this.setText(e.trialRetry,'trialRetry',`[${formatKey(b.retryTrial)}]  Restart   ·   Gold ${trial.route.gold}s`);
+      this.setText(e.trialRetry,'trialRetry',`[${retryKey}]  Restart   ·   Gold ${trial.route.gold}s`);
     } else if (sq && !eng.dispatch) {
       const cd = sq.cmdCD;
       const hasTgt = !!(p.lock || p.aim?.collider?.owner?.alive);
@@ -790,7 +824,7 @@ export class HUD {
     }
 
     const focus = p.hookMode === 'focus';
-    this.setText(e.hmode, 'hmode', `${focus ? 'FOCUS' : 'SMART'} [${formatKey(b.hookMode)}]`);
+    this.setText(e.hmode, 'hmode', `${ui(g,focus ? 'FOCUS' : 'SMART')} [${formatKey(b.hookMode)}]`);
     e.hmode.classList.toggle('focus', focus);
     e.hmode.classList.toggle('auto', !focus);
 
@@ -814,8 +848,8 @@ export class HUD {
         if (g.input.action(action)) key += (key ? ' + ' : '') + (pad.has(action) ? trigger : formatKey(b[action]));
       }
       const perfect = launched ? p.slingGold : sling.swing.gold > 0;
-      const label = launched ? (perfect ? 'PERFECT SLING' : 'SLINGSHOT') + '  +' + Math.round(p.slingDelta) + ' m/s' :
-        'RELEASE  ' + key;
+      const label = launched ? ui(g,perfect ? 'PERFECT SLING' : 'SLINGSHOT') + '  +' + Math.round(p.slingDelta) + ' m/s' :
+        ui(g,'RELEASE')+'  ' + key;
       this.setText(e.slingText, 'sling', label);
       e.sling.classList.toggle('gold', perfect);
       e.sling.classList.toggle('launched', launched);
@@ -897,8 +931,8 @@ export class HUD {
       e.link.style.setProperty('--left', String(follow ? run.returnT/ORBIT.returnWindow : run.time/ORBIT.linkWindow));
       e.link.classList.toggle('edge-link',edge);
       e.link.style.setProperty('--angle', Math.atan2(dy,dx)+'rad');
-      const move=follow ? 'CROSS CUT' : 'CHAIN ×'+(run.chain+1);
-      const key=g.input.padActions.size ? 'L3' : formatKey(b.orbit);
+      const move=follow ? ui(g,'CROSS CUT') : (g.prefs.language==='id'?'KOMBO ×':'CHAIN ×')+(run.chain+1);
+      const key=g.input.usingPad ? 'L3' : formatKey(b.orbit);
       this.setText(e.linkText,'linkText',`[${key}] ${move}  ·  ${Math.round(p.pos.distanceTo(next.nape.c))} m`);
     }
     if (p.lock && p.lock !== next && !p.dead && !mountedCannon && !aimed && !p.nearPart) {
@@ -914,7 +948,7 @@ export class HUD {
         const guarded = p.lock.guardT > 0;
         const active=!!run.target;
         const exposed=bladeAccess(p.lock,p.pos);
-        const orbitKey=g.input.padActions.size ? 'L3' : formatKey(b.orbit);
+        const orbitKey=g.input.usingPad ? 'L3' : formatKey(b.orbit);
         const inReach=p.pos.distanceToSquared(p.lock.nape.c) <= ORBIT.reach**2;
         e.lock.classList.toggle('bank',active);
         e.lock.classList.toggle('sweet',run.sweet);
@@ -923,7 +957,7 @@ export class HUD {
           e.arc.style.transform=run.side<0?'scaleX(-1)':'';
         }
         const weak = p.canExecute && !p.execLethal && !p.lock.isBoss;
-        const attack=g.input.padActions.size || g.input.padSlash ? '[X]':'[LMB]';
+        const attack=g.input.usingPad || g.input.padSlash ? '[X]':'[LMB]';
         e.lock.classList.toggle('exec', !armored && p.canExecute && !weak && (!active || run.ready));
         e.lock.classList.toggle('weak', !armored && weak);
         this.setText(
@@ -996,7 +1030,7 @@ export class HUD {
     this.setText(
       e.left,
       'left',
-      g.story.school ? '' : g.net.active ? g.net.roomCode+'  ·  '+(g.net.peers.size+1)+' ONLINE'+ (g.net.dueling ? '' : '  ·  '+aliveCount+' TARGETS LEFT')
+      g.story.school ? '' : g.net.active ? g.net.roomCode+'  ·  '+(g.net.peers.size+1)+ui(g,' ONLINE')+ (g.net.dueling ? '' : '  ·  '+aliveCount+ui(g,' TARGETS LEFT'))
         : g.mode === 'training'
         ? (trial?.finished ? 'RUN COMPLETE' : '')
         : eng?.dispatch ? eng.dispatch.status

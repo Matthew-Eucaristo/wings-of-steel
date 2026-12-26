@@ -1,3 +1,4 @@
+import { ui } from './locale/interface.js';
 import { Dispatch } from './air/dispatch.js';
 import { Pacer } from './entities/pacer.js';
 import { CrownDuel } from './crownDuel.js';
@@ -360,7 +361,7 @@ export class Engineers {
       if (course.finished) {
         course.save(g.prefs);
         g.audio.samples?.play('bell',null,1.4);
-        g.hud.toast(course.medal+' · '+clockTime(course.time)+(course.improved ? '<br><span style="font-size:17px">NEW PERSONAL BEST</span>' : ''), 3);
+        g.hud.toast(ui(g,course.medal)+' · '+clockTime(course.time)+(course.improved ? '<br><span style="font-size:17px">NEW PERSONAL BEST</span>' : ''), 3);
       } else {
         this.rings[course.index].mesh.material = getEngMats().ringGoal;
         const d=course.difference;
@@ -464,7 +465,7 @@ export class Engineers {
           if(this.winches && !this.winches.ready)g.hud.radio('DAX · We need both wheels wound. Hook and reel the gold rings above the gate!');
           else {
             g.hud.radio('DAX · At the gate. Keep them off us!');
-            document.getElementById('obj').textContent = 'Protect the gate. Stay within 32 m to speed up repairs.';
+            document.getElementById('obj').textContent = ui(g,'Protect the gate. Stay within 32 m to speed up repairs.');
           }
         }
         this.walkT += dt * Math.min(17,moveSpd*2.2);

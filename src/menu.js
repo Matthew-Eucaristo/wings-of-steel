@@ -1,3 +1,4 @@
+import { ui } from './locale/interface.js';
 import {
   createElement,
   Swords,
@@ -34,6 +35,7 @@ export function bindMenu(game) {
   const sound = document.getElementById('sound');
   const screen = document.getElementById('fullscreen');
   function label(el, name, glyph) {
+    name = ui(game,name);
     if (el.title === name) return;
     el.setAttribute('aria-label', name);
     el.title = name;
@@ -130,7 +132,7 @@ export function bindMenu(game) {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       buttons[(current + (e.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length].focus();
-    } else if (e.key === 'Enter' && !e.repeat && ![sound, screen].includes(document.activeElement)) {
+    } else if (e.key === 'Enter' && !e.repeat && !document.activeElement.closest('#utilities')) {
       e.preventDefault();
       (buttons[current] || buttons[0]).click();
     }

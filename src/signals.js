@@ -1,3 +1,5 @@
+import { ui } from './locale/interface.js';
+import { objective } from './locale/mission.js';
 // The beacons belong to the aqueduct campaign. They have no update or draw
 // cost in other missions. A pass across the roof is enough, even if the player
 // has sufficient speed to cross the entire capture volume in one frame.
@@ -209,12 +211,14 @@ export class SignalTowers extends BeaconRun {
     g.audio.samples?.play('bell', null, 2.3);
     g.audio.dialogue?.say(captions[i], true);
     g.hud.toast(
+      g.prefs?.language === 'id' ?
+      'MENARA '+ui(g,towerNames[i]).toUpperCase()+' MENYALA<br><span style="font-size:17px">Bekal terisi'+(down?' · '+down+' terhuyung':'')+'</span>' :
       towerNames[i].toUpperCase() +
         ' LIT<br><span style="font-size:17px">Resupplied' +
         (down ? ' · ' + down + ' staggered' : '') +
         '</span>',
       2.3,
     );
-    document.getElementById('obj').textContent = this.objective;
+    document.getElementById('obj').textContent = objective(g,this);
   }
 }

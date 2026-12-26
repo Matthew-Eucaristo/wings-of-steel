@@ -206,7 +206,7 @@
       <button id="openguide">Field Guide</button>
     </nav>
   </div>
-  <div id="utilities"><button id="sound"></button><button id="fullscreen"></button></div>
+  <div id="utilities"><button type="button" id="switch-language" title="Ganti ke bahasa Indonesia" lang="id">ID</button><button id="sound"></button><button id="fullscreen"></button></div>
   <footer id="foot"><span><kbd>↑</kbd><kbd>↓</kbd> Navigate</span><span><kbd>Enter</kbd> Select</span><small id="bestbanner"></small><small id="loading">Preparing Halvard…</small></footer>
 </div>
 
@@ -417,6 +417,13 @@
 
     <div class="tab-pane active" data-pane="gameplay">
       <div class="set-row">
+        <label id="language-label">Interface language</label>
+        <div class="seg-btns" id="ui-options" role="group" aria-labelledby="language-label">
+          <button type="button" data-ui-language="en" lang="en">English</button>
+          <button type="button" data-ui-language="id" lang="id">Indonesia</button>
+        </div>
+      </div>
+      <div class="set-row">
         <label>Mouse Sensitivity <b id="sens-val">1.00×</b></label>
         <input id="sens-range" type="range" min="0.3" max="2.5" step="0.05" value="1" />
       </div>
@@ -443,7 +450,7 @@
         <label id="sub-label">Dialogue subtitles · Takarir dialog</label>
         <div class="seg-btns" id="subtitle-options" role="group" aria-labelledby="sub-label">
           <button type="button" data-language="off">OFF</button>
-          <button type="button" data-language="en">English</button>
+          <button type="button" data-language="en" lang="en">English</button>
           <button type="button" data-language="id" lang="id">Indonesia</button>
         </div>
       </div>
@@ -507,19 +514,19 @@
     <div class="guide-grid">
       <div class="guide-col">
         <h3>ODM GRAPPLING</h3>
-        <p>Your steel cables are your primary engine. Anchor high onto eaves, clocktowers, or trees with <b>Q / E</b> for pendulum swings, or hold <b>Right-Click</b> for twin-cable pull.</p>
-        <p>Hold <b>Space</b> to reel in. On the upswing, let go of all hooks at the gold <b>RELEASE</b> cue. A perfect slingshot restores 4 gas and resets boost. Toggle <b>F</b> for Focus. Aim at legs to bring a giant down or at arms to break a grab. Spears fly unguided in Focus.</p>
+        <p>Your steel cables are your primary engine. Anchor high onto eaves, clocktowers, or trees with <b data-keys="hookL hookR">Q / E</b> for pendulum swings, or hold <b>Right-Click</b> for twin-cable pull.</p>
+        <p>Hold <b data-keys="reel">Space</b> to reel in. On the upswing, let go of all hooks at the gold <b>RELEASE</b> cue. A perfect slingshot restores 4 gas and resets boost. Toggle <b data-keys="hookMode">F</b> for Focus. Aim at legs to bring a giant down or at arms to break a grab. Spears fly unguided in Focus.</p>
       </div>
       <div class="guide-col">
         <h3>MOMENTUM BOOST</h3>
-        <p>Gas Boost (<b>Shift + WASD</b>) amplifies your existing swing speed and smoothly curves your trajectory toward where you steer.</p>
-        <p>Hold <b>S + Shift</b> to air-brake. Tap <b>Shift + A or D</b> on the gold EVADE cue to dodge a blow. Strike back as the attacker stumbles.</p>
+        <p>Gas Boost (<b data-keys="boost forward left back right">Shift + WASD</b>) amplifies your existing swing speed and smoothly curves your trajectory toward where you steer.</p>
+        <p>Hold <b data-keys="back boost">S + Shift</b> to air-brake. Tap <b data-keys="boost left right">Shift + A or D</b> on the gold EVADE cue to dodge a blow. Strike back as the attacker stumbles.</p>
       </div>
       <div class="guide-col">
         <h3>COMBAT &amp; SQUAD</h3>
-        <p>Aim at a Titan and hold <b>Z or Middle Mouse</b> to circle its shoulders. Start with A / D to choose a side. Hold Space for a tighter arc. Slash from behind when <b>EXECUTE</b> lights up. A fast gold cut refunds gas and dash. Release and press Z again to chain kills. When armor breaks, re-hook at the blue marker and slash for a <b>CROSS CUT</b>.</p>
+        <p>Aim at a Titan and hold <b data-keys="orbit middle">Z or Middle Mouse</b> to circle its shoulders. Choose a side with <b data-keys="left right">A / D</b>. Tighten your arc with <b data-keys="reel">Space</b>. Slash from behind when <b>EXECUTE</b> lights up. A fast gold cut refunds gas and dash. Release and press <b data-keys="orbit">Z</b> again to chain kills. When armor breaks, re-hook at the blue marker and slash for a <b>CROSS CUT</b>.</p>
         <p>Strike toward another attacker to knock it down. A <b>TOPPLED</b> foe drops its guard and gives you more time to chain. Stone towers stop the fall.</p>
-        <p>Face an incoming rock and tap <b>Left-Click</b> on PARRY to send it back. Mark a Titan with <b>T</b> for squad and cannon support. Use <b>X</b> to fire a Thunder Spear, then tap again to detonate.</p>
+        <p>Face an incoming rock and tap <b>Left-Click</b> on PARRY to send it back. Mark a Titan with <b data-keys="command">T</b> for squad and cannon support. Use <b data-keys="spear">X</b> to fire a Thunder Spear, then tap again to detonate.</p>
       </div>
     </div>
     <div class="btns">

@@ -1,3 +1,4 @@
+import { winchText } from './locale/mission.js';
 import * as THREE from 'three';
 import { Masonry } from './district.js';
 import { createRayHit } from './collision.js';
@@ -187,7 +188,10 @@ export class Windlasses extends GateDrive {
       game.vfx.sparks(this.link.point, 6);
       this.clank = 0.19;
     }
-    const next = this.link
+    this.prompt(game);
+  }
+  prompt(game) {
+    const next = game.prefs.language==='id' ? winchText(this,formatKey(game.prefs.binds.reel)) : this.link
       ? 'Hold ' + formatKey(game.prefs.binds.reel) + ' to pull · ' + Math.floor(100 * this.link.travel) + '%'
       : this.ready
         ? 'Both winches locked. Protect the engineers.'
