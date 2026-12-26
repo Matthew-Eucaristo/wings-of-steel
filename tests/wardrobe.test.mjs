@@ -94,3 +94,41 @@ test('garment clears the tank across a rotated turntable and resets after a tele
     assert.ok(cape.geometry.attributes.normal.array.every(Number.isFinite));
   }
 });
+
+test('a 43 m/s orbit, reverse, roll and hard stop keep the hem behind the shoulder seam', () => {
+  const p = new Vector3(),
+    v = new Vector3(),
+    world = new Matrix4(),
+    spin = new Matrix4(),
+    lean = new Matrix4();
+  for (const coarse of [false, true])
+    for (const hz of [24, 60, 144]) {
+      const cape = new Cape(coarse),
+        c = cape.columns;
+      for (let i = 0; i < 2 * hz; i++) {
+        const t = i / hz;
+        const yaw = t < 1 ? t * Math.PI * 2 : Math.PI * (1 - Math.exp(-14 * (t - 1)));
+        const rolling = t < 0.86;
+        world
+          .makeRotationY(yaw)
+          .multiply(lean.makeRotationX(rolling ? 1.01 : 0))
+          .multiply(spin.makeRotationZ(rolling ? t * 7.3 : 0));
+        v.set(Math.sin(yaw), 0, Math.cos(yaw)).multiplyScalar(rolling ? 43 : 0);
+        p.addScaledVector(v, 1 / hz);
+        world.setPosition(p);
+        cape.update(world, 1 / hz, t, v, i === 0, false);
+        let maxSpan = 0,
+          forward = 0;
+        for (let j = c; j < cape.nodes.length; j++) {
+          const node = cape.nodes[j];
+          const anchor = cape.nodes[j % c];
+          maxSpan = Math.max(maxSpan, node.distanceTo(anchor));
+          forward = Math.max(forward, node.z + envelope(node.y));
+        }
+        assert.ok(maxSpan < 1.23);
+        assert.ok(forward <= 0.0001);
+      }
+      const mid = cape.nodes[(cape.rows - 1) * c + (c - 1) / 2];
+      assert.ok(Math.abs(mid.x) < 0.12 && mid.y < -0.25);
+    }
+});

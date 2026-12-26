@@ -1,14 +1,19 @@
 import * as T from 'three';
 
 const delta = new T.Vector3();
-const local = new T.Vector3();
 const origin = new T.Vector3();
 const previous = new T.Vector3();
 const push = new T.Vector3();
 const inverse = new T.Matrix4();
-const align = new T.Matrix4();
+const angular = new T.Quaternion(),
+  pose = new T.Quaternion(),
+  last = new T.Quaternion();
+const velocityDelta = new T.Vector3();
+const still = new T.Vector3();
+const down = new T.Vector3(0, -1, 0);
+const windLocal = new T.Vector3();
 const stepMax = 1 / 100;
-const falloff = 1.75;
+const falloff = 5.65;
 const widthAt = (v) => 0.417 + 0.188 * v;
 const length = 1.19;
 const fold = (v, u) => 0.028 * Math.cos((u - 0.5) * Math.PI * 6) * (0.48 + 0.52 * v);
@@ -27,13 +32,21 @@ export class Cape {
     this.columns = coarse ? 5 : 11;
     this.rows = coarse ? 6 : 12;
     this.coarse = coarse;
+    // Integrate in shoulder space. Large translations and an uncapped
+    // camera turn should never be injected as displacement at one seam.
+    this.nodes = [];
     this.points = [];
+    this.lastVelocity = new T.Vector3();
+    this.links = [];
+    this.fraction = [];
+    this.dy = length / (this.rows - 1);
     this.prior = [];
     this.matrix = new T.Matrix4();
     this.rest = [];
     this.geometry = new T.PlaneGeometry(0.62, length, this.columns - 1, this.rows - 1);
     this.geometry.attributes.position.setUsage(T.DynamicDrawUsage);
     for (let i = 0; i < this.columns * this.rows; i++) {
+      this.nodes.push(new T.Vector3());
       this.points.push(new T.Vector3());
       this.prior.push(new T.Vector3());
       this.rest.push(
@@ -44,11 +57,17 @@ export class Cape {
         ),
       );
     }
+    for (let j = 0; j < this.rows; j++) {
+      const f = j / (this.rows - 1);
+      const dx = (widthAt(f) * 1.065) / (this.columns - 1);
+      this.fraction.push(f);
+      this.links.push({ dx, diag: Math.hypot(dx, this.dy) });
+    }
     this.visibleLast = false;
   }
   link(i, j, rest, weight = 1) {
-    const a = this.points[i],
-      b = this.points[j];
+    const a = this.nodes[i],
+      b = this.nodes[j];
     delta.subVectors(b, a);
     const d = delta.length();
     if (d < 1e-7) return;
@@ -67,53 +86,64 @@ export class Cape {
     previous.setFromMatrixPosition(this.matrix);
     const teleport = origin.distanceToSquared(previous) > 16;
     inverse.copy(world).invert();
-    if (reset || teleport || !this.visibleLast) {
-      for (let i = 0; i < n; i++) {
-        this.points[i].copy(this.rest[i]).applyMatrix4(world);
-        this.prior[i].copy(this.points[i]);
-      }
-      this.lastStep = 0;
-    } else if (showcase) {
-      // Rotate the simulation with the turntable, without injecting a gust.
-      align.copy(world).multiply(this.matrix.invert());
-      for (let i = 0; i < n; i++) {
-        this.points[i].applyMatrix4(align);
-        this.prior[i].applyMatrix4(align);
-      }
-    }
-    this.matrix.copy(world);
-    this.visibleLast = true;
+    const restart = reset || teleport || !this.visibleLast;
     const elapsed = Math.min(0.05, Math.max(0, dt));
     const steps = Math.ceil(elapsed / stepMax);
     const h = steps ? elapsed / steps : 0;
-    const dy = length / (R - 1);
-    const drag = Math.exp(-h * falloff);
+    if (restart) {
+      for (let i = 0; i < n; i++) {
+        this.nodes[i].copy(this.rest[i]);
+        this.prior[i].copy(this.rest[i]);
+      }
+      this.lastStep = 0;
+    }
     const speed = velocity?.length?.() || 0;
-    const wind = (showcase ? 1.5 : 4.5) + speed * 0.11;
-    push.set(0, 0, -1).transformDirection(world).multiplyScalar(wind);
-    if (velocity) push.addScaledVector(velocity, -1.48);
-    push.y -= 11.8;
+    const wind = (showcase ? 1.5 : 3.2) + speed * 0.17;
+    pose.setFromRotationMatrix(inverse);
+    push.copy(down).applyQuaternion(pose).multiplyScalar(11.8);
+    push.z -= wind;
+    const travel = velocity || still;
+    if (!showcase) {
+      windLocal.copy(travel).applyQuaternion(pose).multiplyScalar(-1.55);
+      // Avoid pushing the upper seam forward through the harness on a dive.
+      windLocal.z = Math.min(0, windLocal.z);
+      push.add(windLocal);
+    }
+    let turn = 0,
+      roll = 0;
+    if (!showcase && !restart && elapsed > 0) {
+      last.setFromRotationMatrix(this.matrix);
+      angular.multiplyQuaternions(pose, last).normalize();
+      const rate = (angular.w < 0 ? -2 : 2) / elapsed;
+      turn = T.MathUtils.clamp(angular.y * rate, -9, 9);
+      roll = T.MathUtils.clamp(angular.z * rate, -9, 9);
+      velocityDelta.subVectors(this.lastVelocity, travel).applyQuaternion(pose);
+      velocityDelta.multiplyScalar(0.18 / Math.max(1 / 90, elapsed)).clampLength(0, 44);
+      push.add(velocityDelta);
+    }
+    this.lastVelocity.copy(travel);
+    this.matrix.copy(world);
+    this.visibleLast = true;
+    const dy = this.dy;
+    const drag = Math.exp(-h * (falloff + Math.min(4, speed * 0.08)));
+    const passes = this.coarse ? 2 : 3;
     for (let sub = 0; sub < steps; sub++) {
       const decay = this.lastStep > 0 ? drag * Math.min(3, h / this.lastStep) : 0;
       this.lastStep = h;
-      for (let i = 0; i < C; i++) {
-        this.points[i].copy(this.rest[i]).applyMatrix4(world);
-        this.prior[i].copy(this.points[i]);
-      }
       for (let i = C; i < n; i++) {
-        const p = this.points[i];
+        const p = this.nodes[i];
         delta.subVectors(p, this.prior[i]).multiplyScalar(decay);
         this.prior[i].copy(p);
         const phase = time * 7.1 - (i / C) * 1.25 + (i % C) * 0.55;
+        const edge = (i % C) / (C - 1) - 0.5;
         p.add(delta).addScaledVector(push, h * h);
-        p.x += Math.sin(phase) * h * h * wind;
+        p.x += (Math.sin(phase) * wind - 0.97 * turn + 0.67 * roll) * h * h;
         p.z += Math.cos(phase * 1.36) * h * h * wind;
+        p.y += (roll * edge * 2.5 + Math.sin(phase * 0.7) * wind * 0.44) * h * h;
       }
-      for (let pass = 0; pass < (this.coarse ? 2 : 4); pass++) {
+      for (let pass = 0; pass < passes; pass++) {
         for (let row = 0; row < R; row++) {
-          const v = row / (R - 1),
-            dx = (widthAt(v) * 1.065) / (C - 1);
-          const diag = Math.hypot(dx, dy);
+          const { dx, diag } = this.links[row];
           for (let col = 0; col < C; col++) {
             const i = row * C + col;
             if (row > 0 && col < C - 1) this.link(i, i + 1, dx);
@@ -125,26 +155,36 @@ export class Cape {
             if (row && col + 2 < C) this.link(i, i + 2, 2 * dx, 0.32);
           }
         }
-        for (let i = C; i < n; i++) {
-          const p = this.points[i],
-            v = Math.floor(i / C) / (R - 1);
-          local.copy(p).applyMatrix4(inverse);
-          const edge = Math.abs(local.x);
-          if (edge < 0.37 && local.y > -0.43) {
-            local.z = Math.min(local.z, -envelope(local.y));
+        for (let row = 1; row < R; row++) {
+          const v = this.fraction[row];
+          const stiff = (showcase ? 0.0018 : 0.00078) * (1 - 0.78 * v) * Math.min(1, h * 120);
+          const maxSwing = v * 0.6;
+          for (let col = 0; col < C; col++) {
+            const i = row * C + col;
+            const p = this.nodes[i],
+              rest = this.rest[i];
+            p.x = rest.x + T.MathUtils.clamp((p.x - rest.x) * (1 - stiff), -maxSwing, maxSwing);
+            p.y = Math.min(p.y, 0.5 + v * 0.26);
+            p.z += (rest.z - p.z) * stiff;
+            // Pressure at the waist is continuous, including near the
+            // corners of the gas tanks. The tail can lift on a fast dive.
+            p.z = Math.min(p.z, -envelope(p.y));
+            // Tether each row directly to its corresponding shoulder knot.
+            // This bounds stretch after a large impulse even at low rates.
+            const anchor = this.nodes[col],
+              limit = length * v * 1.028;
+            delta.subVectors(p, anchor);
+            if (delta.lengthSq() > limit * limit) {
+              p.copy(anchor).addScaledVector(delta, limit / delta.length());
+              p.z = Math.min(p.z, -envelope(p.y));
+            }
           }
-          // Mild shape retention prevents folds inverting on a spin or when
-          // the player abruptly reverses a high-speed line.
-          const stiff = (showcase ? 0.0018 : 0.00052) * (1 - 0.86 * v) * Math.min(1, h * 120);
-          local.x += (this.rest[i].x - local.x) * stiff;
-          local.z += (this.rest[i].z - local.z) * stiff;
-          p.copy(local).applyMatrix4(world);
         }
       }
     }
     const pos = this.geometry.attributes.position;
     for (let i = 0; i < n; i++) {
-      const p = this.points[i];
+      const p = this.points[i].copy(this.nodes[i]).applyMatrix4(world);
       pos.setXYZ(i, p.x, p.y, p.z);
     }
     pos.needsUpdate = true;
