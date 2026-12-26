@@ -248,3 +248,36 @@ test('projectiles pass their heading to the latched target and radial force to o
   assert.equal(blastDirection(blast, blast, null, false, out).length(), 0);
   assert.equal(shot.x, -54);
 });
+
+test('a falling body folds long arms without levering its head into the air', () => {
+  const d = new Vector3();
+  const point = new Vector3();
+  const tip = new Vector3();
+  for (const hz of [24, 60, 144]) {
+    for (let i = 0; i < 18; i++) {
+      const t = rig(0.73 + i * 0.09);
+      t.seed = i * 931;
+      t.root.rotation.y = -1.7;
+      t.prop.arm = 1.34;
+      t.prop.girth = 1.28;
+      const a = (i * Math.PI) / 9;
+      for (let k = 0; k < 2; k++) {
+        t.shoulders[k].rotation.set(1.2, 0.48, (1 - 2 * k) * 0.36);
+        t.elbows[k].position.y *= t.prop.arm;
+        t.wrists[k].position.y *= t.prop.arm;
+      }
+      initTitanRagdoll(t, d.set(Math.sin(a), 0, Math.cos(a)));
+      for (let j = 0; j < 4 * hz && !t.ragdoll.settled; j++) stepTitanRagdoll(t, 1 / hz);
+      assert.ok(t.ragdoll.settled && t.landings === 1);
+      assert.ok(t.head.getWorldPosition(point).y < 0.26 * t.height);
+      for (let k = 0; k < 2; k++) {
+        const mid = t.elbows[k].getWorldPosition(point);
+        t.wrists[k].localToWorld(tip.set(0, -0.6, 0));
+        assert.ok(mid.y >= 0.35 * t.s);
+        assert.ok(tip.y >= 0.27 * t.s && tip.y < 0.6 * t.s);
+        const original = (1.85 * t.prop.arm + 0.6) * t.s;
+        assert.ok(Math.abs(mid.distanceTo(tip) - original) < 1e-6);
+      }
+    }
+  }
+});
