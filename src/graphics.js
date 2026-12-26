@@ -2,6 +2,7 @@ import { FRAME_TARGETS } from './frameBudget.js';
 export const defaults = {
   aa: 'fxaa',
   ao: 'ssao',
+  airDetail: 'balanced',
   reflections: true,
   indirect: true,
   rooms: true,
@@ -61,6 +62,14 @@ const options = [
   ['indirect', 'Indirect light · probe grid'],
   ['rooms', 'Window interiors'],
   ['mist', 'Volumetric fog'],
+  [
+    'airDetail',
+    'Fog & SSAO detail',
+    [
+      ['balanced', 'Balanced'],
+      ['native', 'Native'],
+    ],
+  ],
   ['bloom', 'Bloom'],
   ['motion', 'Speed blur & lens effects'],
   ['reflections', 'Screen-space reflections'],
@@ -98,7 +107,7 @@ export function bindGraphics(game, save) {
       input.disabled =
         (id === 'targetFPS' && !prefs.dynamicScale) ||
         (prefs.quality === 0 &&
-          ['ao', 'mist', 'reflections', 'rooms', 'indirect', 'shadows', 'bloom'].includes(id));
+          ['ao', 'airDetail', 'mist', 'reflections', 'rooms', 'indirect', 'shadows', 'bloom'].includes(id));
     }
     document.getElementById('quality-note').textContent =
       prefs.quality === 0

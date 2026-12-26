@@ -15,6 +15,7 @@ function releaseStorage(game) {
   const { post, world } = game;
   const ao = post.air.gtao;
   const targets = [
+    post.air.field,
     post.composer.renderTarget1,
     post.composer.renderTarget2,
     post.smaa.edgesRT,

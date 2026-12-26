@@ -628,12 +628,18 @@ const lighting = await run(`(() => {
   __fresh('training');
   for(const [weather,quality,aa,scale] of [['storm',2,'smaa',.8],['dawn',1,'off',.8],['moon',0,'smaa',.65],['dusk',2,'fxaa',1]]) {
     g.prefs.aa = aa; g.prefs.scale = scale;
+    g.prefs.airDetail = weather==='dawn' ? 'native' : 'balanced';
     g.prefs.ao = weather==='storm' ? 'gtao' : weather==='dawn' ? 'off' : 'ssao';
     g.setQuality(quality,false);
     w.applyAtmosphere(weather);
     const r = __frames(2);
     results.push({
       weather, lum:r.minAvg,
+      air: quality===0 || (weather==='dawn'
+        ? !g.post.air.uniforms.reduced.value
+        : g.post.air.uniforms.reduced.value &&
+          g.post.air.field.width===Math.ceil(g.renderer.domElement.width/2) &&
+          g.post.air.field.height===Math.ceil(g.renderer.domElement.height/2)),
       gtao: g.post.air.uniforms.horizonAO.value === (weather==='storm') &&
         (weather!=='storm' || g.post.air.gtao.gtaoMap===g.post.air.uniforms.tAmbient.value),
       finite:r.minAvg>.035 && r.maxBlack<.3,
@@ -649,7 +655,7 @@ const lighting = await run(`(() => {
   w.applyAtmosphere('dusk');
   return results;
 })()`);
-const lightingOk = lighting.every(r=>r.gtao && r.finite && r.rain && r.smaa && r.fxaa && r.scaled && r.valid);
+const lightingOk = lighting.every(r=>r.air && r.gtao && r.finite && r.rain && r.smaa && r.fxaa && r.scaled && r.valid);
 failed ||= !lightingOk;
 console.log(`${lightingOk ? 'PASS' : 'FAIL'} lighting             ${JSON.stringify(lighting)}`);
 

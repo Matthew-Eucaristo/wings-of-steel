@@ -140,6 +140,7 @@ export class Post {
     this.air.uniforms.horizonAO.value = quality>0 && ao==='gtao';
     this.air.reflections = quality > 0 && prefs.reflections;
     this.air.uniforms.volume.value = quality > 0 && mist;
+    this.air.configureField(quality > 0 && prefs.airDetail === 'balanced');
     // The GPU allocates a render target only when first used. Drop stale
     // targets on a setting change without throwing away the shader programs.
     if (this.bloom.enabled && !(quality > 0 && bloom)) {

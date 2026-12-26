@@ -7,6 +7,7 @@ const choices = {
   subtitles: ['off', 'en', 'id'],
   race: ['off', 'gold', 'best'],
   aa: ['off', 'fxaa', 'smaa'],
+  airDetail: ['balanced', 'native'],
   ao: ['off', 'ssao', 'gtao'],
   quality: [0, 1, 2],
   range: [0.7, 1, 1.4],
