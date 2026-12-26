@@ -107,3 +107,56 @@ test('debris gets distinct finite profiles, collides with standing masonry, then
     assert.ok(m.position.y > 0.18 && m.position.y < 0.32);
   }
 });
+
+import { dressChunk } from '../src/destruction.js';
+
+test('facade chips retain their hues and distinct contours through compaction and pool reuse', () => {
+  const house = { plaster: new T.Color('#dd9a70'), roofC: new T.Color('#325a89'), top: 16, h: 12 };
+  const geo = debrisShapes(),
+    scene = new T.Scene();
+  const mats = Object.fromEntries(Object.keys(geo).map((k) => [k, new T.MeshStandardMaterial()]));
+  const batch = new DebrisBatch(scene, geo, mats, 10);
+  const next = () => ({ m: new T.Object3D(), kind: 'wall' });
+  const a = next(),
+    b = next();
+  a.m.scale.set(3.68, 2.94, 0.5);
+  let x = 1;
+  const r = () => {
+    x = (x * 16807) % 2147483647;
+    return x / 2147483647;
+  };
+  dressChunk(a, house, r);
+  dressChunk(b, house, r);
+  batch.sync([a, b]);
+  const { wall, roof } = batch.meshes;
+  const data = wall.geometry.attributes.panelUV;
+  assert.ok(Math.abs(data.getX(0) - 1) < 1e-5 && Math.abs(data.getY(0) - 1) < 1e-5);
+  assert.notEqual(data.getX(0), data.getX(1));
+  for (const group of batch.all) {
+    assert.equal(group.geometry.morphAttributes.position.length, 3);
+    for (const a of Object.values(group.geometry.morphAttributes))
+      for (const m of a) assert.ok(m.array.every(Number.isFinite));
+    assert.equal(group.morphTexture.image.height, 10);
+  }
+  assert.notDeepEqual(a.morphTargetInfluences, b.morphTargetInfluences);
+  const pose = { morphTargetInfluences: [0, 0, 0] },
+    c = new T.Color();
+  wall.getMorphAt(0, pose);
+  assert.ok(pose.morphTargetInfluences.every((v, i) => Math.abs(v - a.morphTargetInfluences[i]) < 1e-6));
+  const upload = wall.morphTexture.version;
+  batch.sync([a, b]);
+  assert.equal(wall.morphTexture.version, upload);
+  batch.sync([b]);
+  wall.getMorphAt(0, pose);
+  assert.ok(pose.morphTargetInfluences.every((v, i) => Math.abs(v - b.morphTargetInfluences[i]) < 1e-6));
+  assert.equal(wall.count, 1);
+  wall.getColorAt(0, c);
+  assert.ok(c.r > c.b);
+  a.kind = 'roof';
+  dressChunk(a, house, r);
+  batch.sync([b, a]);
+  roof.getColorAt(0, c);
+  assert.equal(roof.count, 1);
+  assert.ok(c.r < c.b);
+  assert.equal(batch.all.length, 4);
+});

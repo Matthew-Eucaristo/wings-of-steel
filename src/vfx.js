@@ -7,6 +7,8 @@ import { rand, clamp, lerp } from './util.js';
 
 const iron = new THREE.Color('#8198a1'), lit = new THREE.Color('#d5f3ff'), perfect = new THREE.Color(1.9,1.03,.22);
 const C = (h) => new THREE.Color(h);
+const brokenStone = C('#a6927c'), paleDust = C('#dac6ab');
+const plume = new THREE.Vector3();
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _d = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
 const STEAM = C('#f2eee8'), STEAM_E = C('#c9c4bf'), GAS = C('#ffffff'), GAS_E = C('#d8dde2');
 const BLOOD = C('#a80e0a'), BLOOD_E = C('#420303'), SPARK = C('#fff2c0'), SPARK_E = C('#ff7a1a');
@@ -207,6 +209,39 @@ export class VFX {
       this.smoke.spawn(p, _d, { life: rand(0.5, 1.1), size0: 0.35, size1: 1.4, color: ARMOR_C, colorEnd: ARMOR_E, alpha: 0.55, drag: 2.2, buoy: -1.5, fadeIn: 0.02 });
     }
   }
+  wreck(h,x,y,z,dx,dz) {
+    // Drive the first plume back out of the struck face and a second,
+    // slower one out of the sill. Keep close-range visibility on lower tiers.
+    const wet=this.game.world.wet.value;
+    const size=clamp(h.w*.67,5,10);
+    const near=this.game.player.pos.distanceToSquared(plume.set(x,y,z)) < 90**2;
+    const rich=near && this.game.prefs.quality;
+    const co=Math.cos(h.yaw),si=Math.sin(h.yaw);
+    const count=rich?32:12;
+    const height=clamp(y,1,h.h);
+    this.debris(plume.set(x,height,z), rich?19:6, 10);
+    for(let i=0;i<count;i++){
+      const a=rand(0,6.283),f=i/count;
+      const px=Math.cos(a),pz=Math.sin(a);
+      const initial=f<.37;
+      const speed=initial?rand(2,8):rand(1,5);
+      if(initial) {
+        plume.set(x+px*1.8,height+rand(-1.1,1.1),z+pz*1.8);
+        _d.set(px*speed-dx*4,rand(-1.4,4),pz*speed-dz*4);
+      }else{
+        const ox=px*h.w*.514,oz=pz*h.d*.514;
+        plume.set(h.x+co*ox+si*oz,i%3?rand(1,h.h*.94):1,h.z-si*ox+co*oz);
+        _d.set((co*px+si*pz)*speed,rand(-.6,3.4),(-si*px+co*pz)*speed);
+      }
+      this.smoke.spawn(plume,_d,{
+        life:initial?rand(.7,1.9):rand(1.45,3.23),
+        size0:size*(initial?.48:.53),size1:size*rand(1.11,1.84),alpha:(initial?.53:.46)*(1-wet*.48),
+        drag:1.6,buoy:initial?-.7:.68,fadeIn:initial?.021:.068,
+        color:i%3?paleDust:brokenStone,colorEnd:DUST_E
+      });
+      if(!initial&&i%2===0)this.debris(plume,rich?3:1,6);
+    }
+  }
   fall(feet,head,scale,base) {
     const dx=head.x-feet.x,dz=head.z-feet.z;
     const inv=1/(Math.hypot(dx,dz)||1);
@@ -228,8 +263,8 @@ export class VFX {
         if(qual && i%2===0)this.debris(_v,2,2+f*4);
       }
     }
-    _v.lerpVectors(feet,head,.8).setY(.4+base);
-    this.dust(_v,scale*3.4,qual?11:7);
+    plume.lerpVectors(feet,head,.8).setY(.4+base);
+    this.dust(plume,scale*3.4,qual?11:7);
   }
   dust(p, size = 4, n = 12) {
     for (let i = 0; i < n; i++) {

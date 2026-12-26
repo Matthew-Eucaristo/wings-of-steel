@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Convex, VCylinder, Capsule, boxPlanes, prismPlanes, CollisionWorld } from './collision.js';
-import { compileSection, distanceToHouse, DamageMarks, DebrisBatch, debrisShapes, stepDebris } from './destruction.js';
+import { compileSection, distanceToHouse, DamageMarks, DebrisBatch, debrisShapes, stepDebris, dressChunk, fractureSurface } from './destruction.js';
 import { Grove, nearFade } from './foliage.js';
 import { ridge } from './horizon.js';
 import { landmarks, houseDetails, gateway } from './district.js';
@@ -920,15 +920,15 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
     this.chunkGeo = debrisShapes();
     const t = this.textures;
     this.chunkMats = {
-      wall: new THREE.MeshStandardMaterial({ color: '#ebd5b8', map: t.stone.map, normalMap: t.stone.normalMap, roughness: 0.9 }),
-      roof: new THREE.MeshStandardMaterial({ color: '#9c4c34', map: t?.roof?.map || null, normalMap: t?.roof?.normalMap || null, roughness: 0.8 }),
-      wood: new THREE.MeshStandardMaterial({ color: '#4a3424', roughness: 0.9 }),
-      stone: new THREE.MeshStandardMaterial({ color: '#aba396', map: t?.stone?.map || null, normalMap: t?.stone?.normalMap || null, roughness: 0.92 }),
+      wall: fractureSurface(new THREE.MeshStandardMaterial({ vertexColors: true, map: t.facade.map, normalMap: t.facade.normalMap, roughness: 0.9 })),
+      roof: new THREE.MeshStandardMaterial({ vertexColors: true, map: t?.roof?.map || null, normalMap: t?.roof?.normalMap || null, roughness: 0.8 }),
+      wood: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }),
+      stone: new THREE.MeshStandardMaterial({ vertexColors: true, map: t?.stone?.map || null, normalMap: t?.stone?.normalMap || null, roughness: 0.92 }),
     };
     this.debris = new DebrisBatch(this.scene,this.chunkGeo,this.chunkMats,this.maxChunks);
   }
 
-  spawnChunk(px, py, pz, sx, sy, sz, vx, vy, vz, rvx, rvy, rvz, kind = 'wall', yaw = 0) {
+  spawnChunk(px, py, pz, sx, sy, sz, vx, vy, vz, rvx, rvy, rvz, kind = 'wall', yaw = 0, house = null) {
     this.ensureChunkAssets();
     let c = this.chunkPool.pop();
     if (!c && this.chunks.length >= this.maxChunks) {
@@ -951,6 +951,7 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
     c.sleep = false;
     c.age = 0;
     c.dustCd = 0;
+    dressChunk(c,house);
     this.chunks.push(c);
     return c;
   }
@@ -1005,7 +1006,7 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
           ndz * (5 + Math.random() * 9) + (Math.random() - 0.5) * 6,
           (Math.random() - 0.5) * 5, (Math.random() - 0.5) * 5, (Math.random() - 0.5) * 5,
           kind,
-          h.yaw,
+          h.yaw, h,
         );
       }
       if (this.gameRef) {
@@ -1041,37 +1042,57 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
     const pushL = Math.hypot(pushX, pushZ) || 1;
     const bx = pushX / pushL, bz = pushZ / pushL;
 
-    const launch = (lx, ly, lz, sx, sy, sz, kind, extraUp = 0) => {
+    const iy = impactPos ? impactPos.y : h.h*.45;
+    const launch = (lx, ly, lz, sx, sy, sz, kind, extraUp = 0, angle=0) => {
       const [wx, wz] = toW(lx, lz);
       let ox = wx - ix, oz = wz - iz;
       const ol = Math.hypot(ox, oz) || 1;
+      const weight = 1/(1+Math.hypot(ol,ly-iy)*.098);
       ox /= ol; oz /= ol;
-      const spd = 4.5 + Math.random() * 6.5;
-      this.spawnChunk(
+      const spd = (3.1 + Math.random()*8.6)*weight;
+      const spin=(1.8+4.9*weight);
+      const c=this.spawnChunk(
         wx, ly, wz, sx, sy, sz,
-        ox * spd + bx * 5.5 + (Math.random() - 0.5) * 3,
-        extraUp + 1.5 + Math.random() * 4.5,
-        oz * spd + bz * 5.5 + (Math.random() - 0.5) * 3,
-        (Math.random() - 0.5) * 3.8,
-        (Math.random() - 0.5) * 3.2,
-        (Math.random() - 0.5) * 3.8,
-        kind,
-        h.yaw,
+        ox*spd+bx*weight*9+(Math.random()-.5)*2,
+        (extraUp+Math.random()*5.5)*weight - (kind==='wall' ? 2.85 : 1.21),
+        oz*spd+bz*weight*9+(Math.random()-.5)*2,
+        (Math.random()-.5)*spin,
+        (Math.random()-.5)*spin,
+        (Math.random()-.5)*spin,
+        kind,h.yaw+angle,h
       );
+      c.m.rotateZ((Math.random()-.5)*.5);
+      return c;
     };
 
-    for (const side of [-1,1]) {
-      for (let band = -1; band <= 1; band++) {
-        launch(band*h.w*.29, h.h+1.2+Math.random(), side*h.d*.23,
-          h.w*(.24+Math.random()*.13), .35, h.d*.39, 'roof', 1.4);
+    const roofHeight=h.top-h.h;
+    const slant=Math.atan2(roofHeight,.5*h.d);
+    for(const side of [-1,1]) {
+      for(let band=-1;band<=1;band++) {
+        const tile=launch(band*h.w*.307, h.h+roofHeight*.52, side*h.d*.25,
+          h.w*(.27+Math.random()*.16), .34, Math.hypot(h.d*.5,roofHeight), 'roof', 1.36);
+        tile.m.rotateX(side*slant);
       }
-      for (let band = 0; band < 3; band++) {
-        const y = h.h*(.23+band*.29);
-        const size = Math.min(4.1,h.h*.34);
-        for(const dir of [-1,1]) {
-          launch(dir*h.w*.23, y, side*h.d*.445, h.w*(.26+Math.random()*.14),size,.62,'wall',.45);
+      // Split each face along uneven courses. Side panels share the same
+      // profile and texture orientation as the front and back walls.
+      const levels=Math.max(2,Math.min(5,Math.round(h.h/4.3)));
+      for(let band=0;band<levels;band++){
+        const y=1.1+(h.h-1.1)*((band+.5+Math.random()*.18)/levels);
+        const height=(h.h-1.1)/levels;
+        for(const turn of [0,Math.PI/2]){
+          const length=turn?h.d:h.w;
+          const split=(Math.random()-.5)*.30;
+          for(const dir of [-1,1]){
+            const lengthPart=length*(.5-dir*split);
+            const offset=dir*.5*(length-lengthPart);
+            const panel=launch(turn?side*h.w*.479:offset,y,turn?offset:side*h.d*.479,
+              lengthPart*(.72+Math.random()*.26),height*(.79+Math.random()*.27),.32+Math.random()*.26,'wall',.48,turn);
+            if(side<0)panel.m.rotateY(Math.PI);
+            if(Math.random()<.23)panel.m.rotateZ(Math.PI);
+            panel.m.rotateX((Math.random()-.5)*.46);
+            if(Math.abs(y-iy)<4)panel.rv.multiplyScalar(1.28);
+          }
         }
-        launch(side*h.w*.45, y, (Math.random()-.5)*h.d*.58, .65, size, h.d*.38, 'wall',.25);
       }
     }
 
@@ -1087,8 +1108,7 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
 
     if (this.gameRef) {
       const center = _p.set(h.x, h.h * 0.45, h.z);
-      this.gameRef.vfx.dust(center, Math.max(6, Math.min(11, h.w * 0.8)), 16);
-      this.gameRef.vfx.debris(center, 8, 8);
+      this.gameRef.vfx.wreck(h,ix,iy,iz,bx,bz);
       this.gameRef.audio.buildingCollapse?.(center);
       this.gameRef.onDistrictDamage?.(2.2);
     }

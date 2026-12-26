@@ -41,7 +41,16 @@ function releaseStorage(game) {
       if (object.geometry) geometries.add(object.geometry);
       if (Array.isArray(object.material)) object.material.forEach(include);
       else include(object.material);
-      if (object.isInstancedMesh) object.dispose();
+      if (object.isInstancedMesh) {
+        // r170 also drops the CPU copy of the instance morph table. Keep the
+        // weights so shattered facades can be rendered immediately on resume.
+        const weights = object.morphTexture;
+        object.dispose();
+        if (weights) {
+          object.morphTexture = weights;
+          weights.needsUpdate = true;
+        }
+      }
       if (object.skeleton?.boneTexture) textures.add(object.skeleton.boneTexture);
     });
   }

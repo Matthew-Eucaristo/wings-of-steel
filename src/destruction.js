@@ -157,6 +157,37 @@ export class DamageMarks {
   }
 }
 
+const defaultRubble = new THREE.Color();
+const influence = { morphTargetInfluences: [0, 0, 0] };
+
+// Instanced fracture profiles share topology so the main view and shadow
+// camera can use the same three blend weights per body. The shared plaster
+// pattern keeps its original metre scale as panels separate and tumble.
+export function fractureSurface(mat) {
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      'attribute vec4 panelUV;varying float vOutside;\n' +
+      shader.vertexShader.replace(
+        '#include <uv_vertex>',
+        `#include <uv_vertex>
+       vOutside = smoothstep(.65,.93,normal.z);
+       vec2 patchUV = uv*panelUV.xy + panelUV.zw;
+       vMapUv = patchUV;
+       vNormalMapUv = patchUV;`,
+      );
+    shader.fragmentShader = 'varying float vOutside;\n' + shader.fragmentShader
+      .replace('#include <map_fragment>',`
+        vec3 rawWall = texture2D(map,vMapUv).rgb;
+        // Fractured plaster and the unlit timber backing are visible inside.
+        float seam = abs(fract(vMapUv.y * 11.0 + .017 * sin(vMapUv.x*42.0))-.5);
+        float chip = fract(sin(dot(floor(vMapUv*114.),vec2(44.77,71.31)))*4375.1);
+        vec3 rear = vec3(.26,.21,.17) * (.74+chip*.28+rawWall.r*.21) * (1.-.58*smoothstep(.43,.498,seam));
+        diffuseColor.rgb *= mix(rear,rawWall*.83,vOutside);
+      `);
+  };
+  return mat;
+}
+
 // Physics bodies own transforms. The renderer sees at most four debris draws.
 export class DebrisBatch {
   constructor(scene, geo, materials, limit) {
@@ -165,6 +196,14 @@ export class DebrisBatch {
       const mesh = new THREE.InstancedMesh(geo[kind] || geo, mat, limit);
       mesh.frustumCulled = false;
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      mesh.setColorAt(0, defaultRubble);
+      mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+      if (mesh.geometry.morphAttributes.position) mesh.setMorphAt(0, influence);
+      if (kind === 'wall')
+        mesh.geometry.setAttribute(
+          'panelUV',
+          new THREE.InstancedBufferAttribute(new Float32Array(limit * 4), 4).setUsage(THREE.DynamicDrawUsage),
+        );
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.count = 0;
       this.meshes[kind] = mesh;
@@ -177,10 +216,31 @@ export class DebrisBatch {
     for (const body of chunks) {
       const mesh = this.meshes[body.kind] || this.meshes.wall;
       body.m.updateMatrix();
-      mesh.setMatrixAt(mesh.count++, body.m.matrix);
+      const i = mesh.count++;
+      mesh.setMatrixAt(i, body.m.matrix);
+      if (body.slot !== i || body.owner !== mesh) {
+        mesh.userData.modified = true;
+        mesh.setColorAt(i, body.tint || defaultRubble);
+        if (mesh.morphTexture) mesh.setMorphAt(i, body.morphTargetInfluences ? body : influence);
+        const uv = mesh.geometry.attributes.panelUV;
+        if (uv) uv.setXYZW(i, body.uScale ?? 1, body.vScale ?? 1, body.uOffset ?? 0, body.vOffset ?? 0);
+        body.owner = mesh;
+        body.slot = i;
+      }
     }
     for (const mesh of this.all) {
       if (!mesh.count) continue;
+      if (mesh.userData.modified) {
+        if (mesh.morphTexture) mesh.morphTexture.needsUpdate = true;
+        const uv = mesh.geometry.attributes.panelUV;
+        for (const attr of [mesh.instanceColor, uv]) {
+          if (!attr) continue;
+          attr.clearUpdateRanges();
+          attr.addUpdateRange(0, mesh.count * attr.itemSize);
+          attr.needsUpdate = true;
+        }
+        mesh.userData.modified = false;
+      }
       mesh.instanceMatrix.clearUpdateRanges();
       mesh.instanceMatrix.addUpdateRange(0, mesh.count * 16);
       mesh.instanceMatrix.needsUpdate = true;
@@ -214,10 +274,43 @@ export function debrisShapes() {
       p.setXYZ(i, x + z * 0.073, y + Math.abs(x) * z * 0.21, z * (0.87 + 0.14 * fold) + 0.075 * x);
       uv.setXY(i, uv.getX(i) * uvScale, uv.getY(i) * uvScale);
     }
+    // Give the exposed break and bevel a darker aggregate colour.
+    const colors = new THREE.BufferAttribute(new Float32Array(p.count * 3), 3);
+    for (let i = 0; i < p.count; i++) {
+      const cap = i < g.groups[0].count;
+      const light = cap ? 1 : 0.29 + 0.23 * rnd();
+      colors.setXYZ(i, light, cap ? 1 : light * 0.83, cap ? 1 : light * 0.68);
+    }
+    g.setAttribute('color', colors);
+    // Deform continuous positions, never individual triangle corners.
+    // An affine shear plus a taper in local XY preserves a closed edge.
+    const bends = [
+      [0.27, -0.1, 0.49, -0.16],
+      [-0.13, 0.12, -0.58, 0.18],
+      [0.065, 0.22, 0.17, 0.65],
+    ];
+    const shapes = bends.map(([a, b, c, d]) => {
+      const item = new THREE.BufferGeometry().setAttribute('position', p.clone());
+      const points = item.attributes.position;
+      for (let i = 0; i < points.count; i++) {
+        const x = p.getX(i),
+          y = p.getY(i),
+          z = p.getZ(i);
+        const fold = x * y;
+        points.setXYZ(i, x + a * y + c * fold, y + b * x + d * fold, z + 0.11 * (a * x + c * y));
+      }
+      item.rotateX(angle);
+      item.center();
+      item.computeVertexNormals();
+      return item;
+    });
     g.rotateX(angle);
     g.computeVertexNormals();
-    g.computeBoundingBox();
     g.center();
+    g.morphAttributes.position = shapes.map((s) => s.attributes.position);
+    g.morphAttributes.normal = shapes.map((s) => s.attributes.normal);
+    g.computeBoundingBox();
+    g.computeBoundingSphere();
     return g;
   }
   const wall = shard(
@@ -288,6 +381,36 @@ export function debrisShapes() {
     468,
   );
   return { wall, roof, stone, wood };
+}
+
+const dustGrey = new THREE.Color(0xb4aa98);
+const slate = new THREE.Color(0x75737a);
+const timber = new THREE.Color(0x583622);
+const unpainted = new THREE.Color(0xc2ad93);
+const defaultTile = new THREE.Color(0x8d3f2c);
+
+// All data is overwritten on reuse, including when a roof replaces a wall.
+export function dressChunk(c, house = null, random = Math.random) {
+  c.owner = null;
+  c.tint ??= new THREE.Color();
+  c.morphTargetInfluences ??= [0, 0, 0];
+  const a = random() ** 2,
+    b = random() ** 2,
+    d = random() ** 2;
+  const sum = 1 / (a + b + d + 0.035);
+  c.morphTargetInfluences[0] = a * sum;
+  c.morphTargetInfluences[1] = b * sum;
+  c.morphTargetInfluences[2] = d * sum;
+  const m = c.m;
+  c.uScale = m.scale.x / 3.68;
+  c.vScale = m.scale.y / 2.94;
+  c.uOffset = random();
+  c.vOffset = random();
+  if (c.kind === 'wall') c.tint.copy(house?.plaster ?? unpainted);
+  else if (c.kind === 'roof') c.tint.copy(house?.roofC ?? defaultTile);
+  else c.tint.copy(c.kind === 'wood' ? timber : dustGrey);
+  c.tint.multiplyScalar(0.67 + 0.48 * random());
+  if (c.kind === 'roof' && house && house.top - house.h < 0.3) c.tint.copy(slate);
 }
 
 const near = [],
