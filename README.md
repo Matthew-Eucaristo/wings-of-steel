@@ -2,17 +2,18 @@
 
 [**Play on GitHub Pages**](https://matthew-eucaristo.github.io/wings-of-steel/) · [Panduan bahasa Indonesia](docs/MEMULAI.md) · [Grafis dan performa](docs/TEKNIK.md)
 
-Swing above a walled city on two steel cables, defend a mail ship and fight a running giant from a moving train. Wings of Steel is a desktop WebGL 2 action game built with Three.js, JavaScript, TypeScript and Vite.
+Swing above a walled city on two steel cables, defend a mail ship, fight a running giant from a moving train and chase a flying clockwork engine over the rooftops. Wings of Steel is a desktop WebGL 2 action game built with Three.js, JavaScript, TypeScript and Vite.
 
 ![A pilot lining up a nape strike with a rescue train crossing the viaduct at sunrise](docs/valley.jpg)
 
 ## First flight
 
-Use a recent desktop browser with hardware acceleration. Click **Play → Story Campaign → VIII · The Window Seat → Deploy** for the train mission. Chapters I, VII and VIII are available on a new save. Start with Chapter I and the field tutorial to learn the harness.
+Use a recent desktop browser with hardware acceleration. Click **Play → Story Campaign → VIII · The Window Seat → Deploy** for the train mission. Select **IX · The Ninth Bell** for the clockwork siege. Chapters I, VII, VIII and IX are available on a new save. Start with Chapter I and the field tutorial to learn the harness.
 
 1. Aim high and hold **Q** or **E** to grapple. Hold both for twin anchors. **Space** pulls the winches and **Shift** adds thrust. Release both hooks on the rising arc.
 2. Aim at a giant and hold **Z** or the middle mouse button. **A** and **D** pick a side. Click the left mouse button as the rear marker turns gold. Release and hold **Z** again to chain or reverse into a cross cut.
 3. In the airship and train chapters, **B** calls the rescue cable. On the train, aim at a gold switch after clearing a wave and hold **Q + Space** to pull it. Red arcs warn of a blow to a specific car.
+4. On Carillon Hill, hold **Z + Space** until the brass pin pops out, then swing behind the exposed drive. A direct spear or parried shell also frees a pin. Chase the winged crown with a fresh cable. **B** vents steam to restore altitude. Aim at a blue wheel and hold **Q + Space** to lead a civilian to safety.
 
 **V** changes perspective. **Tab** opens the tactical map. **Esc** pauses. For a gentler ride, enable **Steady camera · fixed FOV** and turn off camera shake. Menus and subtitles support English and Indonesian independently. Character and radio voices are in English.
 
@@ -24,7 +25,7 @@ From phase two onward, use **Retry Phase** on the pause or defeat screen to retu
 
 | Mode | Challenge |
 | --- | --- |
-| Story campaign | Eight missions with civilian rescues, artillery, gate mechanisms, airborne raiders and a rail chase. Completing chapters unlocks archive entries and equipment finishes. |
+| Story campaign | Nine missions with civilian rescues, artillery, gate mechanisms, airborne raiders, a rail chase and a walking fortress. Completing chapters unlocks archive entries and equipment finishes. |
 | Endless arena | Survive waves, select field upgrades and defend a district. The Aster Airyard seed reproduces the workshop layout. |
 | Flight Trial | Eight gates per arena, split times and a gold pace pilot or your best recorded route. |
 | Nape Run | Chain five cuts before touching the ground. Perfect strikes reduce your adjusted time. |

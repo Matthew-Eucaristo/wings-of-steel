@@ -32,7 +32,13 @@ export function approach(rock: Incoming, player: Moving) {
 }
 
 export function canCounter(player: Fighter, rock: Incoming, forward: Vector3) {
-  if (player.dead || player.grabbedBy || player.combatStyle === 'pistols' || player.blade <= 0 || rock.returned)
+  if (
+    player.dead ||
+    player.grabbedBy ||
+    player.combatStyle === 'pistols' ||
+    player.blade <= 0 ||
+    rock.returned
+  )
     return false;
   offset.subVectors(rock.pos, player.pos);
   const d = offset.length();
@@ -49,13 +55,21 @@ export function canCounter(player: Fighter, rock: Incoming, forward: Vector3) {
 /** Aim the return at the thrower's last visible weak point, or along the
  * reticle when the player has chosen a different direction. No homing.
  */
-export function reflect(rock: Incoming, forward: Vector3, target?: Vector3) {
+export function reflect(rock: Incoming, forward: Vector3, target?: Vector3, velocity?: Vector3) {
   rock.returned = true;
   if (target) {
     offset.subVectors(target, rock.pos);
     const d = offset.length();
     if (d > 0 && offset.dot(forward) > d * 0.53) {
-      offset.y += 0.5 * gravity * (d / COUNTER.speed) ** 2;
+      // Lead fast moving decks at the instant of contact. The projectile
+      // never steers afterwards, even if the target reverses direction.
+      let time = d / COUNTER.speed;
+      for (let i = 0; i < 4; i++) {
+        offset.subVectors(target, rock.pos);
+        if (velocity) offset.addScaledVector(velocity, time);
+        offset.y += 0.5 * gravity * time * time;
+        time = offset.length() / COUNTER.speed;
+      }
       rock.vel.copy(offset).normalize().multiplyScalar(COUNTER.speed);
       return;
     }

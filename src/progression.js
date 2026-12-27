@@ -138,6 +138,23 @@ export const STORY_CHAPTERS = [
     loreQuote: '“You can tell it’s her by the way she knocks. Twice, then once more.”',
     loreBody: 'At dawn Rhea found the same train ticket in her coat for the third time. She kept checking the number. Car six. Seat twelve. Out on the loop the engine was still burning good winter coal, waiting for the signal to take the pass. From the roof of the mail shed she could see a little face at a window. Then she saw what was keeping pace with the train.',
   },
+  {
+    id: 'ch9',
+    num: 'IX',
+    title: 'The Ninth Bell',
+    arena: 'spire',
+    weather: 'aurora',
+    convoy: false,
+    waves: 3,
+    dispatch: 'bell',
+    boss: 'bell',
+    subtitle: 'Disable three drives. Turn blue wheels to shelter villagers.',
+    unlockReward: {type:'cloak',id:'aurora',label:'Northern Lights Cloak'},
+    loreTitle: 'One Too Many',
+    loreDate: '18th of Autumn, 21:06',
+    loreQuote: '“Mum, that one’s walking.”',
+    loreBody: 'The last light was gone when we stepped off the train. From the platform you could see all eight clock towers. My daughter pointed to each in turn. Then a ninth bell rang, low enough to shake snow out of the pines. I took her hand. Through the bars in the iron carriage, I saw someone lift a lantern.',
+  },
 ];
 
 export const BOSS_TYPES = ['armored', 'beast', 'warhammer', 'founder'];
@@ -202,6 +219,7 @@ export const ARENAS = [
   { id: 'ramparts', name: 'South Gate Ramparts', desc: 'Open wall breach, cannon bastions & heavy siege sightlines.' },
   { id: 'airyard', name: 'Aster Airyard', desc: 'Race the cranes. Ride the fleet above a seeded foundry district.' },
   { id: 'aqueduct', name: 'The Lost Aqueduct', desc: 'Beyond the wall. Dive through the arches or run along the spillway.' },
+  { id:'spire', name:'Carillon Hill', desc:'Swing over an ice plaza between eight high belfries.' },
 ];
 
 export const WEATHERS = [
@@ -209,10 +227,12 @@ export const WEATHERS = [
   { id: 'storm', name: 'Stormfront' },
   { id: 'dawn', name: 'Dawn Mist' },
   { id: 'moon', name: 'Moonlit Siege' },
+  { id:'aurora', name:'Aurora' },
   { id: 'cycle', name: 'Dynamic · 4 min' },
 ];
 
 export const UNLOCK_RULES = {
+  'cloak:aurora':{req:'Stop the walker in Chapter IX',check:(p)=>p.chaptersCleared.includes('ch9')},
   'bladeAura:#5ef6ea':{req:'Save the train in Chapter VIII',check:(p)=>p.chaptersCleared.includes('ch8')},
   'rigFinish:brasswing':{req:'Deliver the mail in Chapter VII',check:(p)=>p.chaptersCleared.includes('ch7')},
   'cloak:sunrise': { req: 'Complete Chapter VI', check: (p) => p.chaptersCleared.includes('ch6') },

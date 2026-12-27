@@ -35,6 +35,7 @@ function objective(g) {
   const e = g.engineers;
   if (e.trial?.goal && g.mode === 'training') return [e.trial.goal, e.trial.bladesOnly ? 'Target' : 'Next gate'];
   if (e.rescue?.goal) return [e.rescue.goal, e.rescue.name];
+  if (e.dispatch?.bellMode)return [e.dispatch.deck,e.dispatch.id?'Benteng':'Bellwalker'];
   if (e.dispatch)return [e.dispatch.deck,e.dispatch.railMode?(e.dispatch.id?'Kereta':'Valley Line'):'Oriel'];
   if (e.batteries?.goal) return [e.batteries.goal, e.batteries.name];
   if (e.signals?.goal) return [e.signals.goal, 'Signal tower'];
@@ -49,6 +50,10 @@ function fixes(g) {
     .map((d) => ({ pos: d.pos, name: d.name, color: depot }));
   if (g.engineers.batteries) for (const post of g.engineers.batteries.posts){
     if(post.hp && post!==g.engineers.batteries.priority) points.push({pos:post.pos,name:post.name+' gun',color:gold});
+  }
+  const bell=g.engineers.dispatch;
+  if(bell?.bellMode){
+    for(const b of bell.signals.posts)if(b.travel<1)points.push({pos:b.point,name:(bell.id?'Perlindungan ':'Shelter ')+(b.index+1),color:'#70dafa',shelter:b});
   }
   const drive=g.engineers.winches;
   if(drive?.goal){
@@ -181,6 +186,7 @@ export class Atlas {
       this.clearPin();
       return;
     }
+    if(this.fix.shelter?.travel>=1){this.clearPin();return}
     if (this.fix.mission) {
       const goal = objective(this.g);
       if (!goal) {
@@ -330,6 +336,15 @@ export class Atlas {
         );
       }
     }
+    if(g.engineers.dispatch?.bellMode){
+      const r=g.engineers.dispatch;
+      for(const b of r.signals.posts){
+        const [x,y]=toMap(b.point);
+        const done=b.travel>=1;
+        circle(x,y,11,done?'#61d592':'#96e4ff','#1c373e',2);
+        text(x,y+4,done?'✓':String(b.index+1),'#142132','bold 14px Rajdhani');
+      }
+    }
     if(g.engineers.dispatch?.railMode){
       const ride=g.engineers.dispatch;
       circle(half,half,VIADUCT.radius*scale,null,'#d5bd86',7);
@@ -408,6 +423,7 @@ export class Atlas {
         circle(...toMap(peer.pos), 6, g.net.dueling ? danger : ally, '#061622', 2);
     for (const f of this.fixes) {
       const [x, y] = toMap(f.pos);
+      if(f.shelter) continue;
       if (f.color === danger) {
         circle(x, y, 6, danger, '#311615', 2);
         continue;

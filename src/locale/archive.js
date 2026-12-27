@@ -71,6 +71,16 @@ export const chapters = {
     loreBody:
       'Kereta penyelamat meninggalkan Aster menjelang tengah hari. Baru saat Rhea kembali menyapu peron, ia melihat kantong surat di bawah bangku. Sinar terakhir hari itu memantul di kuningan kapal pos kecil berwarna biru. Oriel harus melewati tiga tiang tambat sebelum mencapai celah pegunungan. Sesuatu yang bersayap berputar-putar di atas tiang pertama.',
   },
+  ch9: {
+    title: 'Lonceng Kesembilan',
+    subtitle: 'Lumpuhkan tiga penggerak. Roda biru membuka perlindungan.',
+    reward: 'Jubah Aurora',
+    loreTitle: 'Kelebihan Satu',
+    loreDate: '18 Musim Gugur, 21.06',
+    loreQuote: '“Bu, yang itu berjalan.”',
+    loreBody:
+      'Sudah gelap waktu kami turun dari kereta. Dari peron kelihatan delapan menara jam. Putriku menunjuk satu per satu. Lalu terdengar bunyi lonceng kesembilan, begitu berat sampai salju berjatuhan dari pohon pinus. Kugenggam tangannya. Dari balik jeruji gerbong besi itu, kulihat seseorang mengangkat lentera.',
+  },
   ch8: {
     title: 'Kursi di Jendela',
     subtitle: 'Kawal kereta lembah. Tebas raksasa yang berlari di sisi rel.',
@@ -78,10 +88,12 @@ export const chapters = {
     loreTitle: 'Dua Siulan',
     loreDate: '18 Musim Gugur, 05.44',
     loreQuote: '“Aku hafal ketukannya. Dua kali, lalu sekali lagi.”',
-    loreBody: 'Baru saja fajar menyingsing, Rhea sudah tiga kali mengeluarkan tiket dari saku mantelnya. Ia memeriksa lagi nomornya. Gerbong enam. Kursi dua belas. Kereta masih mengitari lembah, membakar persediaan batu bara musim dingin sambil menunggu sinyal untuk melintasi celah gunung. Dari atap kantor pos, Rhea melihat wajah mungil di balik jendela. Lalu ia melihat siapa yang berlari di samping kereta.',
+    loreBody:
+      'Baru saja fajar menyingsing, Rhea sudah tiga kali mengeluarkan tiket dari saku mantelnya. Ia memeriksa lagi nomornya. Gerbong enam. Kursi dua belas. Kereta masih mengitari lembah, membakar persediaan batu bara musim dingin sambil menunggu sinyal untuk melintasi celah gunung. Dari atap kantor pos, Rhea melihat wajah mungil di balik jendela. Lalu ia melihat siapa yang berlari di samping kereta.',
   },
 };
 const places = {
+  spire: ['Bukit Lonceng', 'Delapan menara mengelilingi lapangan beku di bawah cahaya aurora.'],
   town: ['Distrik Halvard', 'Lorong sempit, menara jam, dan atap yang bisa runtuh.'],
   forest: ['Hutan Raksasa', 'Berayun tinggi di antara sekoya setinggi 90 meter.'],
   ramparts: ['Gerbang Selatan', 'Celah tembok, kubu meriam, dan medan tembak terbuka.'],
@@ -89,6 +101,7 @@ const places = {
   aqueduct: ['Akuaduk Tua', 'Terobos lengkung jembatan atau susuri pelimpah air di luar tembok.'],
 };
 const skies = {
+  aurora: 'Aurora',
   dusk: 'Senja Emas',
   storm: 'Badai',
   dawn: 'Kabut Fajar',
@@ -115,6 +128,7 @@ export const outcomes = {
   ch4: 'Jalan sudah aman. Paling tidak satu baterai meriam masih bertahan.',
   ch5: 'Segel besi terpasang. Masih ada tiga puluh nama di daftar Veya.',
   ch6: 'Ketiga suar menyala. Tiga puluh pengungsi terakhir berhasil menyeberang.',
+  ch9: 'Delapan menara masih berdentang di bukit. Dari menara kesembilan, seratus suara menyahut.',
   ch8: 'Kereta berhasil melewati celah. Masih ada satu kursi kosong di sisi jendela.',
   ch7: 'Oriel tiba di celah pegunungan. Semua surat sampai ke rumah.',
 };
@@ -124,6 +138,7 @@ export const falls = {
   swat: 'Kamu terkena serangan raksasa.',
   convoy: 'Konvoi zeni hancur sebelum sempat menutup Gerbang Selatan.',
   batteries: 'Kedua regu meriam di Gerbang Selatan telah tumbang.',
+  carillon: 'Dentang terakhir meruntuhkan bukit.',
   train: 'Kereta penyelamat terhenti di jembatan.',
   airship: 'Oriel jatuh di atas Aster.',
   district: 'Distrik Halvard jatuh ke tangan para raksasa.',
@@ -137,6 +152,8 @@ export const tactics = {
     `Rem dengan ${k('back')} + ${k('boost')} sebelum menabrak. Tekan ${k('reel')} tepat saat menyentuh dinding untuk menolak tanpa terluka.`,
   convoy: (k) =>
     `Raksasa dalam radius 20 m menghentikan konvoi. Tandai yang terdekat dengan ${k('command')} agar regu dan meriam menyerang selagi kamu mengincar tengkuknya.`,
+  carillon: (k) =>
+    `Tahan ${k('orbit')} dan ${k('reel')} untuk menarik pasak. Ayun ke belakang penggerak. Tekan ${k('interact')} untuk naik dari jalan.`,
   train: (k) =>
     `Potong lengan yang terangkat atau tebas tengkuknya dengan ${k('orbit')} dan klik kiri. Tekan ${k('interact')} untuk kembali ke atap.`,
   airship: (k) =>

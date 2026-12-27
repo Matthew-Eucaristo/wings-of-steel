@@ -31,14 +31,17 @@ export function terraces() {
       const yaw = (i + 0.5) * pitch;
       const width =
         r === 94 ? 22 : Math.min(25, 2 * (r - wallDepth * 0.5 - 1.8) * Math.tan(0.5 * pitch) - 4.55);
-      const setBack = r + 2 * (rng() - 0.5);
+      const setBack = r + (r < 126 ? 2 : r === 201 ? 11 : 6) * (rng() - 0.5);
       lots.push({
         x: SPIRE.x - Math.sin(yaw) * setBack,
         z: SPIRE.z - Math.cos(yaw) * setBack,
         yaw,
         w: width - 3 * rng(),
         d: wallDepth - 2 * rng(),
-        h: height + spread * rng(),
+        h:
+          height +
+          spread * rng() +
+          (r >= 131 ? (Math.sin(4 * yaw + 0.61) + Math.cos(8 * yaw - 0.28)) * 4.7 : 0),
         flat: (r < 100 && row === 1) || rng() < 0.16,
         material: Math.floor(5 * rng()),
       });

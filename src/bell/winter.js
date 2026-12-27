@@ -108,7 +108,10 @@ export const frost = `
     cb*=.67+.36*macro;
     vec3 powder=vec3(.69,.81,.93)*(.64+.45*chips);
     cb=mix(cb,powder,ice*.96);
-    g=mix(g,powder,smoothstep(-.5,.55,macro));
+    float stand = smoothstep(215.,234.,r) * (1.-smoothstep(285.,337.,r+15.*macro));
+    float pineShade = smoothstep(.18,.69,.71*macro+.86*chips-.24);
+    vec3 woodland = mix(powder, vec3(.062,.113,.152), stand*(.33+.54*pineShade));
+    g=mix(g,woodland,smoothstep(-.5,.55,macro));
     puddles=terrace*(1.-ice)*(.34+.51*smoothstep(.26,.54,chips));
   }
 `;

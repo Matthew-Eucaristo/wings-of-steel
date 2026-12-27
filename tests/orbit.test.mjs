@@ -180,7 +180,7 @@ test('an aerial chain is earned by cuts, persists across targets and expires on 
 });
 
 test('each nape run has a launch point and five reachable, well separated stations', () => {
-  assert.equal(Object.keys(lanes).length, 5);
+  assert.equal(Object.keys(lanes).length, 6);
   for (const [arena, points] of Object.entries(lanes)) {
     assert.equal(points.length, 6);
     for (const [i, [x, z]] of points.entries()) {

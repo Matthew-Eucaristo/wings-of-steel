@@ -56,6 +56,7 @@ const DEATH_TIPS = {
   swat: (k) => `Tap ${k('boost')} + ${k('left')} or ${k('right')} on EVADE to slip past a strike. Rally with ${k('command')} away from a target to treat injuries.`,
   crash: (k) => `Air-brake with ${k('back')} + ${k('boost')} before walls. Tap ${k('reel')} right as you hit a wall to wall-kick away unharmed.`,
   convoy: (k) => `Titans within 20m pin the convoy. Mark the closest one with ${k('command')} — squad and cannons focus it while you go for the nape.`,
+  carillon:(k)=>`Hold ${k('orbit')} and ${k('reel')} to pull the pin. Swing behind the drive. Use ${k('interact')} to rise from the streets.`,
   train:(k)=>`Cut the raised arm or hold ${k('orbit')} and slash the nape. Press ${k('interact')} for the rescue cable.`,
   airship:(k)=>`Watch for the red trace. Cut a wing to interrupt it. Press ${k('interact')} in open sky to catch the hoist.`,
   batteries: (k) => `Land beside a damaged gun to repair it. Press ${k('interact')} to take the controls. Break a Titan’s legs to halt its attack.`,
@@ -393,10 +394,11 @@ class Game {
         const hint = unlocked ? ch.subtitle : local ? `Tuntaskan Bab ${STORY_CHAPTERS[idx-1].num} dulu` : `Clear Chapter ${STORY_CHAPTERS[idx-1].num} to unlock`;
         const reward = unlocked ? (local?'Hadiah · ':'Reward: ')+ch.unlockReward.label : (local?'TERKUNCI':'LOCKED');
         b.innerHTML = `<span class="ch-num">${prefix} ${ch.num}</span>${rank ? `<span class="ch-rank">${rank}</span>` : ''}<b>${ch.title}</b><small>${hint}</small><div class="ch-rew">${reward}</div>`;
-        if(ch.dispatch)b.querySelector('.ch-num').textContent = ch.dispatch==='express' ? (local?'BAB VIII · KERETA':'CH. VIII · RAIL CHASE') : local ? 'BAB VII · SERBUAN UDARA' : 'CH. VII · AIR RAID';
+        if(ch.dispatch)b.querySelector('.ch-num').textContent = ch.dispatch==='bell' ? (local?'BAB IX · BENTENG':'CH. IX · SIEGE') : ch.dispatch==='express' ? (local?'BAB VIII · KERETA':'CH. VIII · RAIL CHASE') : local ? 'BAB VII · SERBUAN UDARA' : 'CH. VII · AIR RAID';
         b.onclick = () => {
           if (!unlocked) return;
-          if(ch.dispatch==='express') this.audio.samples?.express();
+          if(ch.dispatch==='bell') this.audio.samples?.carillon();
+          else if(ch.dispatch==='express') this.audio.samples?.express();
           else if(ch.dispatch) this.audio.samples?.airmail();
           this.chapterIdx = idx;
           this.arena = ch.arena;
@@ -1032,7 +1034,7 @@ class Game {
 
   resetObjective() {
     const chapter=STORY_CHAPTERS[this.chapterIdx];
-    const mission=chapter?.dispatch==='express'?'express':chapter?.dispatch?'dispatch':chapter?.signals ? 'signals' : chapter?.rescue ? 'rescue' : chapter?.batteries ? 'batteries' : chapter?.convoy ? 'campaign' : 'endless';
+    const mission=chapter?.dispatch==='bell'?'bell':chapter?.dispatch==='express'?'express':chapter?.dispatch?'dispatch':chapter?.signals ? 'signals' : chapter?.rescue ? 'rescue' : chapter?.batteries ? 'batteries' : chapter?.convoy ? 'campaign' : 'endless';
     this.engineers.reset(this.mode==='campaign' ? mission : this.mode, this.mode==='campaign' && !!chapter?.winches);
   }
 
@@ -1109,6 +1111,12 @@ class Game {
     b.struck = false;
     b.returned = false;
     b.source = source;
+    if(source?.bell)source.bell.battery.rounds.arm(b);
+    else if (b.shell) {
+      b.shell.light.visible = false;
+      b.m.geometry = this.boulderGeo;
+      b.m.material = this.boulderMat;
+    }
     b.minDist = Infinity;
     b.pos.copy(from);
     b.m.position.copy(from);
@@ -1154,7 +1162,7 @@ class Game {
             const part = rHit.collider.part;
             const critical = part === 'nape' || b.pos.distanceTo(target.nape.c)<target.nape.r+2*b.r;
             const dmg = critical ? 780 : 365;
-            const result = target.hit(critical ? 'nape' : part,dmg,b.pos,b.vel,rHit.collider.side||0,{heavy:true});
+            const result = target.hit(critical ? 'nape' : part,dmg,b.pos,b.vel,rHit.collider.side||0,{heavy:true,reflected:true});
             if (target.alive) target.stagger(critical?3.2:2.2);
             this.onStrike(target,result.result,result.armorDmg || result.dealt || dmg,b.pos,'counter');
           }
@@ -1165,9 +1173,10 @@ class Game {
       if (b.pos.y <= b.r * 0.6) { b.pos.y = b.r * 0.6; hit = true; }
       const pDist = p.pos.distanceTo(b.pos);
       if (!hit && !this.cannon.mounted && canCounter(p,b,this.cam.forward)) {
-        reflect(b,this.cam.forward,b.source?.alive ? b.source.nape.c : undefined);
+        reflect(b,this.cam.forward,b.source?.alive ? b.source.nape.c : undefined,b.source?.runner?.velocity??b.source?.flight?.velocity);
         b.age = 0;
         b.rv.multiplyScalar(-1.6);
+        b.source?.bell?.battery.rounds.color(b,true);
         if (b.mark) { b.mark.visible = false; b.mark = null; }
         p.gas = Math.min(100,p.gas+16);
         p.useBlade(8);
@@ -1191,7 +1200,9 @@ class Game {
       b.m.rotation.x += b.rv.x * dt;
       b.m.rotation.y += b.rv.y * dt;
       if (b.mark) b.mark.material.opacity = 0.4 + Math.sin(b.age * 9) * 0.18 + Math.min(0.3, b.age * 0.06);
-      if (Math.random() < dt * 14) this.vfx.dust(b.pos, b.r * 1.1, 2);
+      if (b.source?.bell) {
+        if(Math.random()<dt*33)this.vfx.rocketExhaust(b.pos,_v2.copy(b.vel).normalize());
+      }else if (Math.random() < dt * 14) this.vfx.dust(b.pos, b.r * 1.1, 2);
 
       if (hit || b.age > 6) {
         this.vfx.dust(b.pos, b.r * 3.8, 14);
@@ -1389,7 +1400,7 @@ class Game {
     const convoy = this.engineers.activeConvoy ? this.engineers.convoyPos : null;
     const pPos = this.player.pos;
     const open = point=>reinforcementSite(this.world,this.arena,point,this.titans);
-    if(this.arena==='aqueduct' || this.arena==='airyard') {
+    if(this.arena==='aqueduct' || this.arena==='airyard' || this.arena==='spire') {
       const zone=sector(this.arena);
       for(let i=0;i<25;i++){
         const a=rand(0,2*Math.PI), r=rand(94,166);
@@ -1551,7 +1562,7 @@ class Game {
   }
 
   onHookHit(h) {
-    const flesh = !!h.owner;
+    const flesh = !!h.owner && !h.owner.bell;
     this.audio.hookHit(h.tip, flesh);
     if (flesh) this.vfx.bloodSpray(h.tip, _v.set(0, 1, 0), 6, 0.5);
     else { this.vfx.sparks(h.tip, 7); this.vfx.dust(h.tip, 1, 3); }
@@ -1560,6 +1571,7 @@ class Game {
   }
 
   onStrike(t, result, dmg, point, source = 'blade', cut = null) {
+    if(t.bell)return t.bell.feedback(t,result,dmg,point,source,cut);
     if(source==='blade')this.replay?.note(t,result,dmg,point,cut);
     const p = this.player;
     if (t.huntId !== undefined) this.net.recordStrike(t,result,dmg);
@@ -1758,8 +1770,8 @@ class Game {
       // impact opens a clear line for the following round.
       if(!exposed(this.world.col,pos,t.nape.c,normal)&&!exposed(this.world.col,pos,t.root.position,normal))continue;
       const dmg = Math.round(720 * (1 - bodyD / R) + 260);
-      const r = t.hit('nape', dmg, t.nape.c.clone(), blastDirection(t.root.position,pos,incoming,direct===t,_v2), 0, { explosive: true });
-      if (r.result === 'kill' || r.result === 'armor-break' || t.huntId !== undefined) {
+      const r = t.hit('nape', dmg, t.nape.c.clone(), blastDirection(t.root.position,pos,incoming,direct===t,_v2), 0, { explosive: true, direct: direct===t });
+      if (t.bell || r.result === 'kill' || r.result === 'armor-break' || t.huntId !== undefined) {
         this.onStrike(t, r.result, r.armorDmg || r.dealt || dmg, t.nape.c.clone(),source);
       } else {
         t.stagger(3.5);
@@ -1854,6 +1866,7 @@ class Game {
       swat: this.net.dueling ? 'Defeated in an aerial duel.' : 'Overwhelmed by Titan strike.',
       convoy: 'The Engineer Convoy was destroyed before sealing the South Gate.',
       batteries: 'Both gun crews were overrun at the South Gate.',
+      carillon: 'The last toll brought the hill down.',
       train: 'The rescue train was lost on the viaduct.',
       airship: 'The Oriel was shot down over Aster.',
       district: 'Halvard District fell under the Titan assault.',
@@ -1891,7 +1904,9 @@ class Game {
   statsHTML() {
     const s = this.stats, m = Math.floor(s.time / 60), sec = Math.floor(s.time % 60);
     const path = this.engineers.dispatch?.path;
-    const rows = this.engineers.dispatch?.railMode ? [
+    const rows = this.engineers.dispatch?.bellMode ? [
+      ['Drives', path.strikes+'/3'], ['Hill',path.integrity+'%'], ['Shelters',path.sheltered+'/8'], ['Blows stopped',path.saved], ['Time',clockTime(s.time)],
+    ] : this.engineers.dispatch?.railMode ? [
       ['Titans',this.kills], ['Train',path.integrity+'%'], ['Blows stopped',path.saved],['Signals',path.signals], ['Time',clockTime(s.time)],
     ] : path ? [
       ['Raiders', this.kills], ['Hull', path.integrity+'%'], ['Shots stopped',path.saved], ['Time', clockTime(s.time)],
@@ -1925,7 +1940,7 @@ class Game {
     const next = STORY_CHAPTERS[this.chapterIdx + 1];
     const local = this.prefs.language==='id';
     document.getElementById('wintitle').textContent = local ? `BAB ${ch.num} SELESAI` : `CHAPTER ${ch.num} CLEARED`;
-    document.getElementById('windesc').textContent = local ? outcomes[ch.id] : this.engineers.dispatch?.railMode ? 'The train is through the pass. There is still one seat left by the window.' : this.engineers.dispatch ? 'The Oriel reached the pass. Every letter made it home.' : this.engineers.winches ? 'The iron seal is in place. Veya still has thirty names on her list.' : this.chapterIdx===0 ? 'A timber barricade buys the city one night. Three couriers are missing in the market.' : this.engineers.batteries ? 'The road is clear. '+this.engineers.batteries.status : this.engineers.rescue ? 'All three couriers are back at HQ. Their list gives the rescue team a place to start.' : this.engineers.signals ? 'All three beacons are alight. The last thirty refugees made it across.' : `${ch.title} — ${ch.subtitle}`;
+    document.getElementById('windesc').textContent = local ? outcomes[ch.id] : this.engineers.dispatch?.bellMode ? 'Eight towers still sing on the hill. A hundred voices answer from the ninth.' : this.engineers.dispatch?.railMode ? 'The train is through the pass. There is still one seat left by the window.' : this.engineers.dispatch ? 'The Oriel reached the pass. Every letter made it home.' : this.engineers.winches ? 'The iron seal is in place. Veya still has thirty names on her list.' : this.chapterIdx===0 ? 'A timber barricade buys the city one night. Three couriers are missing in the market.' : this.engineers.batteries ? 'The road is clear. '+this.engineers.batteries.status : this.engineers.rescue ? 'All three couriers are back at HQ. Their list gives the rescue team a place to start.' : this.engineers.signals ? 'All three beacons are alight. The last thirty refugees made it across.' : `${ch.title} — ${ch.subtitle}`;
     document.getElementById('winreward').textContent = firstClear ? (local ? 'HADIAH BARU · ' : 'REWARD UNLOCKED · ')+chapter(ch,this.prefs.language).unlockReward.label : '';
     document.getElementById('nextch').classList.toggle('hidden', !next);
     document.getElementById('nextch').textContent = next ? (local ? 'LANJUT · BAB ' : 'NEXT: CH. ')+next.num+' '+chapter(next,this.prefs.language).title.toUpperCase() : '';

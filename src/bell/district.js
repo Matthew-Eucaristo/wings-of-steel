@@ -1,3 +1,4 @@
+import { silhouette } from './silhouette.js';
 import { Ward } from './ward.js';
 import * as THREE from 'three';
 import { Masonry } from '../district.js';
@@ -166,6 +167,7 @@ function zinc(world) {
         `
       #include <map_fragment>
       float dust=.59+.17*sin(vCover.x*.59)*cos(vCover.y*.47)+.17*sin(.96*vCover.y+.4*vCover.x);
+      dust+=.054*cos(vCover.x*1.76+vCover.y*1.96)+.13*sin(vCover.y*.082-.24*vCover.x);
       float drift=smoothstep(.196,.69,vCover.z*dust+diffuseColor.b*.39);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.83,.97)*(.58+diffuseColor.b*.37),drift);
     `,
@@ -225,6 +227,7 @@ function townRoof(world, h, flat, index) {
         for (const x of [-1, 0, 1]) a.box(w * 0.37 * x, level - 0.43, z, 0.47, 0.85, 0.67, slate);
       }
     }
+  silhouette(world, a, h, index, flat);
   h.lists.trim.push(a.geometry());
 }
 
@@ -264,8 +267,8 @@ export class Spires {
     const rng = mulberry32(3793);
     const start = world.houseSections.length;
     world.houseSections.push({ houses: [], meshes: [] });
-    const bricks = [0xe2e0df, 0xafbfd3, 0xe2d4ba, 0x9598b5, 0xc6af99].map((c) => new THREE.Color(c));
-    const roofs = [0x46658a, 0x284464, 0x27818c, 0xc1633e, 0x354361].map((c) => new THREE.Color(c));
+    const bricks = [0xe2dcca, 0x8ca6b9, 0xc5b19c, 0x8893ad, 0xb98f77].map((c) => new THREE.Color(c));
+    const roofs = [0x577187, 0x283d52, 0x367380, 0xae583c, 0x313850].map((c) => new THREE.Color(c));
     let index = 0;
     for (const { x, z, yaw, w, d, h, flat, material: i } of terraces()) {
       world.addBuilding(x, z, yaw, w, d, h, {

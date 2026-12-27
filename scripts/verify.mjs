@@ -618,7 +618,7 @@ console.log(`${intermission ? 'PASS':'FAIL'} upgrade timeout`);
 const field = await run(`(() => {
   const g = window.game, w = g.world, v = new THREE.Vector3(), near = [];
   const routes = [];
-  for (const arena of ['town','forest','ramparts','aqueduct','airyard']) {
+  for (const arena of ['town','forest','ramparts','aqueduct','airyard','spire']) {
     g.arena = arena;
     __fresh('training');
     const trial = g.engineers.trial;
@@ -674,7 +674,7 @@ const field = await run(`(() => {
   const paused = before[0] === g.elapsed && before[2] === g.engineers.trial.time && g.player.pos.equals(v.fromArray(before[1]));
   g.locked = true;
   g.playerClass = 'balanced';
-  return { courses:routes.length===5 && routes.every(Boolean), crack, rubble, intact, mounted, aligned, pistol, paused };
+  return { courses:routes.length===6 && routes.every(Boolean), crack, rubble, intact, mounted, aligned, pistol, paused };
 })()`);
 const fieldOk = Object.values(field).every(Boolean);
 failed ||= !fieldOk;
@@ -1006,7 +1006,7 @@ const cables = await run(`(()=>{
   g.mode='training';g.exercise='flight';g.prefs.comfort=true;
   let bends=0,unwound=true,travel=Infinity,highestStep=0;
   const previous=new THREE.Vector3();
-  for (const arena of ['town','forest','ramparts','airyard','aqueduct']) {
+  for (const arena of ['town','forest','ramparts','airyard','aqueduct','spire']) {
     g.arena=arena;
     __fresh('training');
     for(let i=0;i<10;i++)tick();
@@ -1145,7 +1145,7 @@ const pacers = await run(`(()=>{
   g.mode='training';g.exercise='flight';g.prefs.race='best';g.prefs.trialBests={};
   const start=()=>{I.clear();g.restart();g.locked=true;g.syncPause()};
   try {
-    for(const arena of ['town','forest','airyard','ramparts','aqueduct']){
+    for(const arena of ['town','forest','airyard','ramparts','aqueduct','spire']){
       g.arena=arena;start();
       const c=g.engineers.trial,pilot=g.engineers.pacer,key='wos-line-v1-'+arena;
       let clear=true,tracking=true,samples=0;
@@ -1191,7 +1191,7 @@ const pacers = await run(`(()=>{
     g.arena='town';g.returnToMenu();
   }
 })()`);
-const flightsOk=pacers.released&&pacers.results.length===5&&
+const flightsOk=pacers.released&&pacers.results.length===6&&
   pacers.results.every(q=>q.clear&&q.gold&&q.reset&&q.replay&&q.tracking&&q.samples>300&&q.saved);
 failed ||= !flightsOk;
 console.log(`${flightsOk?'PASS':'FAIL'} flight ghosts       ${JSON.stringify(pacers)}`);
@@ -1206,7 +1206,7 @@ const aerial = await run(`(()=>{
  const controls=g.prefs.binds, orbit=controls.orbit;
  const start=()=>{g.restart();g.locked=true;g.syncPause();tick(18)};
  let noAuto=true;
- for(const arena of ['town','forest','ramparts','aqueduct','airyard']){
+ for(const arena of ['town','forest','ramparts','aqueduct','airyard','spire']){
    for(const key of [controls.left,controls.right]){
      g.arena=arena;start();
      const c=g.engineers.trial;
@@ -1251,7 +1251,7 @@ const aerial = await run(`(()=>{
     manualChain=g.kills===n+1 && p.run.best===n+1;
  }
  g.prefs.comfort=previousComfort;
- const saved=Object.keys(g.prefs.napeBests).length===5;
+ const saved=Object.keys(g.prefs.napeBests).length===6;
  I.edge.add(controls.retryTrial);tick(3);
  const reset=g.engineers.trial.time===0&&g.engineers.trial.index===0&&!p.run.chain&&!p.run.target&&!g.kills;
  g.arena='town';start();
@@ -1271,9 +1271,9 @@ const aerial = await run(`(()=>{
  return {routes,records,saved,noAuto,reset,handoff,free,dry,back,startsOnFirst,manualChain};
 })()`);
 const {routes,records,...airChecks}=aerial;
-const aerialOk=routes.length===10 && routes.every(Boolean) && Object.values(airChecks).every(Boolean);
+const aerialOk=routes.length===12 && routes.every(Boolean) && Object.values(airChecks).every(Boolean);
 failed ||= !aerialOk;
-console.log(`${aerialOk ? 'PASS' : 'FAIL'} airborne chains    ${JSON.stringify(airChecks)}  ${routes.filter(Boolean).length}/10 courses`);
+console.log(`${aerialOk ? 'PASS' : 'FAIL'} airborne chains    ${JSON.stringify(airChecks)}  ${routes.filter(Boolean).length}/12 courses`);
 if(!aerialOk) console.log(records);
 
 const duels=await run(`(()=>{
@@ -1288,7 +1288,7 @@ const duels=await run(`(()=>{
   const misses=[];
   try{
     for(const comfort of [true,false])for(const side of [bind.left,bind.right]){
-      for(const arena of ['town','ramparts','aqueduct','airyard','forest']){
+      for(const arena of ['town','ramparts','aqueduct','airyard','forest','spire']){
         seed=17075;
         g.mode='training'; g.prefs.comfort=comfort;
         g.exercise='duel';g.arena=arena;
@@ -1335,7 +1335,7 @@ const duels=await run(`(()=>{
         g.syncPause();
       }
     }
-    const save=Object.keys(g.prefs.duelBests).length===5;
+    const save=Object.keys(g.prefs.duelBests).length===6;
     I.edge.add(bind.retryTrial);tick(5);
     const retry=!g.replay.active&&!g.replay.ready&&!g.replay.retained.length&&g.engineers.trial.time===0 && !p.run.opening && !p.run.sweep && !g.kills;
     return {count,openings,interlock,clean,save,retry,clips,misses};
@@ -1345,8 +1345,8 @@ const duels=await run(`(()=>{
     g.exercise='flight';g.arena='town';g.returnToMenu();
   }
 })()`);
-const duelsOk=duels.count===20 && duels.openings===52 && duels.interlock &&
-  duels.clean && duels.save && duels.retry && duels.clips===20;
+const duelsOk=duels.count===24 && duels.openings===64 && duels.interlock &&
+  duels.clean && duels.save && duels.retry && duels.clips===24;
 failed ||= !duelsOk;
 console.log(`${duelsOk?'PASS':'FAIL'} crown duels        ${JSON.stringify(duels)}`);
 
@@ -1569,6 +1569,108 @@ const railOk=railway.introOK && railway.ready && railway.denied && railway.lost 
 failed ||= !railOk;
 console.log((railOk?'PASS':'FAIL')+' valley train',JSON.stringify(railway));
 
+const siege=await run(`(()=>{
+  const g=game,p=g.player,w=g.world,col=w.col,i=g.input,b=g.prefs.binds;
+  const tick=(n=1)=>{for(let k=0;k<n;k++){g.step(1/60);i.endFrame()}};
+  const until=(fn,n)=>{for(let j=0;j<n&&!fn();j++)tick()};
+  const press=key=>{i.keys.add(key);i.edge.add(key)};
+  const aim=point=>{
+    const d=point.clone().sub(p.pos);
+    g.cam.yaw=Math.atan2(d.x,d.z);g.cam.pitch=Math.atan2(d.y-.6,Math.hypot(d.x,d.z));
+    g.cam.computeAxes();tick(3);
+  };
+  const old=[g.prefs.introCutscene,g.prefs.difficulty,g.mode,g.arena,g.weather,g.chapterIdx,g.maxWave,g.playerClass,g.cam.fp];
+  const random=Math.random;
+  let seed=123;
+  Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+  try{
+    g.mode='campaign';g.arena='spire';g.weather='aurora';g.chapterIdx=8;g.maxWave=3;
+    g.prefs.introCutscene=true;g.prefs.difficulty='scout';g.playerClass='balanced';g.cam.fp=false;
+    g.startSession(true,false);
+    g.locked=true;g.syncPause();tick(34);
+    const intro=g.story.phase==='post' && !g.story.letters.end && g.story.letters.pilot.actor.root.visible;
+    press('Space');tick();i.clear();tick(10);
+    let r=g.engineers.dispatch;
+    const restart=()=>{
+      i.clear();g.restart();g.locked=true;g.syncPause();
+      g.cam.fp=false;r=g.engineers.dispatch;tick(12);
+    };
+    const ready=g.story.phase==='play' && g.wave===1 && r.onDeck && p.grounded && !g.cam.override;
+    // The same shell must change allegiance and open the live pin on return.
+    until(()=>g.boulders.length && g.boulders[0].pos.distanceTo(p.pos)<9.5,356);
+    const shot=g.boulders[0];
+    i.mouse.l=i.mouse.lPressed=true;tick();i.clear();tick(110);
+    const parry=!!(shot?.returned && shot.shell.light.visible && !r.target.armor && p.hp===100);
+    restart();
+    const door=r.signals.posts[0];
+    r.path.integrity=84;
+    aim(door.point);press(b.hookL);press(b.reel);
+    until(()=>door.travel===1,85);i.clear();tick(3);
+    const safe=r.path.isSafe(0) && r.path.integrity===100;
+    p.pos.set(-697,.94,-44);p.vel.setScalar(0);p.grounded=true;
+    press(b.interact);tick();i.clear();tick(97);
+    const lift=p.pos.y>60 && r.lift.cooldown>0;
+    r.path.integrity=2;r.path.attack='alarm';r.path.windup=.01;
+    tick(6);
+    const lost=p.dead && !r.path.intact && !g.won;
+    restart();
+    const m=r.machine,parts=r.hull.parts;
+    const fresh=r.path.integrity===100 && r.onDeck && !p.dead && r.path.shelters===0 &&
+      m.locks[2].box.parent===m.head && parts.every(({c})=>col.unbounded.filter(s=>s===c).length===1);
+    let attacks=0,crosses=0,chain=0,span=0,wings=false,supported=false;
+    const entering=p.pos.clone();
+    for(let a=0;a<45&&!p.dead&&!g.won;a++){
+      const t=r.target;
+      if(!t){tick(22);continue}
+      if(!p.run.opening)aim(t.nape.c);
+      press(b.orbit);if(t.armor)press(b.reel);
+      for(let j=0;j<295;j++){
+        tick();
+        if(!t.armor)i.keys.delete(b.reel);
+        if(t.flying){
+          span=Math.max(span,entering.distanceTo(t.nape.c));
+          wings ||= m.kite.wings.every(q=>q.arm.visible&&q.wake.mesh.visible);
+        }
+        if(r.rubble.all.some(f=>f.settled&&col.unbounded.includes(f.solid)))supported=true;
+        if(p.run.sweet&&!t.armor||j>14&&!p.run.target)break;
+      }
+      if(!p.run.sweet){
+        i.clear();
+        if(p.pos.y<60)press(b.interact);
+        tick(12);i.clear();continue;
+      }
+      if(p.run.returning)crosses++;
+      const hp=t.hp;
+      i.mouse.l=i.mouse.lPressed=true;tick();i.clear();attacks++;
+      until(()=>!t.alive||t.hp<hp,32);
+      if(t.flying&&span===0)entering.copy(t.nape.c);
+      chain=Math.max(chain,p.run.chain);
+      tick(p.run.opening?13:17);
+    }
+    const delivered=g.won&&r.path.pins===3&&g.kills===3&&r.path.sheltered===0&&m.kneel===1;
+    const rank=g.prefs.progress.chapterRanks.ch9;
+    tick(368);
+    const ending=g.story.phase==='post' && g.story.letters.end && g.story.letters.pilot.actor.root.visible;
+    press('Space');tick(2);i.clear();
+    const visible=!document.getElementById('win').classList.contains('hidden') && !g.cam.override;
+    g.returnToMenu();
+    const removed=!r.hull.active && !r.signals.group.visible && !m.root.visible &&
+      parts.every(({c})=>!col.unbounded.includes(c)) &&
+      r.rubble.all.every(f=>!col.unbounded.includes(f.solid)&&!f.root.visible);
+    return {intro,ready,parry,safe,lift,lost,fresh,attacks,crosses,chain,span:span|0,wings,supported,delivered,rank,ending,visible,removed};
+  }finally{
+    Math.random=random;i.clear();g.returnToMenu();
+    [g.prefs.introCutscene,g.prefs.difficulty,g.mode,g.arena,g.weather,g.chapterIdx,g.maxWave,g.playerClass,g.cam.fp]=old;
+    g.world.applyAtmosphere(g.weather);
+  }
+})()`);
+const bellOk=siege.intro && siege.ready && siege.lost && siege.fresh && siege.parry &&
+  siege.safe && siege.lift && siege.attacks>=4 && siege.crosses>0 && siege.chain>1 &&
+  siege.span>16 && siege.wings && siege.supported && siege.delivered && siege.rank==='S' &&
+  siege.ending && siege.visible && siege.removed;
+failed ||= !bellOk;
+console.log((bellOk?'PASS':'FAIL')+' bellwalker',JSON.stringify(siege));
+
 const interfaceCheck=await run(`(() => {
   const g=window.game, byId=id=>document.getElementById(id);
   const choose=language=>document.querySelector('[data-ui-language="'+language+'"]').click();
@@ -1784,9 +1886,9 @@ const resuming = await run(`(() => {
  const tick=n=>{for(let j=0;j<n;j++){g.step(1/60);I.endFrame()}};
  const passes=[];
  try {
-   for(let ch=0;ch<8;ch++){
-     g.arena=['town','town','forest','ramparts','town','aqueduct','airyard','airyard'][ch];
-     g.chapterIdx=ch;g.maxWave=[3,4,4,4,5,3,3,3][ch];g.weather='dawn';
+   for(let ch=0;ch<9;ch++){
+     g.arena=['town','town','forest','ramparts','town','aqueduct','airyard','airyard','spire'][ch];
+     g.chapterIdx=ch;g.maxWave=[3,4,4,4,5,3,3,3,3][ch];g.weather='dawn';
      g.playerClass=ch%2?'gunslinger':'balanced';
      __fresh('campaign',false);
      const oldCount=g.prefs.progress.totalKills;
@@ -1796,11 +1898,15 @@ const resuming = await run(`(() => {
      if(r){
        for(const t of g.titans)t.dispose();
        g.titans=[];
-       if(r.railMode){
+       if(r.bellMode){
+          r.path.clear();r.path.pins=1;r.path.age=12.63;
+          r.path.integrity=85;r.target=null;r.restore();
+       }else if(r.railMode){
           r.runners=[];r.path.signal();r.path.distance=r.path.leg.marker;
           r.signals.posts[0].travel=1;r.track.place(r.path.distance);
        }else{ r.kites=[];r.path.step(55);r.ship.place(r.path.origin); }
-       r.path.hit(15);r.path.saved=2;
+       if(!r.bellMode)r.path.hit(15);
+       r.path.saved=2;
      }else{
        e.convoyHP=80;e.convoyPos.z=207;
        if(e.winches)e.winches.posts[1].travel=1;
@@ -1817,6 +1923,7 @@ const resuming = await run(`(() => {
      const alive=p.hp===100&&!p.dead&&g.stats.restarts===1&&g.kills===5&&g.wave===2;
      const same=p.mods.gasSaver===.75&&p.pistols.ammo===11&&p.pistols.maxAmmo===16&&types===g.spawnQueue.join('/');
      const link=!!(r?r.path.integrity===85&&r.path.saved===2&&r.path.phase===2&&r.onDeck&&r.target&&
+       (!r.bellMode||r.path.pins===1&&r.machine.fallen[0]===1&&r.target.index===1&&r.path.age===12.63)&&
        (!r.railMode||r.path.signals===1&&r.signals.posts[0].travel===1&&r.path.distance===227)
        :e.convoyHP===80&&e.convoyPos.z===207&&(!e.winches||e.winches.count===1)&&
        (!e.signals||e.signals.goal===e.signals.points[1])&&(!e.rescue||e.rescue.goal===e.rescue.sites[1].point)&&
@@ -1837,7 +1944,7 @@ const resuming = await run(`(() => {
    g.applyPrefs(false);g.world.applyAtmosphere(g.weather);
  }
 })()`);
-const resumed=resuming.clean&&resuming.passes?.length===8;
+const resumed=resuming.clean&&resuming.passes?.length===9;
 failed ||= !resumed;
 console.log((resumed?'PASS':'FAIL')+' checkpoint restores',JSON.stringify(resuming));
 

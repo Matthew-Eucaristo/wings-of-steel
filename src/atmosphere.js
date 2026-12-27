@@ -80,7 +80,7 @@ export class AtmospherePass extends ShaderPass {
         ? game.story.letters?.focus || 0
         : 0;
     u.tDepth.value = read.depthTexture;
-    u.reflections.value = !!this.reflections && (w.wet.value > 0 || this.camera.position.z > 365);
+    u.reflections.value = !!this.reflections && (w.wet.value > 0 || w.winter?.value > 0 || this.camera.position.z > 365);
     if (u.horizonAO.value) {
       // The optional pass is constructed only on first use. In r170 the
       // constructor requires an internal target. setGBuffer switches it to

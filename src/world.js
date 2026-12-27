@@ -293,6 +293,7 @@ export class World {
   }
 
   get navigation() {
+    if (this.gameRef?.arena==='spire' && this.routes.spire) return this.routes.spire;
     if (this.gameRef?.arena==='airyard' && this.routes.airyard) return this.routes.airyard;
     return this.gameRef?.arena==='aqueduct' ? this.routes.waterworks : this.routes.city;
   }
@@ -307,6 +308,7 @@ export class World {
     else if (west) {
       this.spires = new Spires(this);
       this.col.build();
+      this.routes.spire = new Navigation(this,'spire');
       this.shelter.bake(this.col.statics);
     }
     const yard = arena==='airyard';
@@ -350,7 +352,10 @@ export class World {
       }
       this.market.update(eye, this.gameRef.quality, this.viewRange);
       this.lanterns.update(eye, this.gameRef.quality);
-      if(this.spires?.group.visible) this.spires.update(eye,this.gameRef);
+      if(this.spires?.group.visible) {
+        this.spires.update(eye,this.gameRef);
+        this.gameRef.engineers?.dispatch?.detail?.(eye,this.gameRef.quality,zoom);
+      }
       this.grove.update(eye, this.gameRef);
       this.aqueduct.update(eye,this.gameRef.prefs);
     }
@@ -1105,7 +1110,8 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
     h.dead = true;
     this.shelter.invalidate(h);
     this.loadingLight.invalidate(h);
-    if (h.x>400) this.routes.airyard.dirty=true;
+    if (h.x < -400 && this.routes.spire) this.routes.spire.dirty=true;
+    else if (h.x>400) this.routes.airyard.dirty=true;
     else if (h.z>400) this.routes.waterworks.dirty=true;
     else this.routes.city.dirty=true;
     h.hp = 0;

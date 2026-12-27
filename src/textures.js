@@ -456,7 +456,7 @@ export function capeTexture(style = 'survey', crest = 'survey') {
   return cached('cape-' + style + '-' + crest, () => {
     const W=384,H=768;
     const col=makeCanvas(W,H),c=col.getContext('2d');
-    const dye={sunrise:'#9f4c1a',survey:'#213d3b',obsidian:'#191b20',royal:'#263f64',ivory:'#e6d9b5',crimson:'#801c28'};
+    const dye={aurora:'#184654',sunrise:'#9f4c1a',survey:'#213d3b',obsidian:'#191b20',royal:'#263f64',ivory:'#e6d9b5',crimson:'#801c28'};
     const trim=style==='ivory'?'#694a2b':'#d7a45e';
     const accent=style==='ivory'?'#3e5365':crest==='wings_gold'?'#f4c66c':'#f5e5c1';
     c.fillStyle=dye[style]||dye.survey;c.fillRect(0,0,W,H);
@@ -519,6 +519,31 @@ export function capeTexture(style = 'survey', crest = 'survey') {
       }
     }
     c.restore();
+    if(style==='aurora') {
+      // Eight clock towers embroidered below a curtain of polar lights.
+      c.save();
+      c.translate(W/2,H-87);
+      for(let i=0;i<143;i++){
+        const phase=i*Math.PI*2/143;
+        const h=26*Math.sin(phase)+11*Math.cos(phase*2.1);
+        const top=-127+h+12*Math.sin(i*.56);
+        const x=i*2-142;
+        const fade=c.createLinearGradient(0,top,0,-68+h);
+        fade.addColorStop(0,'rgba(159,146,255,0)');
+        fade.addColorStop(.66,'#288eab');
+        fade.addColorStop(1,'#7efad0');
+        c.fillStyle=fade;
+        c.fillRect(x,top,1.54,-68+h-top);
+      }
+      for(let i=0;i<8;i++){
+        c.save();
+        c.translate((i-3.5)*36,14-18*Math.cos(i*Math.PI*3/7));
+        fill('M-9 0V-31H-12L-6 -42L0 -64L6 -42L12 -31H9V0Z',trim);
+        line('M-6 -29H6M-5 -17H5M0 -30V-15',accent,3);
+        c.restore();
+      }
+      c.restore();
+    }
     if(style==='sunrise') {
       // Three lights and the arch of the aqueduct are stitched into the hem.
       c.save();c.translate(W/2,H-102);

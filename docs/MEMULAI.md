@@ -7,7 +7,8 @@ Gunakan browser desktop dengan WebGL 2 dan akselerasi perangkat keras aktif. Kli
 ## Coba dalam dua menit
 
 - **Mau belajar dulu?** Pilih **Main → Kampanye → Bab I**. Aktifkan **Latihan Awal**, lalu pilih **Pengintai** dan **Berangkat**. Rhea memperlambat waktu saat kamu berlatih mengitari sasaran.
-- **Mau langsung mengejar kereta?** Pilih **Main → Kampanye → Bab VIII · Kursi di Jendela**. Bab VII dan VIII terbuka sejak awal. Mainkan VII dulu kalau ingin mengikuti kisah surat Rhea.
+- **Mau langsung mengejar kereta?** Pilih **Main → Kampanye → Bab VIII · Kursi di Jendela**. Bab VII, VIII dan IX terbuka sejak awal. Mainkan VII dulu kalau ingin mengikuti kisah surat Rhea.
+- **Mau bertarung di atas awan?** Pilih **Main → Kampanye → Bab IX · Lonceng Kesembilan**. Di tengah salju, cari pasak kuningan yang menyala.
 - **Mau mengejar skor?** Pilih **Main → Medan Latihan → Kejar Tengkuk**. Coba rangkai lima tebasan sebelum kakimu menyentuh tanah.
 
 ### Tingkat kesulitan kampanye
@@ -46,6 +47,14 @@ Kalau kait tak menancap, cari sudut bebas. Atap dan dinding bisa menutupi pelunc
 4. Pada ruas kedua, satu lawan berlari di tiap sisi kereta. Setelah tebasan sempurna pertama, biarkan dorongan mengangkatmu melewati atap, lalu tautkan kait ke lawan di seberang.
 5. Pecahkan zirah Penjaga Besi dan sambung tebasan silang. Kembali ke atap dan bertahan di sana sampai kereta berhenti. Sinyal memberi bonus. Kamu tetap bisa menyelesaikan perjalanan jika ada yang terlewat.
 
+### Memburu Lonceng Kesembilan
+
+1. Tahan **Z + Spasi** untuk mengait lalu mencabut pasak. Alternatifnya, bidik pasak secara manual dengan **Q + E** dan tahan **Spasi**. Dua kabel mencabut pasak lebih cepat. Tombak yang menancap langsung juga bisa melepaskannya.
+2. Setelah pasak lepas, tetap tahan **Z**. Ayunkan tubuh ke belakang penggerak. Saat cincin emas muncul, klik kiri. Saat berpindah sasaran, lepaskan **Z** lalu tahan lagi. Jika memakai pistol, tembak dari sisi belakang.
+3. Di fase terakhir, mahkota bisa membuka sayap dan terbang. Pasang ulang kabel saat petunjuk biru masih muncul untuk membalas dengan tebasan silang.
+4. Jika jatuh, tekan **B** untuk melontarkan diri dengan uap. Teras di depan setiap jam besar memulihkan bekal. Jika bukit rusak akibat dentang, arahkan kamera ke roda biru di sisi pintu menara lalu tahan **Q + Spasi**. Setiap pintu hanya bisa dibuka sekali.
+5. Hadapi peluru meriam merah dan klik kiri saat peringatan tangkis muncul. Peluru yang berbalik menyala biru. Untuk menghindari sapuan atau gelombang di jalan, tekan **Shift + A** atau **Shift + D** ketika muncul aba-aba emas. Gelombang juga bisa dilewati dari udara.
+
 ## Kontrol awal
 
 Tombol keyboard dapat diubah di **Pengaturan**. Petunjuk di layar mengikuti pengaturan itu. Nama tombol gamepad mengikuti tata letak Xbox.
@@ -77,7 +86,7 @@ Tombol keyboard dapat diubah di **Pengaturan**. Petunjuk di layar mengikuti peng
 - **Bidik bagian tubuh.** Tekan F untuk beralih ke fokus. Bidik kaki untuk menjatuhkan pengejar atau lengan untuk membebaskan diri. Dalam mode ini tombak melaju lurus. Periksa jarak sebelum meledakkannya.
 - **Kembali ke kapal.** Pada Bab VII tekan B untuk memanggil kabel Oriel. Potong sayap yang menyiapkan tembakan ke kapal. Mendaratlah di geladak untuk mengambil bekal.
 
-## Delapan bab
+## Sembilan bab
 
 | Bab | Tujuan | Hadiah |
 | --- | --- | --- |
@@ -89,6 +98,7 @@ Tombol keyboard dapat diubah di **Pengaturan**. Petunjuk di layar mengikuti peng
 | VI · Cahaya yang Kita Janjikan | Nyalakan tiga suar dari atas atap dan amankan jalur pengungsi. | Jubah Penjaga Suar |
 | VII · Surat Terakhir | Lindungi kapal pos Oriel dari penyerbu udara. | Perangkat Kepala Pos Aster |
 | VIII · Kursi di Jendela | Antarkan kereta melewati tiga ruas lembah. | Pedang Es Lembah |
+| IX · Lonceng Kesembilan | Lepaskan tiga penggerak dan selamatkan penumpang benteng berjalan. | Jubah Aurora |
 
 Buka **Kronik** untuk membaca catatan cerita. Buka **Karakter** untuk memakai hadiah. Kemajuan disimpan di browser pada alamat tempat kamu bermain. Salinan HTML, server lokal, profil lain, dan GitHub Pages dapat memiliki simpanan berbeda. Menghapus data situs juga menghapus rekor lokal.
 
@@ -98,7 +108,7 @@ Buka **Kronik** untuk membaca catatan cerita. Buka **Karakter** untuk memakai ha
 
 **Kejar Tengkuk** memberi emas untuk kombo lima dengan waktu setelah bonus maksimal 14 detik. Setiap sambungan kombo terbaik mengurangi 0,45 detik. Setiap tebasan sempurna mengurangi 0,24 detik.
 
-**Duel Mahkota** memberi emas untuk sedikitnya dua tebasan silang dalam batas waktu arena setelah bonus. Satu tebasan silang mengurangi 0,4 detik sampai tiga kali. Kota memiliki batas 10 detik, hutan dan benteng 9 detik, kanal dan Aster 11 detik.
+**Duel Mahkota** memberi emas untuk sedikitnya dua tebasan silang dalam batas waktu arena setelah bonus. Satu tebasan silang mengurangi 0,4 detik sampai tiga kali. Kota memiliki batas 10 detik, hutan dan benteng 9 detik, kanal, Aster dan Bukit Lonceng 11 detik.
 
 Pada dua latihan pedang, tekan **P** untuk memutar ulang. **Spasi** memutar atau menjeda, **C** mengganti kamera, **H** menyembunyikan antarmuka, **J / L** melompat antarserangan, **↑ / ↓** mengatur kecepatan dan **← / →** menggeser waktu. Dalam tampilan orbit, seret mouse untuk melihat dari sudut lain.
 

@@ -1,4 +1,9 @@
 export const squad = {
+  'Northern Lights': 'Cahaya Aurora',
+  'Stop the walker in Chapter IX': 'Hentikan benteng di Bab IX',
+  'Drives':'Penggerak',
+  'Hill':'Bukit',
+  'Shelters':'Menara aman',
   'SQUAD HUNT': 'PERBURUAN REGU',
   'ODM DUEL': 'DUEL ODM',
   'DUEL LIVE': 'DUEL DIMULAI',

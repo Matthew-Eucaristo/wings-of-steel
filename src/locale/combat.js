@@ -28,6 +28,7 @@ export const combat = {
   'CAMERA: THIRD-PERSON': 'KAMERA ORANG KETIGA',
   'Bell Tower Circuit': 'Sirkuit Menara Lonceng',
   'Redwood Run': 'Lintasan Sekoya',
+  'Carillon Dive': 'Terjun Carillon',
   'Mooring Run': 'Lintasan Tambat',
   'Spillway Dive': 'Terjun Pelimpah',
   'Bastion Sprint': 'Pacu Benteng',
@@ -49,6 +50,9 @@ export const combat = {
   EVADE: 'HINDAR',
   'PARRY  ·  X': 'TANGKIS  ·  X',
   'PARRY  ·  LMB': 'TANGKIS  ·  KLIK KIRI',
+  'SHELL  ·  TURN': 'PELURU MERIAM  ·  BERPALING',
+  'SHELL  ·  GET READY': 'PELURU MERIAM  ·  SIAP',
+  'SHELL  ·  DODGE': 'PELURU MERIAM  ·  HINDAR',
   'BOULDER  ·  TURN': 'BATU  ·  BERPALING',
   'BOULDER  ·  GET READY': 'BATU  ·  SIAP',
   'BOULDER  ·  DODGE': 'BATU  ·  HINDAR',
@@ -212,6 +216,7 @@ export function instruction(key, value, t) {
       if (value.includes('SLASH AT SPEED')) return 'TENGKUK BERZIRAH · TEBAS SAMBIL MELESAT';
       if (value.startsWith('NAPE ARMORED')) return 'ZIRAH · TOMBAK PETIR ' + value.slice(value.indexOf('['));
       if (value.startsWith('GUARDING')) return 'BERTAHAN · TUNGGU ATAU SERANG PADA 28+ m/s';
+      if (!value.includes('NAPE STRIKE')) return value;
       const hits = value.match(/\d+/)?.[0] ?? '';
       return (value.startsWith('EXPOSED') ? 'TERBUKA! ' : '') + 'SISA ' + hits + ' TEBASAN TENGKUK';
     }

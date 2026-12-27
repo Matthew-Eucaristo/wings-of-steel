@@ -501,7 +501,7 @@ export class Audio {
       const ts = this.game.titans;
       if (active && ts.length) {
         const far = ts[(Math.random() * ts.length) | 0];
-        if (far.alive && far.root.position.distanceTo(p.pos) > 55) this.roar(far.root.position, far.height, 0.13);
+        if (far.alive && !far.bell && far.root.position.distanceTo(p.pos) > 55) this.roar(far.root.position, far.height, 0.13);
       }
     }
 

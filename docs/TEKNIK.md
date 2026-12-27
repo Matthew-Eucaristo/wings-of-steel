@@ -41,7 +41,7 @@ Pilihan ini adalah titik awal untuk pengujian. Kemampuan GPU, driver, beban CPU 
 
 ## Memeriksa perubahan
 
-1. Jalankan `npm ci`, `npm run typecheck` dan `npm test`. Uji gerak relatif, tebasan, sinyal dan pengereman ada di [rail.test.mjs](../tests/rail.test.mjs).
+1. Jalankan `npm ci`, `npm run typecheck` dan `npm test`. Uji gerak relatif, tebasan, sinyal dan pengereman ada di [rail.test.mjs](../tests/rail.test.mjs). Uji pijakan, perpindahan ke mahkota bersayap, penumpang, pecahan dan kendali kabel ada di [bellwalker.test.mjs](../tests/bellwalker.test.mjs).
 2. Jalankan `npm run verify` dengan Chromium terpasang. Skenario ini mencakup input permainan, pembacaan piksel, penghancuran bangunan, pemutaran ulang dan alur misi. Pembacaan piksel menyinkronkan GPU sehingga waktunya kurang cocok untuk membandingkan performa.
 3. Jalankan `npm run build` dan `npm run preview`. Aktifkan penghitung FPS. Selesaikan satu putaran pemanasan, lalu ulangi pengujian. Catat GPU, browser, resolusi, pengaturan, rata-rata dan 1% terendah. Periksa juga momen hancurnya bangunan dan pertarungan di cuaca buruk.
 4. Jalankan `npm run portable` dan periksa salinan lokal dengan jaringan dimatikan. Kebijakan sebagian browser membatasi berkas lokal. Jika dibatasi, sajikan folder `portable` melalui server HTTP lokal, misalnya `python3 -m http.server 8080 --bind 127.0.0.1 --directory portable`.

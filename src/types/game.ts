@@ -4,8 +4,8 @@ import * as THREE from 'three';
 export type CombatStyle = 'blades' | 'pistols' | 'siege';
 export type CorpsFaction = 'survey' | 'anti_personnel' | 'garrison';
 export type GameMode = 'campaign' | 'endless' | 'training' | 'network';
-export type ArenaId = 'town' | 'forest' | 'ramparts' | 'aqueduct';
-export type WeatherId = 'dusk' | 'storm' | 'dawn' | 'moon';
+export type ArenaId = 'town' | 'forest' | 'ramparts' | 'aqueduct' | 'airyard' | 'spire';
+export type WeatherId = 'dusk' | 'storm' | 'dawn' | 'moon' | 'aurora' | 'cycle';
 export type TitanArchetype = 'normal' | 'sprinter' | 'crawler' | 'abnormal' | 'tank' | 'armored' | 'beast' | 'warhammer' | 'founder';
 export type LimbZone = 'leftLeg' | 'rightLeg' | 'leftArm' | 'rightArm' | 'eyes' | 'torso' | 'nape';
 

@@ -5,6 +5,7 @@ import { overlook } from './perch.js';
 // objects, actor references or credit for kills into the user's preferences.
 function crossing(ride) {
   if (!ride) return null;
+  if (ride.bellMode) return ride.path.snapshot();
   const { phase, age, saved, strikes, integrity, signals, lastSignal, distance } = ride.path;
   const state = { phase, age, saved, strikes, integrity };
   return ride.railMode
@@ -116,7 +117,8 @@ export function regroup(g, mark, elapsed, restarts) {
   if (e.dispatch) {
     const r = e.dispatch;
     Object.assign(r.path, mark.route.state);
-    if (r.railMode) wind(r.signals, mark.route.wheels);
+    if (r.bellMode) r.restore();
+    else if (r.railMode) wind(r.signals, mark.route.wheels);
     else {
       r.path.origin.z = mark.route.station;
       r.ship.place(r.path.origin);

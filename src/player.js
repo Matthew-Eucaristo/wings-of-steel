@@ -266,7 +266,7 @@ export class Player {
       ? this.strikeSpeedFor(this.speed)
       : Math.min(lungeSpeed(this.speed,this.mods.execRangeBonus), this.speed + TUNE.lungeAssist);
     const { dmg, mult } = this.napeDamage(t, speed, this.spin > 0);
-    const dealt = t.isBoss ? Math.min(dmg, Math.round(t.napeHP * BOSS_HIT_CAP)) : dmg;
+    const dealt = t.isBoss ? Math.min(dmg, Math.round(t.napeHP * (t.limit ?? BOSS_HIT_CAP))) : dmg;
     this.execLethal = dealt >= t.hp;
     if (this.execLethal || t.isBoss) { this.execNeedSpeed = 0; return; }
     const c = 160 - t.hp / mult;
@@ -430,7 +430,7 @@ export class Player {
       // Pin the upper back in the animated neck's local space. The cable
       // travels at regular speed and tracks the joint even while in flight.
       cand.ok = this.lineToNape(h,orbit,cand.point);
-      cand.surface = 'flesh';
+      cand.surface = orbit.bell?'metal':'flesh';
       cand.collider = cand.winch = cand.eye = null;
       cand.lockOwner = orbit;
     } else this.computeCandidate(idx);
@@ -1289,8 +1289,9 @@ export class Player {
 
     // Either key order works, including a fresh stick flick while holding boost.
     const evadePressed = first && mx && gasHeld && (gasPressed || inp.actionPressed(mx < 0 ? 'left' : 'right'));
+    const dodgeBell = evadePressed && g.engineers.dispatch?.battery?.dodge(cam.rightFlat, mx);
     const dodgeCrystal = evadePressed && g.shifters?.forge.dodge(cam.rightFlat, mx);
-    if (evadePressed && (dodgeCrystal || sidestep(g.world.col, g.titans, this, cam.rightFlat, mx))) {
+    if (evadePressed && (dodgeBell || dodgeCrystal || sidestep(g.world.col, g.titans, this, cam.rightFlat, mx))) {
       if (run.target) { this.release(this.hooks[run.hook]); run.end(); }
       this.grounded = false;
       this.gasOn = true;
@@ -1298,7 +1299,7 @@ export class Player {
       g.onDash(_v.copy(cam.rightFlat).multiplyScalar(mx));
       g.triggerImpact(.033, .12, .33, .23, .42);
       g.vfx.impactRing(p, UP, 3.1, 0xffdb8b, .31);
-      g.hud.toast(dodgeCrystal ? 'PERFECT EVADE<br><span>Hook the crystal to climb</span>' :
+      g.hud.toast(dodgeBell ? 'PERFECT EVADE' : dodgeCrystal ? 'PERFECT EVADE<br><span>Hook the crystal to climb</span>' :
         'PERFECT EVADE<br><span>Counter while the guard is down</span>', 1.25);
     } else if (!orbit && gasPressed && !this.braking && !this.diving && this.dashCD <= 0 && this.gas > 4 && !this.grounded) {
       let dir;

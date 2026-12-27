@@ -86,7 +86,7 @@ test('duel scores are scoped to the opponent, restored defensively and re-ranked
   assert.equal(duelResult('town', 7, 1).medal, 'SILVER');
   assert.equal(duelResult('town', 8, 0).medal, 'BRONZE');
   assert.equal(duelResult('town', 15, 9).bonus, 3 * 0.4);
-  assert.equal(Object.keys(challengers).length, 5);
+  assert.equal(Object.keys(challengers).length, 6);
   for (const t of [
     false,
     null,

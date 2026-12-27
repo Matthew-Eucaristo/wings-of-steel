@@ -30,6 +30,7 @@ export const challengers = Object.freeze({
   ramparts: { type: 'founder', height: 24, title: 'Sovereign', gold: 9 },
   forest: { type: 'beast', height: 19, title: 'Siege Hurler', gold: 9 },
   aqueduct: { type: 'warhammer', height: 20, title: 'Forge Sentinel', gold: 11 },
+  spire: { type: 'warhammer', height: 22, title:'Forge Sentinel', gold: 11 },
   airyard: { type: 'armored', height: 22, title: 'Armored', gold: 11 },
 });
 

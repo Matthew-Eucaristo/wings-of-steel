@@ -66,6 +66,7 @@ export const APPEARANCE_PRESETS = {
   ],
   capeStyles: [
     { id: 'survey', label: 'Survey Cloak', tint: '#ffffff' },
+    { id: 'aurora', label:'Northern Lights', tint:'#268c83', unlockKey:'cloak:aurora' },
     { id: 'sunrise', label: 'Beacon Keeper', tint: '#ae5a20', unlockKey: 'cloak:sunrise' },
     { id: 'crimson', label: 'Garrison Red', tint: '#d45a4a', unlockKey: 'cloak:crimson' },
     { id: 'obsidian', label: 'Night Ops', tint: '#42474f', unlockKey: 'cloak:obsidian' },

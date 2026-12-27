@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { cirque, glacier, seedSlopes } from './glacier.js';
 import { SPIRE } from '../field.js';
 import { needles } from '../conifers.js';
 import { Masonry } from '../district.js';
@@ -78,7 +79,7 @@ function garland(posts) {
   ];
 }
 
-function frostedFirs(world) {
+function frostedFirs(world, terrain) {
   const rng = mulberry32(26812);
   const slots = [];
   // Close trees are planted in pairs on the far side of each balcony.
@@ -97,15 +98,22 @@ function frostedFirs(world) {
   const close = slots.length;
   for (let j = 0; j < 1080; j++) {
     const rad = 224 + Math.pow(rng(), 1.3) * 74;
-    const turn = (j * tau) / 1080;
-    const size = 0.46 + rng() * 1.45;
+    const turn = (j * 2.3999632297) % tau;
+    const size = 0.53 + rng() * 1.14;
     slots.push([SPIRE.x + Math.sin(turn) * rad, SPIRE.z + Math.cos(turn) * rad, size, turn]);
+  }
+  seedSlopes(terrain, slots, rng, 2980);
+  // Interleave both tree lines before taking a quality prefix. The first
+  // 80 avenue trunks retain their physical identity at every setting.
+  for (let i = slots.length - 1; i > close; --i) {
+    const j = close + Math.floor(rng() * (i + 1 - close));
+    [slots[i], slots[j]] = [slots[j], slots[i]];
   }
   const geo = [];
   for (let i = 0; i < 3; i++)
     geo.push(
-      new T.PlaneGeometry(8, 16, 1, 2)
-        .rotateX(0.16)
+      new T.PlaneGeometry(9.65, 16, 1, 2)
+        .rotateX(0.043)
         .translate(0, 7.65, 0)
         .rotateY((tau * i) / 3),
     );
@@ -142,9 +150,9 @@ function frostedFirs(world) {
   );
   const matrix = new T.Matrix4();
   const tint = new T.Color();
-  for (const [i, [x, z, k, yaw]] of slots.entries()) {
+  for (const [i, [x, z, k, yaw, height = 0]] of slots.entries()) {
     matrix.makeRotationY(yaw + rng() * tau).scale(q.set(k, k * (0.93 + rng() * 0.21), k));
-    matrix.setPosition(x, 0, z);
+    matrix.setPosition(x, height, z);
     trees.setMatrixAt(i, matrix);
     const gray = 0.62 + 0.59 * rng();
     trees.setColorAt(i, tint.setRGB(0.86 * gray, 0.99 * gray, gray));
@@ -165,13 +173,16 @@ export class Ward {
     const posts = [];
     parent.add(...garland(posts));
     this.lamps = new Lanterns(world, posts, parent);
-    const { trunks, trees, close } = frostedFirs(world);
+    const field = cirque();
+    parent.add(glacier(field));
+    const { trunks, trees, close } = frostedFirs(world, field);
+    this.planted = trees.count - close;
     Object.assign(this, { trees, close });
     parent.add(trunks, trees);
   }
   update(eye, game) {
     this.lamps.update(eye, game.quality);
     const amount = game.prefs.foliage ? [0.38, 0.64, 1][game.quality] : 0;
-    this.trees.count = this.close + Math.round(1080 * amount);
+    this.trees.count = this.close + Math.round(this.planted * amount);
   }
 }

@@ -1,4 +1,5 @@
 import { ui } from './locale/interface.js';
+import { BellRescue } from './bell/rescue.js';
 import { Express } from './rail/express.js';
 import { Dispatch } from './air/dispatch.js';
 import { Pacer } from './entities/pacer.js';
@@ -165,7 +166,8 @@ export class Engineers {
   reset(mode = 'campaign', permanent=false) {
     this.mode = mode;
     this.dispatch?.stop();
-    this.dispatch = mode === 'express' ? (this.express ??= new Express(this.game)) :
+    this.dispatch = mode === 'bell' ? (this.carillon ??= new BellRescue(this.game)) :
+      mode === 'express' ? (this.express ??= new Express(this.game)) :
       mode === 'dispatch' ? (this.postRunner ??= new Dispatch(this.game)) : null;
     this.dispatch?.reset();
     if(permanent){
@@ -216,7 +218,7 @@ export class Engineers {
     for (const c of this.cannons) {
       c.yaw = c.root.rotation.y = 0;
       c.recoil = c.tube.position.z = c.barrel.rotation.x = 0;
-      c.root.visible = (!this.batteries || c.pos.z>300) && mode !== 'training' && mode !== 'network' && !['aqueduct','airyard'].includes(this.game.arena);
+      c.root.visible = (!this.batteries || c.pos.z>300) && mode !== 'training' && mode !== 'network' && !['aqueduct','airyard','spire'].includes(this.game.arena);
       c.scanIn=0; c.tracking=null;
       c.cd = 2 + Math.random() * 2.5;
       c.volleyTarget = null;

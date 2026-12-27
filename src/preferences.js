@@ -106,7 +106,7 @@ export function readSave(defaults, raw, appearancePresets) {
   }
   result.napeBests = {};
   if (isRecord(parsed.napeBests))
-    for (const id of ['town', 'ramparts', 'forest', 'airyard', 'aqueduct']) {
+    for (const id of Object.keys(challengers)) {
       const record = parsed.napeBests[id];
       if (validResult(record)) result.napeBests[id] = rankRun(record.time, record.chain, record.perfects);
     }

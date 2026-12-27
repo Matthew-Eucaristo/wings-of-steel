@@ -5,7 +5,7 @@ import { Recorder, GoldLine, recordKey, decodeTrack, saveTrack, readTrack } from
 import { Pacer } from '../src/entities/pacer.js';
 import { course } from '../src/trials.js';
 
-const courses = ['town', 'ramparts', 'forest', 'aqueduct', 'airyard'];
+const courses = ['town', 'ramparts', 'forest', 'aqueduct', 'airyard', 'spire'];
 const cloneCourse = (arena) => course(arena).points.map((coords) => new Vector3(...coords));
 const at = new Vector3(),
   p = new Vector3(),
@@ -38,7 +38,7 @@ test('gold guide threads all eight gates and keeps a constant world speed on str
 test('fixed-rate personal replay is accurate at arbitrary render rates including a fractional final sample', () => {
   for (const [i, arena] of courses.entries()) {
     const time = 31.17 + i * 0.019,
-      rate = [27, 45, 60, 72, 144][i];
+      rate = [27, 45, 60, 72, 144, 90][i] ?? 60;
     const { guide, points, encoded } = recordLine(arena, time, rate);
     assert.ok(encoded.length < 5900);
     const track = decodeTrack(encoded, guide, points);

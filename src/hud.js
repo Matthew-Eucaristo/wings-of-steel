@@ -215,7 +215,7 @@ export class HUD {
     this.setWidth(e.bossarmor, 'bossarmor', boss.maxArmor ? (boss.armor / boss.maxArmor) * 100 : 0);
     const exposed = boss.state === 'kneel';
     const hits = Math.ceil(boss.hp / Math.round(boss.napeHP * BOSS_HIT_CAP));
-    const state = boss.armor > 0
+    const state = boss.bell ? boss.status : boss.armor > 0
       ? g.engineers.trial?.bladesOnly ? 'NAPE ARMORED · SLASH AT SPEED' : `NAPE ARMORED · THUNDER SPEAR [${formatKey(g.prefs?.binds?.spear)}]`
       : boss.guardT > 0
         ? 'GUARDING — WAIT OR HIT AT 28+ m/s'
@@ -318,7 +318,8 @@ export class HUD {
       }
     }
     const danger = !g.cannon.mounted && nearestStrike(g.world.col, g.titans, p);
-    const crystal = !g.cannon.mounted && g.shifters.forge.danger();
+    const shock=g.engineers.dispatch?.battery?.danger();
+    const crystal = !g.cannon.mounted && (shock||g.shifters.forge.danger());
     const spireFirst = crystal && (!danger || -crystal.t <= danger.seconds);
     const deadline = spireFirst ? -crystal.t : danger?.seconds;
     el.classList.toggle('hidden', !closest && !danger && !crystal);
@@ -330,7 +331,7 @@ export class HUD {
         g.stats.evadeWarning = g.audio.dialogue.key === 'sidestep';
       }
       const binding = g.input.usingPad ? 'LB + STICK' : key('boost') + ' + ' + key('left') + '/' + key('right');
-      const attack = spireFirst ? 'CRYSTAL' : danger.attacker.state === 'reach' ? 'GRAB' : danger.attacker.state.toUpperCase();
+      const attack = shock ? (g.engineers.dispatch.warning || (g.prefs.language==='id'?'GELOMBANG':'SHOCKWAVE')) : spireFirst ? 'CRYSTAL' : danger.attacker.state === 'reach' ? 'GRAB' : danger.attacker.state.toUpperCase();
       this.setText(el.firstElementChild, 'incoming', ui(g, ready ? 'EVADE' : attack) + '  ·  ' + binding);
       el.classList.toggle('open', ready);
       el.lastElementChild.style.transform = 'scaleX(' + Math.max(.02, deadline/(spireFirst ? .9 : EVADE.warn)) + ')';
@@ -343,7 +344,7 @@ export class HUD {
     const label = parry ? g.input.usingPad?'PARRY  ·  X':'PARRY  ·  LMB' : !facing ? 'BOULDER  ·  TURN' :
       ready ? 'BOULDER  ·  GET READY' : 'BOULDER  ·  DODGE';
     el.classList.toggle('open', parry);
-    this.setText(el.firstElementChild,'incoming',label);
+    this.setText(el.firstElementChild,'incoming',closest.source?.bell?label.replace('BOULDER','SHELL'):label);
     el.lastElementChild.style.transform = 'scaleX('+Math.max(.025,Math.min(1,seconds))+')';
   }
 
@@ -620,6 +621,14 @@ export class HUD {
       ctx.fillRect(sx-3,sy-3,6,6);
     }
     if(eng?.dispatch) {
+      if(eng.dispatch.bellMode){
+        for(const shelter of eng.dispatch.signals.posts){
+          const [x,y,clip]=toR(shelter.point.x,shelter.point.z);
+          if(clip)continue;
+          ctx.fillStyle=shelter.travel<1?'#88d7fc':'#5add9f';
+          ctx.fillRect(x-1.6,y-1.6,3.2,3.2);
+        }
+      }
       if(eng.dispatch.railMode){
         ctx.lineWidth=2.8;
         ctx.beginPath();
@@ -665,7 +674,7 @@ export class HUD {
     for (let i = 0; i < g.boulders.length; i++) {
       const b = g.boulders[i];
       const [sx, sy] = toR(b.m.position.x, b.m.position.z);
-      ctx.fillStyle = '#ffb347';
+      ctx.fillStyle = b.returned?'#54efff':b.source?.bell?'#ff4721':'#ffb347';
       ctx.save();
       ctx.translate(sx, sy);
       ctx.rotate(g.elapsed * 4);
@@ -832,7 +841,7 @@ export class HUD {
       e.tacbars.classList.toggle('hidden', !showTac);
       if (showTac) {
         const post=eng.dispatch;
-        this.setText(e.distWrap.firstElementChild,'dlabel',post?.railMode?(post.id?'KERETA':'TRAIN'):post?'ORIEL':'DISTRICT');
+        this.setText(e.distWrap.firstElementChild,'dlabel',post?.bellMode?(post.id?'BUKIT':'HILL'):post?.railMode?(post.id?'KERETA':'TRAIN'):post?'ORIEL':'DISTRICT');
         const dp = Math.round(eng.districtHP);
         this.setWidth(e.distb, 'distb', dp);
         e.distBar.classList.toggle('warn', dp < 45);
@@ -840,7 +849,7 @@ export class HUD {
         e.engWrap.classList.toggle('hidden', eng.mode !== 'campaign' && !post);
         if (post) {
           const progress=Math.round(post.progress*100);
-          this.setText(e.englbl,'elbl',post.id?'RUTE':'ROUTE');
+          this.setText(e.englbl,'elbl',post.bellMode?(post.id?'KUNCI':'LOCKS'):post.id?'RUTE':'ROUTE');
           this.setWidth(e.engb,'engb',progress);
           e.engBar.classList.toggle('pinned',false);
           this.setText(e.engpct,'epct',progress+'%');
@@ -997,6 +1006,9 @@ export class HUD {
           e.locktxt,
           'locktxt',
           p.execLungeT>0 && p.execTarget===p.lock ? (run.sweep ? 'CROSS CUT' : 'STRIKE') :
+          p.lock.bell && armored && active ? '['+(g.input.usingPad?'A':formatKey(b.reel))+'] '+(p.lock.bell.id?'TARIK':'PULL')+' '+Math.round(100*p.lock.ratio)+'%' :
+          p.lock.bell && armored ? '['+orbitKey+'] '+(p.lock.bell.id?'KAIT PASAK':'HOOK PIN') :
+          p.lock.bell && isGun && exposed ? attack+(p.lock.bell.id?' TEMBAK':' SHOOT') :
           run.returning && !run.ready ? 'REVERSE' :
           run.returning && run.ready ? attack+' CROSS CUT' :
           active && !run.ready ? (run.side>0?'ORBIT   ››':'‹‹   ORBIT') :

@@ -466,7 +466,7 @@ kbd{display:inline-block;min-width:20px;padding:1px 5px;margin-right:3px;border:
 #injury{margin-top:6px;color:#ffbe86;text-transform:uppercase;letter-spacing:.1em;font-weight:700;font-size:12px}
 #injury i{display:block;height:2px;margin-top:2px;background:#ebad79}
 
-#arena-list{grid-template-columns:repeat(5,minmax(0,1fr))}
+#arena-list{grid-template-columns:repeat(3,minmax(0,1fr))}
 #yard-options{display:flex;align-items:center;gap:12px;padding:6px 0;color:#efcb92;font-weight:600;letter-spacing:.07em}
 #yard-options small{font-weight:500;color:#ded8cc;letter-spacing:.015em}
 #yard-seed{font:600 17px Rajdhani,sans-serif;width:7em;letter-spacing:.06em;background:#0f1721;border:1px solid #ac936d;padding:5px 8px;color:#fff}
@@ -630,31 +630,23 @@ body:has(#win:not(.hidden)) #subtitles:not([hidden]){z-index:27;bottom:4vh}
   #deploy #trial-switch button{font-size:14px;padding-inline:11px}
 }
 
-/* Aster is a free-standing chapter. Keep it visible on a new pilot's
-   first deployment without pushing the class choices below the fold. */
+/* Three open sorties sit beneath the six linked campaign chapters. */
 @media(min-width:951px){
-  #deploy .chapter-grid{grid-template-columns:repeat(6,minmax(0,1fr))}
-  #deploy .chapter-card{grid-column:span 2}
+  #deploy .chapter-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #deploy .chapter-card{padding:10px 13px}
   #deploy .chapter-card.post-runner{
-    display:grid;grid-template-columns:43% 1fr;align-items:center;text-align:left;
-    column-gap:8px;grid-column:span 3;padding:11px 14px;
     background:linear-gradient(107deg,rgba(46,91,110,.4),rgba(31,52,64,.32));
     border-color:#89bab99c;
   }
-  .post-runner .ch-num{grid-area:1/1;color:#91e9ed}
-  .post-runner b{grid-area:2/1;margin:4px 0;font-size:14px}
-  .post-runner small{grid-area:1/2/4/3;font:500 15px/1.25 var(--label)}
-  .post-runner .ch-rew{grid-area:3/1;margin:0;padding:0;border:none}
-  .post-runner:has(.ch-rank) small{padding-right:21px}
-  .post-runner .ch-rank{inset:50% 9px auto auto;transform:translateY(-50%)}
+  .post-runner .ch-num{color:#91e9ed}
+  .post-runner:has(.ch-rank) .ch-num{display:block;padding-right:17px}
   .chapter-card.post-runner.selected{border-color:#ffcf79;background:linear-gradient(110deg,#7850269c,#54452880)}
   .post-runner.selected .ch-num{color:#ffcf79}
-  #deploy .chapter-card:not(.post-runner){padding:10px 13px}
 }
 @media(max-height:850px) and (min-width:951px){
-  #deploy .chapter-card:not(.post-runner){padding:8px 12px}
-  #deploy .chapter-card.post-runner{padding-block:7px}
-  #deploy .chapter-card .ch-rew{line-height:1.2}
+  #deploy .chapter-card{padding:7px 12px}
+  #deploy .chapter-card small{font-size:13px;line-height:1.14}
+  #deploy .chapter-card .ch-rew{margin-top:4px;padding-top:3px;line-height:1.2}
   #deploy .deploy-opts{margin:9px 0}
 }
 

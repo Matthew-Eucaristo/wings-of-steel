@@ -403,7 +403,7 @@ export class Story {
     }
     if (g.mode === 'endless') {
       $('wave').textContent = g.wave ? this.waveLabel() : ui(g,'ENDLESS DEFENSE');
-      $('obj').textContent = g.arena === 'airyard'
+      $('obj').textContent = g.arena === 'spire' ? (g.prefs.language==='id'?'Pertahankan Bukit Carillon dari gelombang raksasa.':'Hold Carillon Hill against the oncoming giants.') : g.arena === 'airyard'
         ? (g.prefs.language==='id' ? 'Jaga lapangan udara  ·  Peta ' : 'Hold the airyard  ·  Seed ') + g.world.airyard.seed
         : ui(g, g.arena === 'aqueduct' ? 'Defend the aqueduct against incoming waves.' : 'Defend Halvard District against escalating Titan waves.');
       return;
@@ -458,6 +458,12 @@ export class Story {
       g.cam.camera.lookAt(firstGate);
       g.cam.camera.updateMatrixWorld();
     } else if (g.mode === 'endless') {
+      if (g.arena === 'spire') {
+        g.cam.yaw=0;
+        g.cam.pitch=-.15;
+        g.cam.computeAxes();
+        return;
+      }
       if (g.arena === 'airyard') {
         g.cam.yaw=0;
         g.cam.pitch=.028;
