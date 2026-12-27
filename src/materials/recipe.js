@@ -415,42 +415,77 @@ export function grassTextures() {
   return { map: layer(col), normalMap: heightToNormal(height, W, W, 1.5) };
 }
 
+// Split limestone. Every course tiles exactly, including the chipped
+// edges. A single height field feeds both mineral shading and tangent
+// normals, so the highlights move with the low sun and the mortar stays put.
 export function stoneWallTextures() {
-  const W = 512;
-  const col = makeCanvas(W),
-    hc = makeCanvas(W);
-  const c = col.getContext('2d'),
-    h = hc.getContext('2d');
-  const r = mulberry32(21);
-  c.fillStyle = '#5c564c';
-  c.fillRect(0, 0, W, W);
-  h.fillStyle = '#000';
-  h.fillRect(0, 0, W, W);
-  const rows = 8;
-  const rh = W / rows;
-  for (let y = 0; y < rows; y++) {
-    let x = -r() * 60;
-    while (x < W) {
-      const bw = 80 + r() * 110;
-      const b = 140 + r() * 50;
-      const tone = r();
-      c.fillStyle = `rgb(${b},${b * (0.94 + tone * 0.04)},${b * (0.86 + tone * 0.05)})`;
-      c.fillRect(x + 3, y * rh + 3, bw - 6, rh - 6);
-      h.fillStyle = '#d0d0d0';
-      h.fillRect(x + 3, y * rh + 3, bw - 6, rh - 6);
-      h.fillStyle = '#ffffff';
-      h.fillRect(x + 8, y * rh + 8, bw - 16, rh - 16);
-      if (x + bw > W) {
-        c.fillRect(x + 3 - W, y * rh + 3, bw - 6, rh - 6);
-        h.fillRect(x + 8 - W, y * rh + 8, bw - 16, rh - 16);
+  const W = 512,
+    rows = 8,
+    rh = W / rows;
+  const stone = makeCanvas(W),
+    c = stone.getContext('2d');
+  const raster = c.createImageData(W, W),
+    pixels = raster.data;
+  const height = new Float32Array(W * W);
+  const roll = mulberry32(493);
+  for (let j = 0; j < rows; j++) {
+    const n = 3 + (j % 3 === 1 ? 0 : 1);
+    let left = Math.floor(roll() * W);
+    const end = left + W;
+    for (let k = 0; k < n; k++) {
+      const w = k === n - 1 ? end - left : Math.round(((end - left) / (n - k)) * (0.74 + roll() * 0.52));
+      const value = 152 + roll() * 25,
+        tone = roll(),
+        pitch = (roll() - 0.5) * 0.34;
+      const rise = 0.709 + roll() * 0.147;
+      const seed = roll() * 244;
+      for (let v = 0; v < rh; v++) {
+        const y = j * rh + v;
+        for (let u = 0; u < w; u++) {
+          const x = (left + u) & (W - 1),
+            idx = x + y * W;
+          const grain = roll() - 0.5;
+          const flake = noiseB.get(x * 0.25, y * 0.25, 128);
+          const bed = noiseA.get(x * 0.125, y * 0.125, 64);
+          const m = noiseB.get(x * 0.0625, y * 0.0625, 32);
+          const a = noiseA.get(x * 0.03125, y * 0.03125, 16);
+          const edgeU = Math.min(u + 0.5, w - 0.5 - u);
+          const edgeV = Math.min(v + 0.5, rh - 0.5 - v);
+          const chip = smoothstep(0.78 * flake + 0.22 * bed, 0.56, 0.86);
+          const dist = Math.min(edgeU, edgeV) - Math.max(0, 6 - edgeU - edgeV) * 0.35 - 2.15 * chip;
+          const edge = smoothstep(dist, 0.72, 4.98);
+          const patina = 0.38 * bed + 0.37 * m + 0.25 * a;
+          const lamina = noiseB.get(seed + u * 0.021, (v + 8 * m + u * pitch) * 0.15);
+          const vein = smoothstep(lamina, 0.66, 0.9);
+          const pit = smoothstep(0.68 * flake + 0.32 * m, 0.71, 0.924);
+          const grit = grain * 8.7 + (bed - 0.5) * 12 + (flake - 0.5) * 9;
+          const tint = value + grit + (patina - 0.5) * 40 + 12 * (lamina - 0.5) - 7 * vein - 24 * pit;
+          const mortar = 77 + 20 * m + grit;
+          const b = mortar + (tint - mortar) * edge;
+          const i = idx * 4;
+          pixels[i] = b + 6 * tone;
+          pixels[i + 1] = b * (0.955 + 0.026 * a);
+          pixels[i + 2] = b * (0.887 + 0.051 * a - 0.041 * tone);
+          pixels[i + 3] = 255;
+          height[idx] =
+            0.234 +
+            0.061 * bed +
+            0.02 * grain +
+            edge *
+              (rise -
+                0.241 +
+                0.146 * (patina - 0.5) -
+                0.098 * pit -
+                0.047 * chip +
+                0.027 * lamina +
+                0.075 * flake);
+        }
       }
-      x += bw;
+      left += w;
     }
   }
-  grime(col, 0.35, 4, noiseA, [10, 16, 4]);
-  const height = readHeight(hc);
-  addHeightNoise(height, W, W, 0.5, 16);
-  return { map: layer(col), normalMap: heightToNormal(height, W, W, 2.2) };
+  c.putImageData(raster, 0, 0);
+  return { map: layer(stone), normalMap: heightToNormal(height, W, W, 1.72) };
 }
 
 export function barkTextures() {

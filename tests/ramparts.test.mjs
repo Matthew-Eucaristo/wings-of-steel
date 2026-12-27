@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3, Scene, MeshStandardMaterial } from 'three';
 import { CollisionWorld } from '../src/collision.js';
+import { Watch } from '../src/city/watch.js';
+import { stoneWallTextures } from '../src/materials/recipe.js';
 import { Ramparts, blockAt } from '../src/ramparts.js';
 import { Shelter } from '../src/shelter.js';
 function fort() {
@@ -154,4 +156,155 @@ test('rewinding a siege restores a ledge and its shot collision without a second
   assert.equal(ray(col, pier.yaw, 44).collider, pier.collider);
   assert.equal(ray(col, neighbour.yaw, 4).collider, neighbour.collider);
   assert.equal(col.statics.length, parts.piers.length);
+});
+
+test('merlons stop a flying pilot, expose individual edges for hooks, then fall with their course', () => {
+  const { parts, col } = fort();
+  const down = new Vector3(0, -1, 0),
+    n = new Vector3();
+  for (const i of [0, 23, 73, 81, 125, 159]) {
+    const pier = parts.piers[i],
+      row = pier.collider.merlons;
+    for (const b of row) {
+      const a = b.c.clone().setY(66);
+      const hit = col.raycast(a, down, 11);
+      assert.equal(hit.collider, b);
+      assert.ok(Math.abs(hit.point.y - 60.4) < 0.000001);
+      assert.equal(blockAt(b, hit.point), pier.blocks[3]);
+      assert.ok(pier.collider.sphere(b.c.clone().setY(60.62), 0.42, n) > 0.19);
+      assert.ok(n.y > 0.99);
+      const fwd = point(pier.yaw, 0, 1),
+        from = b.c.clone().addScaledVector(fwd, -16);
+      assert.equal(col.raycast(from, fwd, 18).collider, b);
+    }
+    const slot = row[0].c.clone().lerp(row[1].c, 0.5);
+    assert.equal(pier.collider.sphere(slot, 0.42, n), 0);
+    assert.equal(col.raycast(slot, down, 10).point.y, 58);
+    parts.strike(pier.blocks[3], row[1].c, 200);
+    assert.equal(col.raycast(row[1].c.clone().setY(66), down, 17), null);
+    assert.equal(pier.collider.sphere(row[1].c, 0.42, n), 0);
+    parts.reset();
+    assert.equal(col.raycast(row[1].c.clone().setY(66), down, 9).collider, row[1]);
+  }
+  assert.equal(parts.piers.length, col.statics.length);
+});
+
+test('boots resolve toward the walk at the seam with a raised block', () => {
+  const { parts } = fort();
+  const n = new Vector3(),
+    r = 0.42;
+  for (const p of parts.piers) {
+    for (const b of p.collider.merlons) {
+      const pos = b.c
+        .clone()
+        .setY(58.02)
+        .addScaledVector(point(p.yaw, 0, 1), -0.89);
+      for (let i = 0; i < 2; i++) {
+        const d = p.collider.sphere(pos, r, n);
+        assert.ok(d > 0 && n.y >= 0);
+        pos.addScaledVector(n, d);
+      }
+      assert.ok(Math.abs(pos.y - 58.42) < 1e-6);
+      assert.ok(p.collider.sphere(pos, r, n) < 1e-6);
+    }
+  }
+});
+
+test('battlements keep their floor, cover and lights through LOD changes and only lose fallen courses', () => {
+  const { parts, col } = fort();
+  const w = parts.world;
+  w.lampPower = { value: 0.8 };
+  w.ramparts = parts;
+  w.street = { visible: () => true };
+  const watch = new Watch(w);
+  watch.guard(0, 377, 0, 64);
+  watch.tower(21, 355, 0, 42);
+  col.build();
+  const eye = new Vector3(0, 54, 354);
+  watch.update(eye, 1, 2);
+  assert.equal(watch.house.count, 1);
+  assert.equal(watch.farGate.count, 0);
+  assert.equal(watch.turret.count, 1);
+  const girt = watch.girt.count,
+    line = watch.line.count;
+  const down = new Vector3(0, -1, 0);
+  for (const [x, z, y] of [
+    [0, 377, 64.16],
+    [-4.8, 373.5, 66.45],
+    [4.8, 373.5, 66.45],
+    [0, 373.5, 66.45],
+  ]) {
+    const hit = col.raycast(new Vector3(x, 71, z), down, 9);
+    assert.ok(hit?.hookable && Math.abs(hit.point.y - y) < 1e-6);
+  }
+  const p = parts.piers[4];
+  parts.strike(p.blocks[2], point(p.yaw, 40), 1e4);
+  watch.update(eye, 1, 2);
+  assert.equal(watch.girt.count, girt - 2);
+  assert.equal(watch.line.count, line - 1);
+  assert.equal(watch.house.count, 1);
+  parts.reset();
+  watch.update(eye, 1, 2);
+  assert.equal(watch.girt.count, girt);
+  assert.equal(watch.line.count, line);
+  const revisions = watch.all.map((m) => m.instanceMatrix.version);
+  watch.update(eye, 1, 2);
+  assert.deepEqual(
+    watch.all.map((m) => m.instanceMatrix.version),
+    revisions,
+  );
+  watch.update(eye.set(0, 32, 241), 1, 2);
+  assert.equal(watch.house.count, 1); // inside hysteresis
+  watch.update(eye.set(0, 32, 134), 1, 2);
+  assert.equal(watch.farGate.count, 1);
+  assert.equal(watch.house.count, 0);
+  assert.equal(watch.farTurret.count, 1);
+  assert.ok(watch.farLine.visible && !watch.line.visible);
+  watch.update(eye.set(0, 32, 241), 1, 2);
+  assert.equal(watch.farGate.count, 1); // approach from the other side
+  w.street.visible = () => false;
+  watch.update(eye, 1, 2);
+  assert.ok(watch.all.every((m) => !m.visible && !m.count));
+});
+
+test('split limestone gives the same complete colour and tangent maps in each worker', (t) => {
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'OffscreenCanvas');
+  t.after(() => {
+    if (before) Object.defineProperty(globalThis, 'OffscreenCanvas', before);
+    else delete globalThis.OffscreenCanvas;
+  });
+  globalThis.OffscreenCanvas = class {
+    getContext() {
+      return this;
+    }
+    createImageData(w, h) {
+      return { data: new Uint8ClampedArray(w * h * 4) };
+    }
+    putImageData(image) {
+      this.data = image.data;
+    }
+  };
+  const first = stoneWallTextures(),
+    second = stoneWallTextures();
+  assert.equal(first.map.srgb, true);
+  assert.equal(first.normalMap.srgb, false);
+  for (const key of ['map', 'normalMap']) {
+    const pix = first[key].canvas.data;
+    assert.equal(pix.length, 512 * 512 * 4);
+    assert.deepEqual(pix, second[key].canvas.data);
+    let lo = 255,
+      hi = 0;
+    for (let i = 0; i < pix.length; i += 4) {
+      hi = Math.max(hi, pix[i]);
+      lo = Math.min(lo, pix[i]);
+      if (pix[i + 3] !== 255 || !pix[i + 2]) assert.fail('missing texel ' + i);
+      if (key === 'normalMap') {
+        const x = pix[i] / 127.5 - 1,
+          y = pix[i + 1] / 127.5 - 1,
+          z = pix[i + 2] / 127.5 - 1;
+        if (z < 0.25 || Math.abs(x * x + y * y + z * z - 1) > 0.015) assert.fail('invalid normal ' + i);
+      }
+    }
+    assert.ok(hi - lo > 100);
+  }
 });

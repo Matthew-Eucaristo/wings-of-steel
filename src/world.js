@@ -1,3 +1,5 @@
+import { Watch } from './city/watch.js';
+import { limestone } from './city/limestone.js';
 import { Curfew } from './city/curfew.js';
 import { SouthGate } from './city/southGate.js';
 import { Spires } from './bell/district.js';
@@ -371,6 +373,7 @@ export class World {
       }
       this.market.update(eye, this.gameRef.quality, this.viewRange);
       this.lanterns.update(eye, this.gameRef.quality);
+      this.watch.update(eye, this.viewRange ?? 1, this.gameRef.quality);
       if(this.spires?.group.visible) {
         this.spires.update(eye,this.gameRef);
         this.gameRef.engineers?.dispatch?.detail?.(eye,this.gameRef.quality,zoom);
@@ -552,7 +555,9 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
   buildWall() {
     const R = WALL_R, T = WALL_T, H = WALL_H;
     const mat = this.wallMaterial();
-    this.ramparts = new Ramparts(this,mat,R,T,H,GAP_HALF);
+    const lime = limestone(this);
+    this.ramparts = new Ramparts(this,lime,R,T,H,GAP_HALF);
+    this.watch = new Watch(this);
 
     const gw = 2 * R * Math.sin(GAP_HALF) + 4;
     const stoneColor = new THREE.Color(0xffffff);
@@ -585,7 +590,11 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
 
     gateway(this);
     for(const sign of [-1,1]) {
-      this.col.add(new Convex(new THREE.Vector3(sign*25,29,379),0,boxPlanes(5.2,29,4.25),31,{surface:'stone'}));
+      this.col.add(new Convex(new THREE.Vector3(sign*25,29.35,379),0,boxPlanes(5.31,29.35,4.62),31,{surface:'stone'}));
+      for (let i=-1; i<=1; i++) {
+        const center = new THREE.Vector3(sign*25+i*4.45,60.38,374.2);
+        this.col.add(new Convex(center,0,boxPlanes(1.46,1.816,1.29),2.8));
+      }
     }
     const shadowParts = [];
     const detailParts = [];
@@ -597,6 +606,7 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
       const r = R - 3;
       const x = r * Math.sin(a), z = r * Math.cos(a);
       const bw = 12, bd = 8, bh = H + 6;
+      this.watch.guard(x, z, a, bh);
       const offset = R - 7.85;
       this.standards.push([offset * Math.sin(a), H - 5.7, offset * Math.cos(a), a+Math.PI, 7.2, 20]);
       detailParts.push(place(boxGeo(13.4,1.26,9.22,8,8,white),x,bh-.47,z,a));
@@ -606,7 +616,7 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
         detailParts.push(place(boxGeo(2.8,2.4,1.84,8,8,white),xx-Math.sin(a)*3.5,bh+1.19,zz-Math.cos(a)*3.5,a));
       }
       shadowParts.push(place(boxGeo(bw, bh, bd, 8, 8, white), x, bh / 2, z, a));
-      this.col.add(new Convex(new THREE.Vector3(x, bh / 2, z), a, boxPlanes(bw / 2, bh / 2, bd / 2), Math.hypot(bw, bh, bd) / 2, { surface: 'stone' }));
+      this.col.add(new Convex(new THREE.Vector3(x, bh / 2, z), a, boxPlanes(6.15, bh / 2, 4.43), Math.hypot(6.15, bh/2, 4.43), { surface: 'stone' }));
     }
     const rr = this.rng;
     for (let i = 0; i < 26; i++) {
@@ -628,9 +638,9 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
         shadowParts.push(place(boxGeo(3, hgt, 2.4, 8, 8, white), x, hgt / 2, z, a));
       }
     }
-    const mShadow = new THREE.Mesh(mergeGeometries(shadowParts), mat);
+    const mShadow = new THREE.Mesh(mergeGeometries(shadowParts), lime);
     mShadow.castShadow = mShadow.receiveShadow = true;
-    const mDetail = new THREE.Mesh(mergeGeometries(detailParts), mat);
+    const mDetail = new THREE.Mesh(mergeGeometries(detailParts), lime);
     mDetail.receiveShadow = true;
     this.scene.add(mShadow, mDetail);
 
@@ -798,6 +808,7 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
           const x = r * Math.sin(mid), z = r * Math.cos(mid);
           if (rr() < 0.05 && ri > 1) {
             const s = 7, th = 30 + rr() * 12;
+            this.watch.tower(x,z,mid,th);
             stones.push(place(boxGeo(s, th, s, 8, 8, stoneC), x, th / 2, z, mid));
             roofs.push(place(pyramidGeo(s / 2 + 0.8, 8, ROOFC[3]), x, th, z, mid));
             this.col.add(new Convex(new THREE.Vector3(x, th / 2, z), mid, boxPlanes(s / 2, th / 2, s / 2), th, { surface: 'stone' }));
@@ -854,7 +865,7 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
       const bs = 9.5;
       stones.push(place(boxGeo(bs, bh, bs, 8, 8, stoneC), bx, bh / 2, bz, 0));
       stones.push(place(boxGeo(bs + 1.2, 1.0, bs + 1.2, 8, 8, stoneC), bx, bh + 0.5, bz, 0));
-      this.col.add(new Convex(new THREE.Vector3(bx, bh / 2, bz), 0, boxPlanes(bs / 2, bh / 2, bs / 2), Math.hypot(bs, bh, bs) / 2, { surface: 'stone' }));
+      this.col.add(new Convex(new THREE.Vector3(bx, (bh+1) / 2, bz), 0, boxPlanes(bs / 2, (bh+1) / 2, bs / 2), Math.hypot(bs, bh+1, bs) / 2, { surface: 'stone' }));
       this.obstacles.push({ x: bx, z: bz, r: 6.5, h: bh + 1 });
       this.cannonMounts.push(new THREE.Vector3(bx, bh + 1.0, bz));
     }

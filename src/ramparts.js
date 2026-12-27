@@ -13,6 +13,62 @@ const surface = { inside: 0, outside: 1, left: 2, right: 3, top: 4 };
 const sideFaceCount = 4;
 const indicesPerFace = 6;
 
+const merlonWidth = 2.6,
+  merlonDepth = 1.8,
+  merlonRise = 2.4;
+const sampleNormal = new THREE.Vector3();
+
+// The raised blocks live in the same broad-phase cell as their parent.
+// A direct hit returns the individual block so a taut cable can slide around
+// either corner. Lowering the top plane disables all three together.
+class Parapet extends Convex {
+  cap(pier, height) {
+    this.crown = height;
+    this.merlons = [];
+    for (let j = -1; j <= 1; j++) {
+      const tx = (j * pier.width) / 3;
+      const radius = pier.outer - merlonDepth / 2;
+      const center = new THREE.Vector3(
+        this.cos * tx + this.sin * radius,
+        height + merlonRise / 2,
+        this.cos * radius - this.sin * tx,
+      );
+      const tooth = new Convex(
+        center,
+        pier.yaw,
+        boxPlanes(merlonWidth / 2, merlonRise / 2, merlonDepth / 2),
+        Math.hypot(merlonWidth, merlonDepth, merlonRise) / 2,
+      );
+      tooth.rampart = pier;
+      this.merlons.push(tooth);
+    }
+  }
+  raycast(o, d, maxT, out) {
+    let hit = super.raycast(o, d, maxT, out);
+    if (this.rampart.standing < bands) return hit;
+    const endY = o.y + d.y * Math.min(maxT, out.t);
+    if (Math.max(o.y, endY) < this.crown || Math.min(o.y, endY) > this.crown + merlonRise) return hit;
+    for (const piece of this.merlons) if (piece.raycast(o, d, maxT, out)) hit = true;
+    return hit;
+  }
+  sphere(point, r, normal) {
+    let depth = super.sphere(point, r, normal);
+    if (point.y + r <= this.crown || point.y - r >= this.crown + merlonRise || this.rampart.standing < bands)
+      return depth;
+    for (const piece of this.merlons) {
+      const rise = piece.sphere(point, r, sampleNormal);
+      // A merlon's underside is embedded in the walk. Resolving that
+      // plane would push the boot down through the floor, then up on
+      // the next pass. Let the walk raise it before resolving the side.
+      if (rise > depth && sampleNormal.y >= 0) {
+        normal.copy(sampleNormal);
+        depth = rise;
+      }
+    }
+    return depth;
+  }
+}
+
 function blockGeometry(pier, band, coords, uv, indices) {
   const { level, bottom, top } = band;
   const { inner, outer, slope, width, yaw } = pier;
@@ -50,10 +106,10 @@ function blockGeometry(pier, band, coords, uv, indices) {
   if (level !== bands - 1) return;
   for (let j = -1; j <= 1; j++) {
     const x = (j * width) / 3;
-    const l = x - 1.3,
-      r = x + 1.3,
-      z = outer - 1.8,
-      h = top + 2.4;
+    const l = x - merlonWidth / 2,
+      r = x + merlonWidth / 2,
+      z = outer - merlonDepth,
+      h = top + merlonRise;
     const A = [l, h, z],
       B = [r, h, z],
       C = [l, top, z],
@@ -100,7 +156,7 @@ function makePier(world, yaw, angle, index, R, T, H) {
   const unit = 1 / Math.hypot(1, slope);
   for (const side of [0, 1])
     planes[side] = [(side === 0 ? 1 : -1) * unit, 0, -slope * unit, mid * slope * unit];
-  const collider = new Convex(
+  const collider = new Parapet(
     new THREE.Vector3(x, H * 0.5, z),
     yaw,
     planes,
@@ -108,6 +164,7 @@ function makePier(world, yaw, angle, index, R, T, H) {
     { surface: 'stone' },
   );
   collider.rampart = pier;
+  collider.cap(pier, H);
   world.col.add(collider);
   pier.collider = collider;
   for (let level = 0; level < bands; level++) {
