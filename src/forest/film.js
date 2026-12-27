@@ -133,6 +133,7 @@ export class Whistle {
   }
   stop() {
     this.dax.setVisible(false);
+    this.g.player.model.setVisible(true);
     for (const m of this.hunt.pair) {
       m.actor.resetPose();
       m.hide();

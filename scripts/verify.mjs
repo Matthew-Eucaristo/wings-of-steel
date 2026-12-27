@@ -1203,7 +1203,10 @@ try {
  g.story.t=10.72;advance(3);
  flag.intro=g.story.brief?.focus>0&&g.story.cap?.[3]==='ifHear'&&H.film.dax.root.visible;
  I.edge.add('Space');advance(1);
- flag.released=g.started&&!H.film.dax.root.visible&&H.group.visible&&H.current===H.pair[0].post;
+ flag.released=g.started&&!H.film.dax.root.visible&&H.group.visible&&H.current===H.pair[0].post&&p.model.root.visible;
+ g.startSession(true,false);g.locked=true;g.syncPause();
+ g.story.t=H.film.duration-.01;advance(1);
+ flag.visible=g.started&&!g.story.active&&p.model.root.visible&&p.model.cape.visible;
  advance(47);g.spawnWave();clear();advance(17);
  flag.required=H.pending&&!g._waveDone&&document.getElementById('obj').textContent.includes('Elsa');
  flag.elsa=pull(H.pair[0].post)&&H.found===1;
