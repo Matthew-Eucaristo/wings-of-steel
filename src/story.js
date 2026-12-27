@@ -70,6 +70,7 @@ export class Story {
     const g = this.game;
     g.audio.init();
     g.engineers.dispatch?.preload();
+    if (g.engineers.rescue) g.audio.samples?.couriers();
     if (g.engineers.hunt) g.audio.samples?.hunters();
     this.wantTutorial = withTutorial = !!withTutorial && !g.engineers.dispatch;
     $('title').classList.add('hidden');
@@ -97,7 +98,7 @@ export class Story {
     this.phase='post';
     this.t=0;
     this.cap=null;
-    this.letters=(g.engineers.hunt ?? g.engineers.dispatch).movie(end);
+    this.letters=(g.engineers.hunt ?? g.engineers.rescue ?? g.engineers.dispatch).movie(end);
     this.el.bars.classList.add('on');
     this.el.skip.classList.remove('hidden');
     g.cam.override=cam=>this.letters.camera(cam,this.t);
@@ -134,6 +135,7 @@ export class Story {
     const i=g.input;
     if(this.t<(this.brief.duration ?? 8.1) && !(this.t>.4 && (i.pressed('Space')||i.pressed('Enter')||i.mouse.lPressed||i.actionPressed('reel'))))return;
     this.reset('play');
+    i.clear();
     g.beginPlay(this.wantTutorial);
     if(this.wantTutorial)this.startTutorial();
     else this.toPlay(false);

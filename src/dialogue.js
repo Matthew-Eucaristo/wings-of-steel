@@ -322,8 +322,29 @@ const lookout = {
   answerIt: [75.96, 78.93, 'He’d whistle once. I’d whistle back.', 'Dia bersiul sekali. Aku membalasnya.'],
   leadWay: [79.71, 83.59, 'Today, he led the way home.', 'Hari ini, dia yang menuntun kami pulang.'],
 };
+const ledger = {
+  stall: [0.48, 4.26, 'Pilot! Above the market!', 'Pilot! Di atas pasar!'],
+  carbon: [4.81, 9.25, 'Three couriers. Three pages from the same book.', 'Tiga kurir. Tiga halaman dari buku yang sama.'],
+  inRain: [9.82, 14.52, 'Every family outside the wall is in that book.', 'Semua keluarga di luar tembok tercatat di situ.'],
+  roofWatch: [14.94, 19.28, 'Bring them here. I’ll keep the lamp lit.', 'Antar mereka kemari. Kujaga lampunya tetap menyala.'],
+  idOrrin: [19.72, 23.67, 'There’s Orrin! On the west roof!', 'Itu Orrin! Di atap barat!'],
+  catchHint: [24.15, 28.41, 'Aim at his harness. Fire the rescue line!', 'Bidik sabuknya. Tembakkan kabel penyelamat!'],
+  returnLight: [28.96, 32.56, 'Follow the blue lamps back to me!', 'Ikuti lampu biru untuk kembali kemari!'],
+  clearOrrin: [33.09, 37.13, 'Orrin’s here. First page is dry.', 'Orrin tiba. Halaman pertama masih kering.'],
+  idJune: [37.61, 41.68, 'East roof! June’s waving you down!', 'Atap timur! June melambaikan tangan!'],
+  eastSafe: [42.13, 45.72, 'June, come on in. I’ve got you.', 'June, masuklah. Kau aman di sini.'],
+  idKit: [46.15, 49.86, 'Kit’s alone out there. South of the clock.', 'Kit sendirian di selatan menara jam.'],
+  airMail: [50.38, 54.26, 'You caught him in midair! Nice work!', 'Kau menangkapnya di udara! Bagus sekali!'],
+  groundPost: [54.82, 58.58, 'That roof’s gone! Look down in the street!', 'Atapnya runtuh! Lihat jalan di bawahmu!'],
+  snapPost: [59.15, 62.52, 'Line’s caught! Try another angle!', 'Kabel tersangkut! Coba dari arah lain!'],
+  threeSafe: [63.08, 67.14, 'Three pages! Now get those giants out of here!', 'Tiga halaman lengkap! Sekarang usir para raksasa itu!'],
+  wetInk: [67.74, 71.85, 'Look. The ink ran right through the paper.', 'Lihat. Tintanya merembes sampai ke belakang.'],
+  copyNames: [72.38, 76.69, 'I can still read the names. All thirty.', 'Aku masih bisa membaca namanya. Tiga puluh orang.'],
+  coatLine: [77.17, 81.83, 'My sister borrowed my red coat this morning.', 'Adikku meminjam mantel merahku tadi pagi.'],
+  windowLamp: [82.25, 84.55, 'I’ll leave the light on.', 'Akan kubiarkan lampunya menyala.'],
+};
 export const lines = new Map();
-for (const [track, entries] of Object.entries({ command, operations, veya, coach, airmail, express, toll, flight, lookout })) {
+for (const [track, entries] of Object.entries({ command, operations, veya, coach, airmail, express, toll, flight, lookout, ledger })) {
   for (const [key, [start, end, en, id]] of Object.entries(entries)) {
     lines.set(key, { track, start, duration: end - start, en, id });
   }
@@ -346,6 +367,7 @@ export function voiceName(key, language) {
     case 'flight':
     case 'operations':
       return 'DAX';
+    case 'ledger':
     case 'veya':
       return 'VEYA';
     default:
@@ -354,6 +376,14 @@ export function voiceName(key, language) {
 }
 
 const chapters = {
+  stall: 'II  ·  BAYANGAN MENARA JAM',
+  carbon: 'TIGA KURIR',
+  inRain: 'VEYA  ·  PENJAGA SUAR',
+  roofWatch: 'ATAP MARKAS',
+  wetInk: 'BUKU DAFTAR',
+  copyNames: 'TIGA PULUH NAMA',
+  coatLine: 'MANTEL MERAH',
+  windowLamp: 'LAMPU DI JENDELA',
   seats: 'BAB VII · SURAT TERAKHIR',
   sack: 'PELABUHAN UDARA ASTER',
   borrow: 'RHEA · PILOT ORIEL',

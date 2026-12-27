@@ -25,11 +25,19 @@ The main menu opens while the district is being built. You can choose a chapter,
 3. In the airship and train chapters, **B** calls the rescue cable. On the train, aim at a gold switch after clearing a wave and hold **Q + Space** to pull it. Red arcs warn of a blow to a specific car.
 4. On Carillon Hill, hold **Z + Space** until the brass pin pops out, then swing behind the exposed drive. A direct spear or parried shell also frees a pin. Chase the winged crown with a fresh cable. **B** vents steam to restore altitude. Aim at a blue wheel and hold **Q + Space** to lead a civilian to safety.
 
+When both automatic cables pin you to a wall, hold **W + Q + E + Space** for a side kick into open space. On a roof the same inputs kick you forward if short cables hold you down. Each move costs 3 gas. Manual steering and single hooks take precedence.
+
 **V** changes perspective. **Tab** opens the tactical map. **Esc** pauses. For a gentler ride, enable **Steady camera · fixed FOV** and turn off camera shake. Menus and subtitles support English and Indonesian independently. Character and radio voices are in English.
 
 Choose **Story**, **Standard** or **Veteran** before deployment. The first six chapters send reinforcements in small groups. On Story and Standard, each cleared wave brings medical supplies and ammunition. Out of gas on your last cylinder? Land on solid ground and release both lines to pump enough gas for a trip to the depot. Veteran pilots travel without these supplies or the emergency pump. Training, endless and multiplayer rules stay fixed.
 
 From phase two onward, use **Retry Phase** on the pause or defeat screen to return with full health. The checkpoint preserves mission progress, vehicle condition, damaged terrain, upgrades and inventory at phase entry. The clock includes failed attempts. Going back to the title, restarting a chapter or reloading the page clears the current checkpoint.
+
+## Three couriers in the storm
+
+Chapter II starts on the roof at HQ. Look for two amber lamps on the market roofs. Aim at the courier within **55 m** and press **B** (**R3** on a controller) once. The cable takes time to arrive. Keep the line clear of the eaves until the passenger catches up. If the cable snags, follow the marker and try again from the street. Flying straight through the gold ring also works.
+
+Use the three blue lamps as grapple points on the way back. Each delivery restores health, gas and equipment. The report counts cable rescues separately and records your longest successful shot. If a squadmate is down, the same button prioritizes the injured pilot.
 
 ## The redwood outpost
 

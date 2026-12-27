@@ -2,6 +2,7 @@ import { climbVelocity } from './campaign/climb.js';
 import { impactDamage, pump } from './campaign/rules.js';
 import { CLOSE, CutPose, edgeRange, followNeck, inFlank } from './combat/contact.ts';
 import { Swing, SLING, slingLaunch, driveSpeed } from './physics/slingshot.ts';
+import { WallTurn } from './physics/wall-turn.ts';
 import { CablePath } from './physics/cable.ts';
 import { exposed, pickCut, reachable } from './combat/precision.ts';
 import { LUNGE, lungeReach, lungeSpeed } from './combat/approach.ts';
@@ -175,6 +176,7 @@ export class Player {
     this.mantleCD = 0;
     this.vaultTime = this.towerKick = 0;
     this.vault = vaultState();
+    this.wallTurn = new WallTurn();
     this.impactT = 0;
     this.coyoteT = 0;
     this.jumpBuffer = 0;
@@ -334,6 +336,18 @@ export class Player {
       out.surface = this.aim.surface;
       out.point.copy(this.aim.point);
       return;
+    }
+
+    const rescue = g.engineers?.rescue;
+    if (rescue && this.hookMode === 'auto' && !this.lock && this.mantleCD <= 0) {
+      const mast = rescue.lamps.find(rescue, this.pos, from, cam, side, range);
+      if (mast) {
+        out.collider = mast.collider;
+        out.surface = 'metal';
+        out.ok = true;
+        out.point.copy(mast.contact);
+        return;
+      }
     }
 
     if (this.lock && !this.precision) {
@@ -846,6 +860,29 @@ export class Player {
       }
     }
 
+    const turn = this.wallTurn;
+    const deck = dual && this.grounded && this.attachedCount === 2 && !this.platform &&
+      this.hooks.every(h => h.len < 6 && h.target.y < this.pos.y + 1.25);
+    const pinned = dual && (deck || this.wallT > .12 && !this.grounded) && this.hooked && this.gas >= 3 &&
+      !run.opening && this.execLungeT <= 0 && !this.vaultTime && !this.gasReload &&
+      inp.action('reel') && inp.action('forward') && !inp.action('back') &&
+      !inp.action('left') && !inp.action('right') && !this.hooks.some(h => h.owner || h.eye);
+    if (turn.step(dt, g.world.col, this.pos, this.vel, this.wallN, g.cam.forwardFlat, pinned, deck)) {
+      for (const h of this.hooks) this.release(h);
+      this.vel.copy(turn.kick);
+      this.grounded = false;
+      this.coyoteT = 0;
+      this.gas -= 3;
+      this.wallT = this.climbT = this.impactT = this.jumpBuffer = 0;
+      this.towerKick = .47;
+      this.slingSide = deck ? 0 : Math.sign(this.vel.dot(g.cam.rightFlat));
+      this.slingGold = false;
+      this.slingAnim = deck ? 0 : .36;
+      g.audio.jump();
+      g.cam.shake(.07);
+      g.vfx.burst(this.pos, turn.wall, 7);
+      inp.pulse('latch');
+    }
     const wasReady=run.ready;
     const wasGold = this.hooked && this.slingHand?.swing.gold > 0;
     run.evaluate(this.pos, this.hooks[run.hook]?.state === 'attached');

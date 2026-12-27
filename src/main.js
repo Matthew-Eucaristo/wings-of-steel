@@ -1140,7 +1140,7 @@ class Game {
       const run=this.engineers.rescue;
       run.wave=this.wave;
       document.getElementById('obj').textContent=objective(this,run);
-      if(run.pending)this.hud.radio('DAX · Cross the courier’s ring above the roof, then return to the gold ring at HQ.');
+      run.launch(this);
     }
     const relay = this.engineers.signals;
     if (relay) {
@@ -1488,6 +1488,7 @@ class Game {
   }
 
   onHouseCollapse(house) {
+    this.engineers?.rescue?.lamps.collapse(house);
     this.player?.detachHouse?.(house);
     this.squad?.detachHouse?.(house);
   }
@@ -1603,7 +1604,11 @@ class Game {
     const s = this.stats, m = Math.floor(s.time / 60), sec = Math.floor(s.time % 60);
     const path = this.engineers.dispatch?.path;
     const woods = this.engineers.hunt;
-    const rows = woods ? [
+    const team = this.engineers.rescue;
+    const rows = team ? [
+      ['Couriers', team.delivered+'/3'], ['Sky catches', team.catches], ['Longest line', Math.round(team.farthest)+' m'],
+      ['Titans',this.kills],['Squad Kills',this.squadKills],['Time',clockTime(s.time)],
+    ] : woods ? [
       ['Scouts',woods.found+'/2'], [woods.intercepted?'Intercept':'Tripwire',woods.intercepted || woods.path.sprung?'✓':'—'],
       ['Titans',this.kills], ['Squad Kills',this.squadKills], ['Air Chain',(s.bestAir||0)+'×'], ['Time',clockTime(s.time)],
     ] : this.engineers.dispatch?.bellMode ? [
@@ -1625,7 +1630,7 @@ class Game {
   }
 
   victory() {
-    if(!this.engineers.signals && !this.engineers.dispatch && !(this.engineers.hunt && this.prefs.introCutscene))this.audio.dialogue.say('clear', true);
+    if(!this.engineers.signals && !this.engineers.dispatch && !((this.engineers.hunt || this.engineers.rescue) && this.prefs.introCutscene))this.audio.dialogue.say('clear', true);
     this.won = true;
     showCheckpoint(this,null);
     if (this.engineers.mode === 'campaign') {
@@ -1651,7 +1656,7 @@ class Game {
     document.getElementById('winrank').textContent = rank;
     document.getElementById('winstats').innerHTML = this.statsHTML();
     this.hud.show(false);
-    if((this.engineers.dispatch || this.engineers.hunt) && this.prefs.introCutscene){
+    if((this.engineers.dispatch || this.engineers.hunt || this.engineers.rescue) && this.prefs.introCutscene){
       this.story.startPost(true);
     } else if(this.engineers.signals && this.prefs.introCutscene){
       this.story.startCrossing();
@@ -1828,7 +1833,9 @@ class Game {
     if (inp.actionPressed('help')) document.getElementById('help').classList.toggle('hidden');
     if (inp.actionPressed('interact') && !this.story.school && this.started && !this.player.dead) {
       if (this.engineers.dispatch) this.engineers.dispatch.grab();
-      else if (this.cannon.mounted || !this.squad.tryLifeline()) this.cannon.toggleMount();
+      else if (this.cannon.mounted || (!this.squad.tryLifeline() && !this.engineers.rescue?.shoot(this))) {
+        this.cannon.toggleMount();
+      }
     }
     if (inp.actionPressed('viewToggle') && this.started) {
       this.cam.fp = !this.cam.fp;

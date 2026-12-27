@@ -19,7 +19,7 @@ export const chapters = {
     loreDate: '14 Musim Gugur, 17.15',
     loreQuote: '“Kalau si Liar berburu di tengah hujan, jangan turun lebih rendah dari cucuran atap.”',
     loreBody:
-      'Badai menyapu lereng utara. Atap rumah jadi licin dan kabut menelan jalan raya. Raksasa pengintai mulai melompati teras, sementara kawanan Liar menerobos barikade garnisun. Tiga kurir berlindung di atap pasar. Tas mereka berisi daftar keluarga yang tertinggal di luar tembok. Dax cuma membawa satu tali penyelamat cadangan. Ia harus bolak-balik tiga kali.',
+      'Badai menyapu lereng utara. Atap rumah jadi licin dan kabut menelan jalan raya. Raksasa pengintai mulai melompati teras, sementara kawanan Liar menerobos barikade garnisun. Orrin, June dan Kit berlindung di atap pasar. Masing-masing membawa selembar daftar keluarga yang tertinggal di luar tembok. Veya menyalakan tiga lampu biru untuk memandu mereka pulang. Pagi itu ia meminjamkan mantel merahnya kepada sang adik.',
   },
   ch3: {
     title: 'Hutan Para Raksasa',

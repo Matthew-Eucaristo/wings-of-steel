@@ -223,7 +223,7 @@ function pivot(parent, x, y, z) {
   return node;
 }
 
-export function traveler(index, rng, glow) {
+export function traveler(index, rng, glow, outfit) {
   const sister = index === 0;
   const lamp = index % 5 === 1;
   const skin = [0xca966a, 0x8b5132, 0xbb835d, 0xe3b485][index % 4];
@@ -238,6 +238,7 @@ export function traveler(index, rng, glow) {
   const rig = new RigidMesh();
   const legs = [],
     arms = [],
+    hands = [],
     knees = [],
     elbows = [],
     feet = [];
@@ -388,10 +389,12 @@ export function traveler(index, rng, glow) {
     }
     legs.push(hip);
     knees.push(knee);
+    hands.push(hand);
     arms.push(arm);
     elbows.push(elbow);
     feet.push(foot);
   }
+  outfit?.({rig, pivot, head, hips, chest, arms, elbows, legs, knees, hands, index, color});
   const mesh = rig.build(root, 1.42, 0.88, true);
   mesh.visible = true;
   mesh.name = sister ? 'The red coat' : 'Traveler';
@@ -410,6 +413,7 @@ export function traveler(index, rng, glow) {
     arms,
     knees,
     elbows,
+    hands,
     feet,
     sister,
     lamp,

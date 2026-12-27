@@ -37,6 +37,8 @@ Kamera awal mengikuti pengintai dari belakang. Tekan **V** untuk melihat dari ma
 
 Jika tabung terakhir hampir kosong, mendaratlah di tanah atau atap. Lepaskan kait dan berhenti sebentar di tempat aman. Pompa darurat bekerja dua detik setelah luka terakhir, hingga 42% untuk Cerita dan 24% untuk Standar. Mode Veteran tidak memiliki pompa darurat.
 
+Jika tertahan di dinding, arahkan kamera ke depan dan terus tahan **W + Q + E + Spasi** dengan kedua kait otomatis. Setelah 0,44 detik tanpa kemajuan, pilot menendang ke sisi yang terbuka. Jika dua tali pendek menahan sepatu di atap, pilot melompat ke depan. Tiap gerakan memerlukan 3 gas. Tekan **A** atau **D**, gunakan satu kabel, atau matikan pergantian kabel otomatis untuk mengambil alih.
+
 Saat mendaki menara di Bab VI, arahkan kamera ke cincin kuningan di bawah tepi atap. Tahan **W + Q + Spasi** untuk naik dan menendang dinding hingga melewati bibir menara. Kamu juga bisa memakai kait kanan.
 
 ### Mengulang satu fase
@@ -65,6 +67,12 @@ Saat anggota regu jatuh, cari suar emas atau tanda tambah pada radar. Kamu punya
 - Dekati hingga 8,5 m dan bertahan di dekatnya. Tekan tombol yang sama untuk mempercepat pertolongan. Di dekat meriam, pertolongan mendapat prioritas selama petunjuk **BANTU** atau **TARIK** terlihat.
 
 Rekan yang kamu selamatkan kembali dengan 85 HP. Jika waktunya habis, petugas medis mengirimnya dari titik awal dengan 55 HP.
+
+### Menjemput kurir di tengah badai
+
+Di Bab II, cari dua lampu kuning di atas pasar. Lampu itu bisa jadi titik kait. Bidik Orrin dari jarak 55 meter atau kurang dan tekan **B** sekali. Di stik tekan **R3**. Pertahankan ketinggian sampai dia tersambung ke sabukmu. Tekan tombol yang sama untuk June dan Kit pada fase berikutnya. Jika ada anggota regu yang terluka, dia mendapat prioritas.
+
+Kalau talinya tersangkut, cari penanda di tempat kurir jatuh lalu coba lagi. Kamu juga bisa terbang melewati cincin emas secara langsung. Ikuti tiga lampu biru ke atap markas dan lewati cincinnya untuk mengantar penumpang. Setiap pengantaran memulihkan kesehatan, gas dan perlengkapan. Layar hasil mencatat jumlah tangkapan udara dan jarak tembakan terjauh yang berhasil.
 
 ### Terbang di Hutan Para Raksasa
 
@@ -146,7 +154,7 @@ Klik sekali di halaman untuk mengaktifkan suara. Tekan tombol stik agar browser 
 | Bab | Tujuan | Hadiah |
 | --- | --- | --- |
 | I · Tembok Halvard Jebol | Kawal zeni agar mereka bisa mendirikan barikade. | Jubah Merah Garnisun |
-| II · Bayangan Menara Jam | Lewati lingkaran kurir lalu lingkaran markas. Ulangi sampai tiga orang selamat. | Kacamata Badai Penerbang |
+| II · Bayangan Menara Jam | Jemput tiga kurir dengan **B** atau lewat cincin emas. Antar satu per satu ke lampu biru dan amankan pasar. | Kacamata Badai Penerbang |
 | III · Hutan Para Raksasa | Bebaskan Elsa dan Pip. Cegat Pelempar Batu di jalur sekoya. | Perangkat ODM Tempa Malam |
 | IV · Benteng Terkepung | Pertahankan sedikitnya satu baterai meriam dan kalahkan Penjaga Tempa. | Paduan Emas Surya |
 | V · Segel Baja | Tarik dua kerekan gerbang dan hentikan Sang Penguasa. | Lencana Sayap Emas Komandan |

@@ -62,6 +62,18 @@ Untuk membandingkan mode AA, amati angka di menara jam dengan skala tetap, butir
 
 [Adegan Dax](../src/forest/film.js) menghitung posisi pergelangan tangan dari posisi pipi, arah siku dan panjang kedua tulang lengan. Gerak mulut mengikuti amplitudo dialog yang diukur 24 kali per detik. Suara latar hutan, 20 dialog, siulan dan musik kejaran dimuat sesuai arena dan bab. Takarir tetap mengikuti waktu adegan jika suara belum tersedia.
 
+### Lepas dari sudut dinding
+
+Dua kabel yang saling menahan dapat membuat pilot diam walaupun kecepatan sebelum koreksi posisi masih tinggi. `src/physics/wall-turn.ts` memeriksa perpindahan selama 0,44 detik, kontak dinding dan perintah pemain. Saat pilot terus maju dan menarik kedua pengait otomatis, sistem mencari sisi terbuka di kiri dan kanan. Di atap, dua kabel pendek bisa dilepas dengan lompatan setelah memeriksa ruang di atas kepala. Gerak dijalankan lewat perubahan kecepatan. Tabrakan dan penggunaan gas tetap berlaku. Kemudi samping, bidikan manual, kabel tunggal dan tarikan pada musuh mempertahankan kendali langsung.
+
+## Kabel penyelamat di pasar
+
+`src/couriers/cable.ts` memisahkan waktu tempuh pengait, tarikan dan gerak penumpang setelah tersambung. Jangkauan awal 55 m. Periksa garis dari sabuk ke kurir selama pengait meluncur pada 160 m/detik dan sepanjang tarikan. Kabel terlepas saat tertutup benda padat, jarak melewati 76 m, pilot tertangkap atau proses melebihi 3,65 detik. Kapsul yang sudah terangkat tetap bergerak, jatuh dan bisa dijemput lagi.
+
+Saat membawa penumpang, simulasi memecah setiap langkah menjadi interval paling lama 1/120 detik. Posisi sasaran mengikuti kecepatan pilot. Redaman, inersia, benturan dan batas panjang 3,12 m menjaga jarak ke pilot. `grip.js` menghitung sudut kedua siku dalam koordinat dada. Saat kabel berada di belakang tubuh, kedua tangan beralih ke sabuk. Satu mesh berkerangka per kurir mencakup tas, syal dan sarung tangan.
+
+Cincin biasa memakai uji lintasan sepanjang gerak per frame dengan pemeriksaan atap dan dinding. Selama penarikan, radius jemput menyusut dari 7 ke 2,55 m. Sembilan tiang lampu hanya aktif di Bab II dan titik kaitnya ikut hilang bila gedung roboh. Tes di `tests/couriers.test.mjs` mencakup kabel putus, jemput ulang, tabrakan dan perilaku sabuk pada beberapa laju simulasi.
+
 ## Regu udara
 
 [Pengendali lintasan](../src/physics/wingman.ts) memeriksa permukaan yang terlihat, memilih lintasan di atas atap atau di samping batang, lalu menguji dua bola tubuh setiap 42 cm atau kurang. Posisi kait ikut bergerak bersama lawan. Kabel dilepas saat tumpuan hancur atau ada penghalang di antara pilot dan kait. [Serangan regu](../src/combat/formation.js) memakai sendi yang dituju serta waktu kontak pukulan lawan.

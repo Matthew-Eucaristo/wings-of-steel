@@ -33,7 +33,7 @@ export const STORY_CHAPTERS = [
     loreTitle: 'Rain on Cobblestones',
     loreDate: '14th of Autumn, 17:15',
     loreQuote: '“Never drop below the eaves when Abnormals hunt in the rain.”',
-    loreBody: 'A sudden squall swept off the northern ridge, turning the half-timbered roofs slick and cloaking the avenues in mist. Fast low-slung Stalkers began vaulting onto the lower terraces while Abnormals ignored the garrison barricades altogether. Three couriers climbed to the market roofs. Their satchels held the names of the families still outside the wall. Dax had one spare rescue sling. He would need to make three runs.',
+    loreBody: 'A sudden squall swept off the northern ridge, turning the half-timbered roofs slick and cloaking the avenues in mist. Fast low-slung Stalkers began vaulting onto the lower terraces while Abnormals ignored the garrison barricades altogether. Orrin, June and Kit climbed to the market roofs, each carrying a page from the register of families outside the wall. Veya lit three blue lamps to guide them home. She had lent her little sister a red coat that morning.',
   },
   {
     id: 'ch3',

@@ -45,6 +45,12 @@ export class Soundscape {
     this.forestLoading = true;
     this.load('redwood').catch(() => console.warn('Unavailable game audio: redwood'));
   }
+  couriers() {
+    if (this.courierLoading) return;
+    this.courierLoading = true;
+    for (const id of ['ledger', 'eaves'])
+      this.load(id).catch(() => console.warn('Unavailable game audio:', id));
+  }
   hunters() {
     this.forest();
     if (this.canopyLoading) return;
@@ -133,7 +139,7 @@ export class Soundscape {
       this.motor = { s, gain: gain.gain, pan: pan.pan };
       return;
     }
-    if (!['rain', 'redwood', 'venery', 'wind', 'score', 'vigil', 'market', 'viaduct', 'pursuit', 'carillon'].includes(id)) {
+    if (!['rain', 'redwood', 'venery', 'eaves', 'wind', 'score', 'vigil', 'market', 'viaduct', 'pursuit', 'carillon'].includes(id)) {
       this.buffers.set(id, buffer);
       this.resumeVoice(id);
       return;
@@ -250,7 +256,13 @@ export class Soundscape {
       this.startEncounter('venery');
       this.outing = hunt.outing;
     }
-    const combat = !tracking && !chase && !carillon && encounterMix(g, active) && bed.has('vigil');
+    const team = g.engineers.rescue;
+    const saving = team && (active || g.story.active) && !g.player.dead && !g.won && bed.has('eaves');
+    if (saving && this.rooftops !== team.sortie) {
+      this.startEncounter('eaves');
+      this.rooftops = team.sortie;
+    }
+    const combat = !saving && !tracking && !chase && !carillon && encounterMix(g, active) && bed.has('vigil');
     if (combat !== this.combat) {
       this.combat = combat;
       if (combat) this.startEncounter();
@@ -264,7 +276,9 @@ export class Soundscape {
     bed.get('carillon')?.setTargetAtTime(carillon ? music*1.34 : 0,t,.31);
     const chaseVolume = tracking ? (g.story.active ? .89 : g.wave >= 3 ? 1.35 : 1.1) : 0;
     bed.get('venery')?.setTargetAtTime(chaseVolume * music, t, .26);
-    bed.get('score')?.setTargetAtTime(combat || chase || carillon || tracking ? 0 : music, t, 0.22);
+    const rescueGain = saving ? (g.story.active ? .85 : team.carrying ? 1.44 : 1.16) : 0;
+    bed.get('eaves')?.setTargetAtTime(rescueGain * music, t, .3);
+    bed.get('score')?.setTargetAtTime(combat || saving || chase || carillon || tracking ? 0 : music, t, 0.22);
     bed.get('vigil')?.setTargetAtTime(combat ? music : 0, t, 0.22);
     bed.get('market')?.setTargetAtTime(city * amb * 1.38, t, 0.56);
     if (this.linePan) {

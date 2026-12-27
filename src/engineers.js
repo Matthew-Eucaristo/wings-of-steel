@@ -171,9 +171,11 @@ export class Engineers {
     if(mode==='rescue') {
       this.runners??=new RescueTeam(this.game.world,this.group);
       this.runners.reset();
+      this.runners.lamps.mount(true);
       this.runners.position(this.game,0);
     }
     this.rescue=mode==='rescue'?this.runners:null;
+    if(!this.rescue)this.runners?.lamps.mount(false);
     if(this.runners)this.runners.group.visible=!!this.rescue;
     if(mode==='batteries') {
       this.line??=new BatteryDefense(this);

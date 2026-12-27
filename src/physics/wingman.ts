@@ -242,41 +242,44 @@ export class Wingman {
       ? Math.min(1, this.drawn + (dt * 165) / Math.max(minLength, p.distanceTo(m.anchor)))
       : 0;
   }
-  // Nearby geometry does not change cells during one integration step.
-  // Both ends of the upright capsule move by less than their own radius
-  // before the manifold is projected onto the tangent of the contact.
   move(col: CollisionWorld, p: Vector3, v: Vector3, dt: number, floor: number) {
-    const sub = Math.max(1, Math.ceil((v.length() * dt) / 0.42));
-    col.nearby(p, nearby);
-    let grounded = false;
-    for (let i = 0; i < sub; i++) {
-      p.addScaledVector(v, dt / sub);
-      if (p.y < floor) {
-        p.y = floor;
-        v.y = Math.max(0, v.y);
-        grounded = true;
-      }
-      for (let pass = 0; pass < 3; pass++) {
-        let touched = false;
-        for (const s of samples) {
-          point.copy(p);
-          point.y += s;
-          for (let j = 0; j < nearby.length; j++) {
-            const c = nearby[j];
-            const penetration = c.sphere(point, radius, normal);
-            if (!(penetration > 0)) continue;
-            touched = true;
-            point.addScaledVector(normal, penetration + skin);
-            p.addScaledVector(normal, penetration + skin);
-            const into = v.dot(normal);
-            if (into < 0) v.addScaledVector(normal, -into);
-            if (normal.y > 0.5) grounded = true;
-          }
-        }
-        if (!touched) break;
-      }
-    }
-    nearby.length = 0;
-    return grounded;
+    return moveAircrew(col, p, v, dt, floor);
   }
+}
+
+// Flight and the emergency sling share the same upright capsule and
+// contact response. The endpoints travel less than their radius per step.
+export function moveAircrew(col: CollisionWorld, p: Vector3, v: Vector3, dt: number, floor: number) {
+  const sub = Math.max(1, Math.ceil((v.length() * dt) / 0.42));
+  col.nearby(p, nearby);
+  let grounded = false;
+  for (let i = 0; i < sub; i++) {
+    p.addScaledVector(v, dt / sub);
+    if (p.y < floor) {
+      p.y = floor;
+      v.y = Math.max(0, v.y);
+      grounded = true;
+    }
+    for (let pass = 0; pass < 3; pass++) {
+      let touched = false;
+      for (const s of samples) {
+        point.copy(p);
+        point.y += s;
+        for (let j = 0; j < nearby.length; j++) {
+          const c = nearby[j];
+          const penetration = c.sphere(point, radius, normal);
+          if (!(penetration > 0)) continue;
+          touched = true;
+          point.addScaledVector(normal, penetration + skin);
+          p.addScaledVector(normal, penetration + skin);
+          const into = v.dot(normal);
+          if (into < 0) v.addScaledVector(normal, -into);
+          if (normal.y > 0.5) grounded = true;
+        }
+      }
+      if (!touched) break;
+    }
+  }
+  nearby.length = 0;
+  return grounded;
 }

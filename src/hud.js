@@ -178,7 +178,7 @@ export class HUD {
       [`<kbd>${k('viewToggle')}</kbd> / <kbd>${k('help')}</kbd>`, 'Camera View / Controls'],
       [`<kbd>${k('map')}</kbd>`, 'Tactical Map & Waypoint'],
       ['<kbd>LMB</kbd>', 'Face rock · Slash on PARRY'],
-      [`<kbd>${k('interact')}</kbd>`, 'Mount / Dismount cannon'],
+      [`<kbd>${k('interact')}</kbd>`, 'Rescue cable / cannon'],
     ];
     if (pad) {
       const prompts = ['LT / RT','L3','A','LB + LS','LB + LS ↓','LB + LS ↔','X','↓','→','↑ / Y','B','←','VIEW','X','R3'];
@@ -433,8 +433,10 @@ export class HUD {
       eng.pinned ? (id?'KONVOI TERKEPUNG ':'CONVOY PINNED ') : (id?'KONVOI ':'CONVOY ');
     this.setText(e.objtxt,'objtxt',origin+dist+'m');
     const climbing = beacon && !p.run.target && !p.grabbedBy && (p.cand[0].eye || p.cand[1].eye || p.hooks.some(h=>h.eye));
-    e.lineCue.classList.toggle('hidden',!climbing);
-    if (climbing) {
+    const rescue = eng.rescue?.cue(g);
+    e.lineCue.classList.toggle('hidden', !climbing && !rescue);
+    if (rescue) this.setText(e.lineCue, 'towerCue', rescue);
+    else if (climbing) {
       const binds=g.prefs.binds, pad=g.input.usingPad;
       const key=pad?'LT / RT':formatKey(binds.hookL)+' / '+formatKey(binds.hookR);
       const pull=pad?'A':formatKey(binds.reel);

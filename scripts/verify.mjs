@@ -1016,6 +1016,44 @@ const survivalOk=Object.values(survival).every(Boolean);
 failed ||= !survivalOk;
 console.log(`${survivalOk?'PASS':'FAIL'} injuries + evasion   ${JSON.stringify(survival)}`);
 
+const wallTurns = await run(`(()=>{
+  const g=window.game,p=g.player,C=g.cam,I=g.input;
+  const old=[g.prefs.autoCycle,g.cam.fp,g.chapterIdx,g.arena,g.mode,g.maxWave,g.playerClass];
+  g.prefs.autoCycle=true;g.cam.fp=false;g.mode='campaign';g.arena='town';g.chapterIdx=1;
+  g.maxWave=4;g.playerClass='balanced';
+  g.startSession(false,false);g.locked=true;g.syncPause();
+  g.wave=1;g.waveT=999;g._waveDone=false;g.engineers.rescue.wave=1;
+  const set=g.prefs.binds;
+  const seed=Math.random;let state=33958;Math.random=()=>((state=Math.imul(1664525,state)+1013904223>>>0)/4294967296);
+  let escapes=0,blocked=0,pinned=0;
+  for(const [x,y,z,a,c] of [[2,22,5.426,4,-54],[95,17,41,4,-54],[40,17,-13,93,-30]]){
+    for(const auto of [true,false]){
+      p.reset();p.hookMode='auto';
+      p.pos.set(x,y,z);p.vel.set(0,0,0);p.grounded=false;
+      p.wallT=0;p.mantleCD=0;p.gas=100;
+      I.clear();g.prefs.autoCycle=auto;C.trauma=C.hitJoltT=C.killCam=C.execT=0;C.yaw=Math.atan2(a-x,c-z);C.pitch=0;C.computeAxes();
+      C.camera.position.copy(p.pos);C.update(.1,.1);
+      for(const b of ['hookL','hookR','reel','forward']){I.keys.add(set[b]);I.edge.add(set[b])}
+      let released=0,far=0;
+      for(let k=0;k<357;k++){
+        const prev=p.wallTurn.cooldown;
+        g.step(1/60);I.endFrame();
+        if(p.wallTurn.cooldown>1&&prev<1)released++;
+        far=Math.max(far,Math.hypot(x-p.pos.x,z-p.pos.z));
+      }
+      if(!auto&&released===0)blocked++;
+      if(auto&&far>16&&!p.dead)escapes++;
+      if(auto&&released>0)pinned++;
+    }
+  }
+  I.clear();Math.random=seed;g.returnToMenu();
+  [g.prefs.autoCycle,g.cam.fp,g.chapterIdx,g.arena,g.mode,g.maxWave,g.playerClass]=old;
+  return {escapes,blocked,pinned};
+})()`);
+const turnsOK=wallTurns.escapes===3 && wallTurns.blocked===3 && wallTurns.pinned>0;
+failed ||= !turnsOK;
+console.log(`${turnsOK?'PASS':'FAIL'} tower and rooftops ${JSON.stringify(wallTurns)}`);
+
 const squadRescue = await run(`(async () => {
   const g=window.game,w=g.world,p=g.player,s=g.squad,i=g.input;
   const {damageSquadMember}=await import('/src/combat/squadRescue.ts');
@@ -1084,7 +1122,8 @@ failed ||= !squadOk;
 console.log(`${squadOk?'PASS':'FAIL'} rescue line and escort ${JSON.stringify(squadRescue)}`);
 
 const operations = await run(`(() => {
-  const g=window.game,p=g.player;
+  const g=window.game,p=g.player,oldIntro=g.prefs.introCutscene;
+  g.prefs.introCutscene=true;
   const go=(idx,arena)=>{
     g.mode='campaign';g.chapterIdx=idx;g.maxWave=4;g.arena=arena;
     g.startSession(true,false);g.locked=true;g.syncPause();
@@ -1101,23 +1140,44 @@ const operations = await run(`(() => {
   const tick=()=>{g.step(1/60);g.input.endFrame()};
   const skipped=go(1,'town');
   const run=g.engineers.rescue;
-  let locked=true,aboard=true,landed=true;
+  const ready=run.scene.duration===19.85 && !run.scene.desk.group.visible &&
+    run.lamps.posts.every(x=>x.on) && !g.input.pressed('Space');
+  let locked=true,aboard=true,landed=true,caught=false;
   for(let j=0;j<3;j++){
     if(!j)g.spawnWave();
     else {g.waveT=.001;tick()}
     clearEnemies();
     tick();
     locked&&=g.wave===j+1 && !g._waveDone && run.pending;
-    p.pos.copy(run.goal);p.vel.set(0,0,0);tick();
+    p.vel.set(0,0,0);
+    if(!j){
+      const s=run.goal;
+      p.pos.copy(s).lerp(run.home,33/s.distanceTo(run.home));
+      p.pos.y=s.y+23;p.grounded=false;
+      const v=s.clone().sub(p.pos),c=g.cam;
+      c.pitch=Math.atan2(v.y,Math.hypot(v.x,v.z));c.yaw=Math.atan2(v.x,v.z);
+      c.computeAxes();c.camera.position.copy(p.pos);
+      g.input.edge.add(g.prefs.binds.interact);
+      tick();caught=run.cable.engaged && !run.carrying;
+      for(let j=0;j<150 && !run.carrying;j++)tick();
+      caught&&=run.catches===1 && run.farthest>39 && run.sling.active && !run.cable.engaged;
+    }else {p.pos.copy(run.goal);tick()}
     aboard&&=run.carrying && run.goal===run.home && run.signal.marker.visible;
     p.pos.copy(run.home);tick();tick();
     landed&&=!run.carrying&&run.delivered===j+1&&g._waveDone;
   }
   g.waveT=.001;tick();
   clearEnemies(); tick();
-  const saved=g.won && run.done;
+  const saved=g.won && run.done && run.catches===1 && !run.sling.active;
+  const end=g.story.phase==='post' && run.scene.duration===18.35 && run.scene.desk.folio.visible;
+  if(end){
+    g.story.updatePost(.6);
+    g.input.edge.add('Space');g.story.updatePost(.02);
+  }
+  const close=!run.scene.desk.group.visible && !g.cam.override && !g.input.pressed('Space') &&
+    !g.story.active && !g.vfx.light.intensity;
   g.returnToMenu();
-  const forest=go(2,'forest')&& !run.group.visible;
+  const forest=go(2,'forest')&& !run.group.visible&&run.lamps.posts.every(x=>!x.on);
   const cover=go(3,'ramparts');
   const line=g.engineers.batteries;
   const [west,east]=line.posts;
@@ -1139,7 +1199,8 @@ const operations = await run(`(() => {
   g.returnToMenu();
   const wagon=go(4,'town') && !line.group.visible && g.engineers.wagon.visible;
   g.returnToMenu();g.chapterIdx=0;
-  return {skipped,locked,aboard,landed,saved,forest,cover,hit,lost,restored,wagon};
+  g.prefs.introCutscene=oldIntro;
+  return {skipped,ready,caught,locked,aboard,landed,saved,end,close,forest,cover,hit,lost,restored,wagon};
 })()`);
 const opsOk=Object.values(operations).every(Boolean);
 failed ||= !opsOk;

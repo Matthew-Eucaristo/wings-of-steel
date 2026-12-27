@@ -1,4 +1,7 @@
 export const combat = {
+  Couriers: 'Kurir',
+  'Sky catches': 'Tangkapan udara',
+  'Longest line': 'Tarikan terjauh',
   Scouts: 'Pengintai',
   Intercept: 'Pencegatan',
   Tripwire: 'Kawat jebakan',

@@ -1,14 +1,27 @@
+import { buttonName } from '../input/prompts.js';
 import { ui } from './interface.js';
 export function objective(game, op) {
   if (!op) return '';
-  if (game.prefs?.language !== 'id' || op === game.engineers?.hunt) return op.objective;
+  const id = game.prefs?.language === 'id';
+  if (op.delivered !== undefined && op.pending && !op.carrying && game.prefs?.binds) {
+    const key = '[' + buttonName(game, 'interact') + ']';
+    return (
+      op.delivered +
+      (id
+        ? '/3 aman  ·  Bidik ' + op.name + ' dan tekan ' + key + ' (55 m) atau lintasi cincin emas.'
+        : '/3 safe  ·  Aim at ' + op.name + ' and press ' + key + ' (55 m) or cross the gold ring.')
+    );
+  }
+  if (!id || op === game.engineers?.hunt) return op.objective;
   if (op.delivered !== undefined) {
     const count = op.delivered + '/3 aman  ·  ';
     if (op.done) return count + 'Bersihkan sisa musuh di atap.';
     if (op.wave && !op.pending) return count + 'Jaga alun-alun.';
     return (
       count +
-      (op.carrying ? 'Terobos lingkaran emas di markas.' : 'Terobos lingkaran emas untuk menjemput kurir.')
+      (op.carrying
+        ? 'Ikuti lampu biru ke cincin emas di markas.'
+        : 'Terobos lingkaran emas untuk menjemput kurir.')
     );
   }
   if (op.lit !== undefined) {

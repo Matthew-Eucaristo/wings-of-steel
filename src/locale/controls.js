@@ -74,6 +74,7 @@ export const controls = {
   'Steady camera · fixed FOV': 'Kamera stabil · FOV tetap',
   'Film grain': 'Butiran film',
   'Grass & particles': 'Rumput dan partikel',
+  'Rescue cable / cannon': 'Kabel penyelamat / meriam',
   'Low disables shadows, bloom, AO, reflections and fog. SMAA and TAA fall back to FXAA.':
     'Mode rendah mematikan bayangan, bloom, AO, pantulan, dan kabut. SMAA dan TAA beralih ke FXAA.',
   'Resolution adapts to the target FPS and your display during combat.':
