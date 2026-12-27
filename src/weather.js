@@ -7,8 +7,7 @@ import { mulberry32 } from './util.js';
 // Preserve the physical sun and PMREM lighting. A panorama replaces the
 // separate billboard clouds and is blended across the longitude seam.
 export function paintSky(world) {
-  // The PMREM prepass has already compiled the original Sky material.
-  // Give the live sky a distinct program, then invalidate its shader cache.
+  // Keep the live sky shader separate from the source used for reflections.
   const sky = world.sky.material;
   sky.needsUpdate = true;
   const map = new THREE.TextureLoader().load(asset('sky.webp'), () => {

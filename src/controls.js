@@ -6,11 +6,13 @@ export function bindPointer(game, canvas) {
   let padFlight = false;
 
   function change(locked, fallback = false) {
+    const lost = game.locked && !locked;
     game.input.clear();
     game.locked = locked;
     free = fallback;
     padFlight = fallback && game.input.controllerClick;
     canvas.classList.toggle('free-look', fallback);
+    if (lost && game.departure) return game.departure.cancel();
     game.syncPause();
   }
   function fallback() {
@@ -55,6 +57,11 @@ export function bindPointer(game, canvas) {
     if (padFlight && e.isTrusted && e.pointerType === 'mouse') game.lock();
   });
   addEventListener('keydown', (e) => {
+    if (game.departure && e.code === 'Escape') {
+      e.preventDefault();
+      game.departure.cancel();
+      return;
+    }
     if (free && e.code === 'Escape' && !e.defaultPrevented) {
       // The menu handler sees this same keydown after unlock.
       e.preventDefault();
@@ -62,11 +69,14 @@ export function bindPointer(game, canvas) {
     }
   });
   addEventListener('blur', () => {
-    if (game.locked) game.unlock();
+    if (game.departure) game.departure.cancel();
+    else if (game.locked) game.unlock();
     else game.input.clear();
   });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && game.locked) game.unlock();
+    if (!document.hidden) return;
+    if (game.departure) game.departure.cancel();
+    else if (game.locked) game.unlock();
   });
   return game.lock;
 }

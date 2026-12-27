@@ -9,8 +9,9 @@
     "preview": "vite preview --host 0.0.0.0 --port 4173",
     "typecheck": "tsc --noEmit",
     "verify": "node scripts/verify.mjs",
+    "bake-sky": "node scripts/verify.mjs --bake-sky",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
-    "portable": "npm run build && node scripts/portable.mjs",
+    "portable": "npm run build && vite build --mode portable && node scripts/portable.mjs",
     "relay": "node server/relay.mjs"
   },
   "dependencies": {

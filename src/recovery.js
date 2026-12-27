@@ -1,5 +1,5 @@
 // Three recreates its WebGL state on a restored context. CPU-backed meshes
-// and textures are uploaded again lazily, while PMREM must be baked again.
+// and textures upload again lazily. A GPU-only PMREM must be baked again.
 function notice(title, message, retry = true) {
   document.getElementById('error-title').textContent = title;
   document.getElementById('error-message').textContent = message;
@@ -37,6 +37,7 @@ function releaseStorage(game) {
   // Program uniforms are not always material properties (ground,
   // indirect light and weather). Release these listeners before re-upload.
   for (const tex of [
+    world.prefilteredSky,
     world.textures.compass,
     world.mtnDetail,
     world.textures.cobble.map,
@@ -78,15 +79,20 @@ function releaseStorage(game) {
   for (const texture of textures) texture.dispose();
 }
 
-export function launch(Game) {
+export async function launch(Game) {
   const canvas = document.getElementById('c');
   document.getElementById('retry-load').onclick = () => location.reload();
   const loading = document.getElementById('loading');
   let game, timer;
   try {
     game = new Game();
+    await game.prepare();
     window.game = game;
   } catch (err) {
+    game?.loader?.stop();
+    game?.departure?.cancel();
+    canvas.inert = true;
+    document.getElementById('title').inert = true;
     loading.textContent = '';
     const reason = /webgl|context/i.test(String(err))
       ? 'This game needs WebGL 2. Enable graphics acceleration in your desktop browser, restart it and try again.'
@@ -99,6 +105,8 @@ export function launch(Game) {
     event.preventDefault();
     game.contextLost = true;
     game.gpuTimer.lost();
+    game.primer.dispose();
+    game.departure?.cancel();
     game.replay?.close(false);
     game.unlock();
     if (game.drill.session) game.drill.exit();

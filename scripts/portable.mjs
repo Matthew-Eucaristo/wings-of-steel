@@ -3,7 +3,7 @@ import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 
-const root = fileURLToPath(new URL('../dist/', import.meta.url));
+const root = fileURLToPath(new URL('../portable/.build/', import.meta.url));
 const destination = resolve(process.argv[2] || 'portable/Wings-of-Steel.html');
 const read = (name) => readFileSync(join(root, name), 'utf8');
 function embed(file) {
@@ -13,14 +13,18 @@ function embed(file) {
     '.svg': 'image/svg+xml',
     '.webp': 'image/webp',
     '.mp3': 'audio/mpeg',
+    '.bin': 'application/octet-stream',
   }[extname(file)];
   assert.ok(type, 'Unknown asset ' + file);
   return 'data:' + type + ';base64,' + readFileSync(join(root, file)).toString('base64');
 }
 
 let html = read('index.html');
-const files = { 'sky.webp': embed('sky.webp') };
-for (const [dir, type] of [['audio', '.mp3'], ['folio', '.webp']]) {
+const files = { 'sky.webp': embed('sky.webp'), 'light/halvard-r170.bin': embed('light/halvard-r170.bin') };
+for (const [dir, type] of [
+  ['audio', '.mp3'],
+  ['folio', '.webp'],
+]) {
   for (const file of readdirSync(join(root, dir))) {
     if (file.endsWith(type)) files[dir + '/' + file] = embed(dir + '/' + file);
   }

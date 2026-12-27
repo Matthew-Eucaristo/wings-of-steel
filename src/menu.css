@@ -33,7 +33,22 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 #title button{clip-path:none}
 #title button[hidden],#title :empty:is(#loading,#bestbanner){display:none}
 #ash{position:absolute;inset:0;pointer-events:none}
-#title:has(#loading:not(:empty)) .main-nav{opacity:.55;pointer-events:none}
+#title[aria-busy=true] :is(.main-nav,#foot,#utilities){visibility:hidden}
+#title[aria-busy=true] .title-shell{top:48%;grid-template-rows:auto auto;gap:5vh}
+#title[aria-busy=true] .main-nav{position:absolute}
+#loading{color:var(--paper);display:grid;gap:1.3vh;margin:0 auto;width:83%;font:600 clamp(12px,1.03vw,22px)/1.12 var(--label);letter-spacing:.14em;text-transform:uppercase}
+#loading .load-track{height:2px;background:#fff3ce41;overflow:hidden;box-shadow:0 0 12px #2e1709;position:relative}
+#load-line{display:block;height:100%;transform-origin:left center;transform:scaleX(.03);background:linear-gradient(90deg,#b98c59,#ffeca9)}
+#loading .load-track::after{content:"";position:absolute;inset:0 0 0 -36%;width:36%;background:linear-gradient(90deg,transparent,#fff2d4,transparent);animation:traveller 1.55s ease-in-out infinite}
+@keyframes traveller{to{transform:translateX(380%)}}
+#loading .load-detail{display:flex;gap:.7em;align-items:center;justify-content:space-between;text-shadow:0 1px 5px black}
+#load-count{color:var(--gold);font-size:.95em;font-variant-numeric:tabular-nums;white-space:nowrap}
+#title.preparing #loading{position:fixed;right:4vw;bottom:4vh;margin:0;width:clamp(215px,23vw,455px);gap:1.1vh}
+@media(max-aspect-ratio:1/1){#title.preparing #loading{left:12vw;right:auto;width:76vw;bottom:2vh}#title.preparing #foot{display:none}}
+#title.preparing #bestbanner{display:none}
+#title.preparing .main-nav button:disabled,#range-play:disabled{opacity:.54;cursor:progress}
+@media(prefers-reduced-motion:reduce){#loading .load-track::after{animation:none}}
+@media(max-width:610px){#loading{width:120%;margin-left:-10%;letter-spacing:.07em}#load-count{display:none}}
 @media(max-aspect-ratio:1/1){:root{--unit:2vw}#title{background-position:65%;box-shadow:inset 100vw 0 #0209145c}.title-shell{left:18vw}.logo img{margin-bottom:.5vh}#foot span{display:none}}
 @media(max-height:580px){#title .main-nav button{height:5.9vh;font-size:2.8vh}.title-shell{gap:3vh}}
 @media(prefers-reduced-motion:reduce){#ash{display:none}}

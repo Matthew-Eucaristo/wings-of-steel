@@ -39,6 +39,14 @@ Pilihan ini adalah titik awal untuk pengujian. Kemampuan GPU, driver, beban CPU 
 - **Peta dan fisika.** Kode Aster menghasilkan susunan bengkel yang dapat diulang. Posisi atap, titik kait, karakter dan gerbong menggunakan koordinat yang sama. Bagian tembok tertentu dapat pecah, tetapi objek latar, lereng jauh dan viaduk kereta tetap utuh.
 - **Audio.** Musik pengejaran, sulih suara dan suara roda kereta dimuat saat dibutuhkan. Takarir punya jam sendiri. Jika audio terlambat dimuat, kalimat dimulai dari posisi waktu yang sesuai. File HTML mandiri menyertakan aset di dalamnya.
 
+## Menilai waktu muat
+
+Menu dan dunia punya waktu siap yang berbeda. Di panel Performance pada DevTools, periksa penanda `halvard-menu` saat kontrol menu terpasang dan `halvard-ready` ketika konstruksi dunia selesai. Keduanya mengukur pekerjaan aplikasi. Waktu tampilan pertama dan latensi interaksi perlu diperiksa tersendiri. Driver masih bisa berhenti sejenak untuk menyiapkan WebGL, menautkan shader atau mengunggah geometri pertama.
+
+- Hingga dua worker melukis tekstur dengan OffscreenCanvas. Jika browser membatasi worker, permainan melukis sisa tekstur satu per satu di utas utama. Geometri karakter memakai worker terpisah.
+- Pantulan kasar memakai peta lingkungan HDR langit awal. Salinan CubeUV disimpan dalam `public/light/halvard-r170.bin` sebagai selisih bit FP16 per baris, lalu dikompresi dengan gzip. Jalankan `npm run bake-sky` setelah mengubah sumber langit. Jika berkas hilang atau dekompresi gagal, permainan menghitung PMREM saat dimuat. Arah matahari, cuaca, cahaya dan bayangan tetap dinamis.
+- Menu menyiapkan shader dalam kelompok kecil. Saat berangkat, ilustrasi bab menutupi persiapan area dan kompilasi terakhir. Jam simulasi, dialog dan kerusakan baru berjalan setelah tahap ini selesai. Untuk membandingkan versi, gunakan bab yang sama, ukuran jendela yang sama, pengaturan yang sama dan beberapa sesi browser baru. Pisahkan pengukuran dari sesi dengan shader yang sudah tersimpan.
+
 ## Memeriksa perubahan
 
 1. Jalankan `npm ci`, `npm run typecheck` dan `npm test`. Uji gerak relatif, tebasan, sinyal dan pengereman ada di [rail.test.mjs](../tests/rail.test.mjs). Uji pijakan, perpindahan ke mahkota bersayap, penumpang, pecahan dan kendali kabel ada di [bellwalker.test.mjs](../tests/bellwalker.test.mjs).

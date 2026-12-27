@@ -14,16 +14,7 @@ export const easeOutQuart = (t) => 1 - Math.pow(1 - t, 4);
 export const easeInOut = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 export const angleDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
-export function mulberry32(seed) {
-  let a = seed >>> 0;
-  return function () {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+export { mulberry32 } from './random.js';
 
 export const rand = (a = 0, b = 1) => a + Math.random() * (b - a);
 export const randSign = () => (Math.random() < 0.5 ? -1 : 1);

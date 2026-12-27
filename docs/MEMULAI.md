@@ -4,6 +4,8 @@
 
 Gunakan browser desktop dengan WebGL 2 dan akselerasi perangkat keras aktif. Klik **ID** di sudut menu jika antarmuka masih berbahasa Inggris. Bahasa takarir bisa diatur terpisah di **Pengaturan**. Dialog menggunakan suara bahasa Inggris.
 
+Sambil distrik disiapkan, kamu bisa memilih misi, membuka kronik atau mengubah pengaturan. **Karakter**, **Multipemain** dan **Uji Bidik** siap setelah dunia 3D selesai dimuat. Saat ilustrasi keberangkatan tampil, waktu misi masih berhenti. Tekan **Esc** atau **B** pada stik untuk kembali ke menu. Berpindah tab saat ilustrasi ini tampil juga membatalkan keberangkatan.
+
 ## Coba dalam dua menit
 
 - **Mau belajar dulu?** Pilih **Main → Kampanye → Bab I**. Aktifkan **Latihan Awal**, lalu pilih **Pengintai** dan **Berangkat**. Rhea memperlambat waktu saat kamu berlatih mengitari sasaran.

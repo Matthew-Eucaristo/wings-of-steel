@@ -10,6 +10,8 @@ Swing above a walled city on two steel cables, defend a mail ship, fight a runni
 
 Use a recent desktop browser with hardware acceleration. Click **Play → Story Campaign → VIII · The Window Seat → Deploy** for the train mission. Select **IX · The Ninth Bell** for the clockwork siege. Chapters I, VII, VIII and IX are available on a new save. Start with Chapter I and the field tutorial to learn the harness.
 
+The main menu opens while the district is being built. You can choose a chapter, configure graphics or read the archive straight away. Deploy displays the chapter painting until the opening shot has been submitted. **Esc** or **B** on a controller cancels deployment. Switching tabs during this transition also returns to the menu.
+
 1. Aim high and hold **Q** or **E** to grapple. Hold both for twin anchors. **Space** pulls the winches and **Shift** adds thrust. Release both hooks on the rising arc.
 2. Aim at a giant and hold **Z** or the middle mouse button. **A** and **D** pick a side. Click the left mouse button as the rear marker turns gold. Release and hold **Z** again to chain or reverse into a cross cut.
 3. In the airship and train chapters, **B** calls the rescue cable. On the train, aim at a gold switch after clearing a wave and hold **Q + Space** to pull it. Red arcs warn of a blow to a specific car.
@@ -70,7 +72,8 @@ Open [localhost on port 5173](http://localhost:5173). A browser that denies poin
 | `npm run verify` | Exercise the built-in game harness in headless Chromium. Set `CHROME` to the executable if detection fails. `VERIFY_DPR=0.5` lowers the test render resolution. `SHOTS` selects an optional screenshot directory. |
 | `npm run build` | Write the static site to `dist/` with relative asset paths. |
 | `npm run preview` | Serve the existing production build on port 4173. |
-| `npm run portable` | Rebuild and inline scripts, styles, fonts, images, worker and sounds in `portable/Wings-of-Steel.html`. Browser settings can restrict direct file access and storage. |
+| `npm run bake-sky` | Recompute the packed environment map with WebGL 2 in Chromium after edits to the source sky or a Three.js upgrade. Ordinary builds use the checked-in copy. |
+| `npm run portable` | Rebuild and inline scripts, styles, fonts, images, workers, environment map and sounds in `portable/Wings-of-Steel.html`. Browser settings can restrict direct file access and storage. |
 | `npm run relay` | Start the multiplayer relay on `127.0.0.1:8787`. |
 
 ### Multiplayer

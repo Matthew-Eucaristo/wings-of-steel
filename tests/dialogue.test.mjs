@@ -108,3 +108,29 @@ test('late audio joins at the subtitle cursor, never after a skip or at the end 
   dialogue.say('offBow', true);
   assert.equal(played.length, 2);
 });
+
+test('the loading curtain reserves an opening line without starting the voice or subtitles', () => {
+  const { audio, dialogue, elem } = setup();
+  const heard = [];
+  audio.samples = { voice: (line) => heard.push(line), stopVoice() {} };
+  const screen = audio.game.departure = {};
+  dialogue.say('brassPin', true);
+  assert.equal(dialogue.key, 'brassPin');
+  audio.ctx.currentTime += 42;
+  dialogue.say('armor');
+  assert.deepEqual(screen.lineCue, ['brassPin', true, false]);
+  assert.equal(dialogue.until, 0);
+  assert.equal(elem.hidden, true);
+  assert.equal(heard.length, 0);
+  audio.game.departure = null;
+  dialogue.cancel();
+  dialogue.say(...screen.lineCue);
+  assert.deepEqual(heard, [lines.get('brassPin')]);
+  assert.ok(dialogue.until > audio.ctx.currentTime);
+  assert.equal(elem.hidden, false);
+  audio.game.departure = screen;
+  dialogue.say('armor', true);
+  dialogue.cancel();
+  assert.equal(screen.lineCue, null);
+  assert.equal(heard.length, 1);
+});

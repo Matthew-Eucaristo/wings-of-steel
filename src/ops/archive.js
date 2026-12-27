@@ -68,7 +68,7 @@ export function bindArchive(g) {
   start.onclick = () => {
     if (modal.classList.contains('hidden') || !selectChapter(g, current)) return;
     modal.classList.add('hidden');
-    g.startSession(!!g.prefs.introCutscene, false);
+    g.deploy(!!g.prefs.introCutscene, false);
     g.lock();
   };
 }

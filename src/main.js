@@ -4,7 +4,10 @@ import { chapter, outcomes, falls, tactics } from './locale/archive.js';
 import { Interface, clientLanguage, ui, toggle } from './locale/interface.js';
 import { GpuTimer } from './gpuTimer.js';
 import { FrameBudget, drawingRatio } from './frameBudget.js';
-import ForgeWorker from './entities/forge.worker.js?worker&inline';
+import ForgeWorker from '@halvard/forge';
+import { Loader } from './boot/loader.js';
+import { Departure } from './boot/departure.js';
+import { ShaderPrimer } from './boot/primer.js';
 import { RigLibrary } from './entities/rigLibrary.js';
 import { skinTextures } from './textures.js';
 import { bindOperations } from './ops/operations.js';
@@ -99,7 +102,51 @@ class Game {
     }, APPEARANCE_PRESETS);
 
     this.locale = new Interface(this);
+  }
+
+  async prepare() {
+    const loader = this.loader = new Loader(this.prefs.language);
+    this.preparing = true;
+    this.started = this.locked = false;
     const canvas = document.getElementById('c');
+    this.mode = 'campaign';
+    this.exercise = 'flight';
+    this.arena = 'town';
+    this.yardSeed=RACE_SEED;
+    this.weather = 'dusk';
+    this.chapterIdx = suggestedChapter(this.prefs.progress);
+    this.maxWave = STORY_CHAPTERS[this.chapterIdx].waves;
+    this.playerClass = 'balanced';
+    this.input = new Input(canvas, this);
+    this.audio = new Audio(this);
+    this.syncPause = () => {
+      const settingsOpen = !document.getElementById('settings').classList.contains('hidden');
+      const guideOpen = !document.getElementById('guide').classList.contains('hidden');
+      const hide = !!this.departure || this.replay?.active || this.atlas?.open || settingsOpen || guideOpen || this.locked || !this.started || this.story.active || this.player.dead || (this.won && !this.endless);
+      document.getElementById('paused').classList.toggle('hidden', hide);
+      if (this.hud?.el?.hud) this.hud.el.hud.classList.toggle('dim', !hide || settingsOpen || !!this.atlas?.open);
+      if (!hide && this.hud?.el?.help) this.hud.el.help.classList.add('hidden');
+    };
+    const lock = bindPointer(this, canvas);
+    this.renderDeployOptions = bindOperations(this);
+    const guideEl = document.getElementById('guide');
+    document.getElementById('openguide').onclick = () => {
+      this.audio.init();
+      guideEl.classList.remove('hidden');
+    };
+    document.getElementById('closeguide').onclick = () => {
+      guideEl.classList.add('hidden');
+    };
+
+    bindArchive(this);
+    bindMenu(this);
+    this.bindSettingsUI();
+    this.applyAudioPrefs();
+    this.updateBestBanner();
+    loader.menu(this);
+    await loader.frame(0);
+    this.rigs = new RigLibrary();
+    this.rigs.warm(() => new ForgeWorker({ name: 'Halvard · Character meshes' }));
     const renderer = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }));
     this.frameBudget = new FrameBudget();
     this.gpuTimer = new GpuTimer(renderer.getContext());
@@ -112,28 +159,19 @@ class Game {
     renderer.toneMappingExposure = 1.0;
 
     this.scene = new THREE.Scene();
-    this.mode = 'campaign';
-    this.exercise = 'flight';
-    this.arena = 'town';
-    this.yardSeed=RACE_SEED;
-    this.weather = 'dusk';
-    this.chapterIdx = suggestedChapter(this.prefs.progress);
-    this.maxWave = STORY_CHAPTERS[this.chapterIdx].waves;
-    this.playerClass = 'balanced';
-    this.rigs = new RigLibrary();
-    this.rigs.warm(() => new ForgeWorker({ name: 'Halvard · Character meshes' }));
+    await loader.frame(1);
     this.world = new World(this.scene, renderer);
     this.world.gameRef = this;
-    this.world.build();
+    await this.world.build(loader);
     skinTextures();
     this.titans = [];
     this.boulders = [];
     this.boulderPool = [];
     this.cam = new CameraRig(this);
-    this.input = new Input(canvas, this);
-    this.audio = new Audio(this);
+    await loader.frame(7);
     this.vfx = new VFX(this);
     this.player = new Player(this, this.prefs.appearance);
+    await loader.frame(8);
     this.engineers = new Engineers(this);
     this.squad = new Squad(this);
     this.squad.reset(false);
@@ -165,8 +203,6 @@ class Game {
     this.flash = 0;
     this.intensity = 0;
     this.pendingUpgrades = null;
-    this.started = false;
-    this.locked = false;
     this.won = false;
     this.endless = false;
     this.elapsed = 0;
@@ -176,6 +212,10 @@ class Game {
     this.applyPrefs(false);
     this.applyAppearance();
     this.updateBestBanner();
+    await loader.frame(9);
+    // Dimensions may have changed between two construction stages.
+    this.updateScale();
+    this.cam.resize();
 
     addEventListener('resize', () => {
       if (renderer.xr.isPresenting) return;
@@ -184,29 +224,9 @@ class Game {
       this.cam.resize();
     });
 
-    this.syncPause = () => {
-      const settingsOpen = !document.getElementById('settings').classList.contains('hidden');
-      const guideOpen = !document.getElementById('guide').classList.contains('hidden');
-      const hide = this.replay?.active || this.atlas?.open || settingsOpen || guideOpen || this.locked || !this.started || this.story.active || this.player.dead || (this.won && !this.endless);
-      document.getElementById('paused').classList.toggle('hidden', hide);
-      if (this.hud?.el?.hud) this.hud.el.hud.classList.toggle('dim', !hide || settingsOpen || !!this.atlas?.open);
-      if (!hide && this.hud?.el?.help) this.hud.el.help.classList.add('hidden');
-    };
-    const lock = bindPointer(this, canvas);
     this.atlas=new Atlas(this);
     this.replay=new Director(this);
 
-    this.renderDeployOptions = bindOperations(this);
-    const guideEl = document.getElementById('guide');
-    document.getElementById('openguide').onclick = () => {
-      this.audio.init();
-      guideEl.classList.remove('hidden');
-    };
-    document.getElementById('closeguide').onclick = () => {
-      guideEl.classList.add('hidden');
-    };
-
-    bindArchive(this);
     this.bindMultiplayerUI();
     document.getElementById('cont').onclick = () => {
       showCheckpoint(this, null);
@@ -235,7 +255,7 @@ class Game {
       this.weather = next.weather;
       this.maxWave = next.waves;
       document.getElementById('win').classList.add('hidden');
-      this.startSession(this.prefs.introCutscene, false);
+      this.deploy(this.prefs.introCutscene, false);
       lock();
     };
     document.getElementById('again').onclick = () => { this.restart(); lock(); };
@@ -260,10 +280,11 @@ class Game {
     });
 
     this.drill = new PrecisionRange(this);
-    bindMenu(this);
-    this.bindSettingsUI();
     this.bindCustomizeUI();
-    document.getElementById('loading').textContent = '';
+    if(renderer.getContext().isContextLost()) throw Error('Context lost during preparation');
+    this.preparing = false;
+    this.primer = new ShaderPrimer(this);
+    loader.finish();
     this.clock = new THREE.Clock();
     renderer.setAnimationLoop(() => this.frame());
   }
@@ -486,12 +507,13 @@ class Game {
       if (language === this.prefs.language) return;
       this.prefs.language = language;
       this.locale.apply();
+      if (this.preparing) this.loader.language(language);
       if(this.started)this.story.refreshText();
       showCheckpoint(this, this.checkpoint);
       this.updateBestBanner();
-      this.hud.syncBindHints();
-      this.drill.probe();
-      this.replay.ui.available(this.replay.ready, this);
+      this.hud?.syncBindHints();
+      this.drill?.probe();
+      this.replay?.ui.available(this.replay.ready, this);
       this.renderDeployOptions();
       syncModal();
       savePrefs(this.prefs);
@@ -546,7 +568,7 @@ class Game {
               }
               this.prefs.binds[action] = code;
               savePrefs(this.prefs);
-              this.hud.syncBindHints();
+              this.hud?.syncBindHints();
             }
             renderBinds();
           };
@@ -634,14 +656,14 @@ class Game {
     invBtn.onclick = () => { this.prefs.invertY = !this.prefs.invertY; this.applyPrefs(false); syncModal(); };
     musBtn.onclick = () => { this.prefs.music = !this.prefs.music; this.applyPrefs(false); syncModal(); };
     shakeBtn.onclick = () => { this.prefs.shake = !this.prefs.shake; this.applyPrefs(false); syncModal(); };
-    viewBtn.onclick = () => { this.prefs.fpDefault = !this.prefs.fpDefault; this.cam.fp = this.prefs.fpDefault; this.applyPrefs(false); syncModal(); };
+    viewBtn.onclick = () => { this.prefs.fpDefault = !this.prefs.fpDefault; if(this.cam)this.cam.fp = this.prefs.fpDefault; this.applyPrefs(false); syncModal(); };
     autoCycleBtn.onclick = () => { this.prefs.autoCycle = !this.prefs.autoCycle; this.applyPrefs(false); syncModal(); };
     fpsBtn.onclick = () => { this.prefs.showFps = !this.prefs.showFps; this.applyPrefs(false); syncModal(); };
     document.getElementById('reset-binds').onclick = () => {
       this.input.rebinding = null;
       this.prefs.binds = { ...DEFAULT_BINDS };
       savePrefs(this.prefs);
-      this.hud.syncBindHints();
+      this.hud?.syncBindHints();
       renderBinds();
     };
     document.getElementById('closesettings').onclick = () => {
@@ -653,16 +675,24 @@ class Game {
     };
   }
 
-  applyPrefs(showToast = false) {
-    this.cam.sens = 0.0022 * this.prefs.sensMult;
-    this.cam.baseFov = this.prefs.fov;
-    this.cam.invertY = !!this.prefs.invertY;
-    if (!this.started) this.cam.fp = this.prefs.fpDefault !== false;
+  applyAudioPrefs() {
     this.audio.musicOn = !!this.prefs.music;
     this.audio.setVolume(this.prefs.volume);
     this.audio.setMusicVolume(this.prefs.musicVol ?? 0.65);
     this.audio.setVoiceVolume(this.prefs.voiceVol);
     this.audio.setSfxVolume(this.prefs.sfxVol ?? 0.9);
+  }
+
+  applyPrefs(showToast = false) {
+    this.applyAudioPrefs();
+    if (!this.post) {
+      savePrefs(this.prefs);
+      return;
+    }
+    this.cam.sens = 0.0022 * this.prefs.sensMult;
+    this.cam.baseFov = this.prefs.fov;
+    this.cam.invertY = !!this.prefs.invertY;
+    if (!this.started) this.cam.fp = this.prefs.fpDefault !== false;
     const fpsEl = document.getElementById('fps');
     if (fpsEl && !this.prefs.showFps) this.hud.stats.reset();
     if (fpsEl) fpsEl.classList.toggle('hidden', !this.prefs.showFps);
@@ -687,7 +717,15 @@ class Game {
     this.engineers.reset(this.mode==='campaign' ? mission : this.mode, this.mode==='campaign' && !!chapter?.winches);
   }
 
+  deploy(withCutscene, withTutorial) {
+    // Deterministic stepping and the relay own their start clock externally.
+    if (this.frozen || this.mode === 'network') return this.startSession(withCutscene, withTutorial);
+    if (this.departure || this.contextLost) return;
+    this.departure = new Departure(this, withCutscene, withTutorial);
+  }
+
   startSession(withCutscene = false, withTutorial = false) {
+    this.primer.dispose();
     this.staticFrame = false;
     this.hud.stats.reset();
     this.frameBudget.reset();
@@ -1618,6 +1656,7 @@ class Game {
   }
 
   setQuality(q, showToast = true) {
+    if (!this.post) return;
     this.quality = q;
     this.prefs.quality = q;
     this.adaptiveScale = 1;
@@ -1655,11 +1694,16 @@ class Game {
     const raw = this.clock.getDelta();
     const rdt = Math.min(raw, 1 / 20);
     if (this.frozen || this.contextLost) return;
+    if (this.departure) {
+      this.departure.step();
+      if (this.departure) return;
+    }
     this.menuInput(rdt);
     if (this.drill.active) { this.drill.frame(raw); return; }
     if (this.replay.active) { this.replay.frame(rdt); return; }
     if (!this.started && !this.story.active && !this.cam.customizing) {
       this.frameBudget.observeIdle(raw);
+      if(!this.primer.done && this.story.phase==='title')this.primer.step();
       this.staticFrame = false;
       this.audio.update(rdt, false);
       this.input.endFrame();
@@ -1913,6 +1957,7 @@ class Game {
   }
 }
 
-window.THREE = THREE;
-// Give the menu artwork and loading state a paint before generating the town.
-setTimeout(() => launch(Game), 0);
+// Local diagnostics use the full namespace. Browser tests on a release
+// build only need vectors. Keep unused exporters and loaders out of it.
+window.THREE = import.meta.env.DEV ? THREE : {Vector3:THREE.Vector3};
+launch(Game);

@@ -359,6 +359,7 @@ export class Dialogue {
     this.cancel();
   }
   cancel() {
+    if (this.audio.game?.departure) this.audio.game.departure.lineCue = null;
     this.until = this.cooldown = 0;
     this.key = null;
     this.clock = null;
@@ -373,6 +374,14 @@ export class Dialogue {
     if (!line || (!priority && this.time < this.cooldown)) return;
     this.cancel();
     this.key = key;
+    const departure = this.audio.game?.departure;
+    if (departure) {
+      departure.lineCue = [key, priority, cinematic];
+      // The announcement is reserved. Its voice and subtitle clocks
+      // both start when the first frame is actually visible.
+      this.cooldown = Infinity;
+      return;
+    }
     this.clock = this.audio.ok() ? this.audio.ctx : null;
     this.until = this.time + line.duration;
     this.cooldown = priority ? this.until : this.time + 6;

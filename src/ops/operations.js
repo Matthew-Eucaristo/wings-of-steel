@@ -282,7 +282,7 @@ export function bindOperations(g) {
     b.prepend(icon(classes[b.dataset.class]));
     b.onclick = () => {
       g.playerClass = b.dataset.class;
-      g.player.applyClass(g.playerClass, true);
+      g.player?.applyClass(g.playerClass, true);
       for (const x of uniforms) select(x, x === b);
     };
   }
@@ -301,7 +301,7 @@ export function bindOperations(g) {
     if (preview !== null || root.classList.contains('hidden') || start.disabled) return;
     const story = g.mode === 'campaign';
     if (story && !selectChapter(g, g.chapterIdx)) return;
-    g.startSession(story && !!g.prefs.introCutscene, story && !!g.prefs.fieldTutorial);
+    g.deploy(story && !!g.prefs.introCutscene, story && !!g.prefs.fieldTutorial);
     g.lock();
   };
   return () => {

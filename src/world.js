@@ -159,8 +159,11 @@ export class World {
     this.windDir = new THREE.Vector3(0.6, 0, 0.3);
   }
 
-  build() {
+  async build(loader) {
+    this.prefilteredSky = await loader.sky;
     this.buildSky();
+    this.workersPainted = await loader.surfaces();
+    await loader.frame(3);
     this.textures = {
       facade: TX.facadeTextures(),
       roof: TX.roofTextures(),
@@ -176,22 +179,35 @@ export class World {
     this.loadingLight = new WorksLight();
     this.buildGround();
     this.buildWall();
-    this.buildTown();
+    await loader.frame(4);
+    await this.buildTown(loader);
     this.escortSpawn = overlook(this.houses,this.playerSpawn);
+    await loader.frame(5);
     this.grove = new Grove(this);
     this.buildForest();
+    await loader.part(.45);
     this.buildCountryside();
+    await loader.part(.82);
     this.grove.build();
+    await loader.frame(6);
     this.aqueduct = buildAqueduct(this);
+    await loader.part(.17);
     this.shelter.bake(this.col.statics);
+    await loader.part(.51);
     this.routes = {city:new Navigation(this,'town'),waterworks:new Navigation(this,'aqueduct')};
     this.buildMountains();
+    await loader.part(.84);
     this.weatherFX = new Weather(this);
     this.ensureChunkAssets();
     this.col.build();
   }
 
   bakeEnvironment() {
+    if(this.prefilteredSky){
+      this.scene.environment=this.prefilteredSky;
+      this.prefilteredSky.needsUpdate=true;
+      return;
+    }
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     const lighting = new THREE.Scene();
     // Use the unpainted scattering shader for a consistent light probe.
@@ -642,7 +658,7 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
     setSealHeight(this.gateCollision, prog*WALL_H*.52);
   }
 
-  buildTown() {
+  async buildTown(loader) {
     const t = this.textures;
     const _townWalls = [], _townRoofs = [], _townTrim = [], _townStones = [];
     const walls = _townWalls, roofs = _townRoofs, trim = _townTrim, stones = _townStones;
@@ -763,7 +779,8 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
     }
 
     const ringRadii = [50, 74, 98, 122, 146, 170, 194];
-    ringRadii.forEach((r, ri) => {
+    for(const [ri,r] of ringRadii.entries()) {
+      await loader.part(.09+ri*.065);
       let a = rr() * 0.2;
       const end = a + Math.PI * 2 - 0.02;
       while (a < end) {
@@ -792,7 +809,8 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
         }
         a += span + gap / r;
       }
-    });
+    }
+    await loader.part(.56);
 
     {
       const a = Math.PI / 2 + 0.2, r = 86;
@@ -877,7 +895,11 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
       mesh.castShadow = shadow; mesh.receiveShadow = true;
       this.scene.add(mesh);
     }
-    for (const sec of this.houseSections) this.compileDistrict(sec,this.scene);
+    for (let i=0;i<this.houseSections.length;i++) {
+      if((i&3)===0) await loader.part(.62+.31*i/this.houseSections.length);
+      this.compileDistrict(this.houseSections[i],this.scene);
+    }
+    await loader.part(.96);
     this.buildProps();
   }
 

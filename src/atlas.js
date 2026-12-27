@@ -113,7 +113,7 @@ export class Atlas {
     el('atlas-close').onclick = () => this.hide(false);
     el('pmap').onclick = () => this.show(false);
     addEventListener('keydown', (e) => {
-      if (game.input.rebinding || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (game.departure || game.input.rebinding || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
       if (this.open && e.code === 'Tab' && (game.prefs.binds.map !== 'Tab' || e.shiftKey)) {
         const keys = [...this.panel.querySelectorAll('button')].filter((b) => !b.disabled && b.offsetWidth);
         const i = keys.indexOf(document.activeElement);

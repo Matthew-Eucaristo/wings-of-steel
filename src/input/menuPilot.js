@@ -215,10 +215,10 @@ export function menuPilot(g) {
     if (
       g.contextLost ||
       g.locked ||
-      g.replay.active ||
-      g.drill.active ||
-      g.drill.pending ||
-      g.story.active ||
+      g.replay?.active ||
+      g.drill?.active ||
+      g.drill?.pending ||
+      g.story?.active ||
       e.defaultPrevented ||
       e.isComposing ||
       e.altKey ||
@@ -254,7 +254,7 @@ export function menuPilot(g) {
     }
   });
   return (dt) => {
-    if (g.drill.session || g.drill.pending || g.replay.active || g.locked || g.story.active) {
+    if (g.drill?.session || g.drill?.pending || g.replay?.active || g.locked || g.story?.active) {
       last = null;
       return;
     }
@@ -266,14 +266,14 @@ export function menuPilot(g) {
       return;
     }
     const mask = maskOf(pad) & ~input.devices.block;
-    const panel = g.drill.active ? null : surface();
-    const key = g.drill.active ? 'range' : panel?.id;
+    const panel = g.drill?.active ? null : surface();
+    const key = g.drill?.active ? 'range' : panel?.id;
     const ready = document.hasFocus() && !document.hidden;
     const dir = steps.next(mask, pad.axes[0], pad.axes[1], dt, ready && (last === key || key === 'title'));
     last = key;
     if (!ready) return;
     const hit = steps.edges;
-    if (g.drill.active) {
+    if (g.drill?.active) {
       if (dir || hit || Math.abs(pad.axes[2]) > 0.22 || Math.abs(pad.axes[3]) > 0.22) showPad(true);
       if (hit & (2 | 512)) g.drill.exit();
       else g.drill.control(pad, hit, dt);
@@ -303,12 +303,12 @@ export function menuPilot(g) {
     }
     if (
       g.locked ||
-      g.story.active ||
-      g.drill.active ||
+      g.story?.active ||
+      g.drill?.active ||
       (g.started && here('paused').classList.contains('hidden'))
     )
       input.devices.releaseButtons();
-    if (!g.locked && !g.story.active && !g.drill.active && !g.replay.active) {
+    if (!g.locked && !g.story?.active && !g.drill?.active && !g.replay?.active) {
       const next = surface();
       if (next !== panel) {
         last = next?.id;

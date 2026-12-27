@@ -157,7 +157,7 @@ export class Story {
     this.t=0;
     this.el.bars.classList.add('on');
     this.el.skip.classList.remove('hidden');
-    g.audio.samples?.play('bell',null,1.6);
+    this.ring(1.6);
     g.cam.override=(cam)=>{
       const t=this.t;
       const k=ease(clamp(t/3.6,0,1));
@@ -253,9 +253,15 @@ export class Story {
     }
   }
 
+  ring(gain) {
+    const g = this.game;
+    if (g.departure) g.departure.bell = gain;
+    else g.audio.samples?.play('bell', null, gain);
+  }
+
   startIntro() {
     const g = this.game;
-    g.audio.samples?.play('bell', null, 2.4);
+    this.ring(2.4);
     this.phase = 'intro'; this.t = 0; this.breached = false; this.introTitans = [];
     this.game.audio.dialogue.cancel();
     this.removeColossus(); this.colGone = false;

@@ -191,12 +191,16 @@
   </div>
 </div>
 
-<div id="title">
+<div id="title" aria-busy="true" inert>
   <div id="ash" aria-hidden="true"></div>
   <div class="title-shell">
     <div class="logo">
       <img src="./crest.svg" alt="">
       <h1>Wings <span>of</span> Steel</h1>
+    </div>
+    <div id="loading" role="status" aria-live="polite">
+      <div class="load-track"><i id="load-line"></i></div>
+      <div class="load-detail"><span id="load-label">Preparing Halvard…</span><small id="load-count">01 / 10</small></div>
     </div>
     <nav class="main-nav" aria-label="Main menu">
       <button id="openplay" class="active">Play</button>
@@ -208,7 +212,7 @@
     </nav>
   </div>
   <div id="utilities"><button type="button" id="switch-language" title="Ganti ke bahasa Indonesia" lang="id">ID</button><button id="sound"></button><button id="fullscreen"></button></div>
-  <footer id="foot"><span><kbd>↑</kbd><kbd>↓</kbd> Navigate</span><span><kbd>Enter</kbd> Select</span><span class="pad-legend"><kbd>LS</kbd> Navigate <kbd>A</kbd> Select</span><small id="bestbanner"></small><small id="loading">Preparing Halvard…</small></footer>
+  <footer id="foot"><span><kbd>↑</kbd><kbd>↓</kbd> Navigate</span><span><kbd>Enter</kbd> Select</span><span class="pad-legend"><kbd>LS</kbd> Navigate <kbd>A</kbd> Select</span><small id="bestbanner"></small></footer>
 </div>
 
 <div id="deploy" class="hidden" role="dialog" aria-modal="true" aria-labelledby="ops-title">

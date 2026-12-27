@@ -14,6 +14,7 @@ const CHROME = process.env.CHROME || [
   '/usr/bin/chromium',
   '/usr/bin/chromium-browser',
 ].find(existsSync);
+const bakeSky = process.argv.includes('--bake-sky');
 const shotDir = process.env.SHOTS || '';
 if (shotDir) mkdirSync(shotDir, { recursive: true });
 
@@ -29,7 +30,7 @@ const origin = 'http://127.0.0.1:' + vite.httpServer.address().port + '/';
 const profile=mkdtempSync(join(tmpdir(),'wos-verify-'));
 const chrome = spawn(CHROME, [
   '--headless=new', '--enable-unsafe-swiftshader', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
-  '--window-size=1440,900', '--enable-webgl', '--ignore-gpu-blocklist', '--no-first-run', origin,
+  '--window-size=1440,900', '--enable-webgl', '--ignore-gpu-blocklist', '--no-first-run', bakeSky ? origin+'?bake-sky' : origin,
 ], { stdio: 'ignore' });
 let stopping=false;
 const shutdown = (code) => {
@@ -104,6 +105,14 @@ if (!(await run('!!window.game'))) {
   throw new Error('WebGL game initialization failed');
 }
 
+if (bakeSky) {
+  const {bakeSkylight}=await import('./skylight.mjs');
+  await bakeSkylight(run);
+  if (pageErrors.length) throw Error(pageErrors.join(' | '));
+  shutdown(0);
+  // Wait until the browser exits and the temporary profile is gone.
+  await new Promise(()=>{});
+}
 await run(`(() => {
   const g = window.game;
   g.frozen = true;
@@ -158,7 +167,40 @@ const cases = {
   'particle fuzz': `__fresh(); const pt = g.player.pos.clone().add(new THREE.Vector3(0, 0, 4)); g.vfx.flash(pt, 5, 0xffaa33); g.vfx.flash(pt, 5, '#44ccff'); g.vfx.add.spawn(pt, { x: NaN, y: Infinity, z: 0 }, { color: NaN, size0: NaN, alpha: NaN, life: NaN }); return __frames(15);`,
 };
 
-let failed = false;
+const ramp = await run(`(async () => {
+  const g = window.game, by = name => document.getElementById(name);
+  const marks = performance.getEntriesByType('mark').map(e=>e.name);
+  const loaded = !by('title').inert && !by('loading').children.length &&
+    marks.includes('halvard-menu') && marks.indexOf('halvard-menu') < marks.indexOf('halvard-ready');
+  const start = () => {
+    by('openplay').click();
+    g.input.controllerClick=true;
+    g.frozen=false;
+    try { by('start').click(); }
+    finally { g.frozen=true; g.input.controllerClick=false; }
+  };
+  start();
+  const screen = by('departure')?.offsetHeight > 0 && g.locked;
+  dispatchEvent(new KeyboardEvent('keydown',{code:'Tab',key:'Tab'}));
+  dispatchEvent(new KeyboardEvent('keydown',{code:'Escape',key:'Escape',cancelable:true}));
+  const cancel = !g.departure && !g.locked && !g.started && !g.atlas.open && !by('title').classList.contains('hidden');
+  start();
+  const end = performance.now()+90000;
+  let frozen = true, painted = false;
+  while (g.departure && performance.now()<end) {
+    g.departure.step();
+    if (g.departure){
+      frozen &&= !g.story.t && !g.stats.time && !g.audio.dialogue.until;
+      if(g.departure.phase==='open')painted=true;
+    }
+    await new Promise(r => requestAnimationFrame(r));
+  }
+  const intro = !g.departure && !by('departure') && g.story.active && g.locked;
+  g.returnToMenu();
+  return {loaded,screen,cancel,frozen,painted,intro};
+})()`);
+let failed = !Object.values(ramp).every(Boolean);
+console.log(failed ? 'FAIL' : 'PASS', 'first sortie and cancellation', ramp);
 for (const [name, body] of Object.entries(cases)) {
   const r = await run(`(() => { const g = window.game; ${body} })()`);
   let ok = r.maxBlack < 0.05 && r.minAvg > 0.25 && (!('kills' in r) || r.kills >= 1);
