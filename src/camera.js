@@ -114,7 +114,10 @@ export class CameraRig {
     if (!this.game.started) wantDist = 13.5;
     const orbitSide=focus ? p.run.side : 0;
     if (orbitSide) wantDist+=1.05;
-    this.shoulder = damp(this.shoulder, orbitSide ? 2.72*orbitSide : .55, 7, rdt);
+    // Keep the harness to one side of steep upward shots. Shortening a
+    // pitched boom against the ground used to put the lens inside the cape.
+    const up = THREE.MathUtils.smoothstep(this.pitch, .25, 1.16);
+    this.shoulder = damp(this.shoulder, orbitSide ? 2.72*orbitSide : .55 + up * 1.21, 8, rdt);
     this.dist = damp(this.dist, wantDist, 4.5, rdt);
 
     const lat = p.vel.dot(this.rightFlat);
@@ -150,6 +153,9 @@ export class CameraRig {
     } else {
       const desired = _v.copy(this.target).addScaledVector(this.forward, -this.dist).addScaledVector(this.right, this.shoulder);
       desired.y += 0.35;
+      // Clip only the vertical part at the ground plane. Keep the side
+      // arm intact and let protectCamera test the shortened diagonal.
+      desired.y = Math.max(.38, desired.y);
       const d = _t.subVectors(desired, this.target);
       const L = d.length();
       if (L > 1e-5) d.divideScalar(L);

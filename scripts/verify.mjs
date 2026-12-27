@@ -1705,6 +1705,57 @@ const spiresOK = Object.values(spires).every(Boolean);
 failed ||= !spiresOK;
 console.log((spiresOK?'PASS':'FAIL')+' interrupt, reel, evade and rewind',JSON.stringify(spires));
 
+const formation = await run(`(() => {
+ const g=window.game,p=g.player,I=g.input,e=g.engineers;
+ const old=[g.mode,g.arena,g.chapterIdx,g.maxWave,g.weather,g.cam.fp,g.prefs.difficulty,g.prefs.autoCycle];
+ const choose=d=>document.querySelector('[data-difficulty="'+d+'"]').click();
+ const tick=n=>{for(let i=0;i<n;i++){g.step(1/60);I.endFrame()}};
+ try{
+   g.returnToMenu();g.mode='campaign';g.chapterIdx=0;g.maxWave=3;g.arena='town';g.weather='dusk';
+   document.getElementById('openplay').click();
+   const sizes=[];
+   for(const level of ['veteran','cadet','scout']){
+     choose(level);
+     __fresh('campaign',false);g.spawnWave();
+     sizes.push(g.spawnQueue.length);
+     g.returnToMenu();
+   }
+   const levels=sizes.join()==='7,3,4';
+   __fresh('campaign',false);tick(24);
+   const start=p.pos.z>53 && p.pos.y>20 && p.hp===100;
+   g.waveT=0;tick(5);
+   const first=g.titans[0];
+   const d=first.root.position.distanceTo(p.pos);
+   const road=d>55 && d<175 && g.titans.length===2 &&
+     first.root.position.distanceTo(e.convoyPos)>130;
+   g.chapterIdx=5;g.arena='aqueduct';g.weather='dawn';
+   const reached=[];
+   for(const fp of [false,true]){
+     __fresh('campaign',fp);g.wave=e.signals.wave=1;
+     const target=e.signals.goal;
+     p.pos.copy(target).add(new THREE.Vector3(7,-21,0));
+     p.vel.setScalar(0);g.cam.target.copy(p.pos);g.cam.yaw=-Math.PI/2;g.cam.pitch=1.25;tick(5);
+     const seen=p.cand.some(c=>!!c.eye) && !document.getElementById('line-cue').classList.contains('hidden');
+     for(const k of ['hookL','hookR','forward','reel']){
+       const key=g.prefs.binds[k];I.keys.add(key);I.edge.add(key);
+     }
+     let latched=false;
+     for(let t=0;t<170&&!e.signals.lit;t++){tick(1);latched ||= p.hooks.some(h=>h.state==='attached'&&h.eye)}
+     I.clear();
+     reached.push(!!(seen && latched && e.signals.lit===1 && p.pos.y>=target.y-6 && p.hp>0));
+   }
+   return {levels,start,road,third:reached[0],first:reached[1]};
+ }finally{
+   g.returnToMenu();
+   [g.mode,g.arena,g.chapterIdx,g.maxWave,g.weather,g.cam.fp,g.prefs.difficulty,g.prefs.autoCycle]=old;
+   choose(old[6]);
+   g.world.applyAtmosphere(g.weather);
+ }
+})()`);
+const paceOK = Object.values(formation).every(Boolean);
+failed ||= !paceOK;
+console.log((paceOK?'PASS':'FAIL')+' campaign formations and rooftop hooks',JSON.stringify(formation));
+
 if (shotDir) {
   await run(`(() => { const g = window.game; g.mode = 'campaign'; g.returnToMenu(); g.step(1/60); g.post.render(g.elapsed); })()`);
   await snap('title');

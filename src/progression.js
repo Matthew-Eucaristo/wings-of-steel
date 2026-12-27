@@ -1,3 +1,5 @@
+import { phaseSize } from './campaign/rules.js';
+
 export const STORY_CHAPTERS = [
   {
     id: 'ch1',
@@ -145,12 +147,11 @@ export function waveDifficulty(mode, chapterIdx, wave, maxWave) {
   return chapterIdx + (wave - 1) / Math.max(1, maxWave - 1);
 }
 
-export function buildWavePlan(mode, chapterIdx, wave, maxWave, rnd = Math.random) {
+export function buildWavePlan(mode, chapterIdx, wave, maxWave, rnd = Math.random, level = null) {
   const d = waveDifficulty(mode, chapterIdx, wave, maxWave);
   const ch = mode === 'campaign' ? STORY_CHAPTERS[chapterIdx] : null;
-  // A relay gives the squad a moving objective. Keep the bridge clear enough
-  // to regroup on the next tower, even on the final boss wave.
-  const count = ch?.signals ? 5 + wave * 2 : Math.round(Math.min(18, 5 + d * 1.6 + (wave - 1)));
+  const size = ch ? phaseSize(chapterIdx, wave, level, ch.boss && wave === maxWave) : null;
+  const count = size?.count ?? Math.round(Math.min(18, 5 + d * 1.6 + wave - 1));
   const weights = {
     normal: 1,
     sprinter: 0.15 + d * 0.05,
@@ -169,14 +170,21 @@ export function buildWavePlan(mode, chapterIdx, wave, maxWave, rnd = Math.random
     }
     if (types.length === i) types.push('normal');
   }
+  if (size && wave === 1) {
+    // Lead each new enemy family into view without hiding it in a crowd.
+    types[0] = ['normal', 'crawler', 'sprinter', 'tank', 'abnormal', 'sprinter'][chapterIdx];
+    if (chapterIdx === 0) types[1] = 'normal';
+  }
   let boss = null;
   if (mode === 'campaign' && wave === maxWave && typeof ch?.boss === 'string') boss = ch.boss;
   else if (mode === 'endless' && wave % 3 === 0) boss = BOSS_TYPES[(wave / 3 - 1) % BOSS_TYPES.length];
   return {
     types,
     boss,
-    aliveCap: ch?.signals ? 4 + wave : Math.round(Math.min(10, 4 + d * 1.1)),
-    groupGap: Math.max(2.2, 4.2 - d * 0.35),
+    file: 0,
+    leader: null,
+    aliveCap: size?.cap ?? Math.round(Math.min(10, 4 + d * 1.1)),
+    groupGap: size?.gap ?? Math.max(2.2, 4.2 - d * 0.35),
   };
 }
 

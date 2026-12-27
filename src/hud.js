@@ -112,6 +112,7 @@ export class HUD {
       dmgdir: $('dmgdir'),
       objm: $('objm'),
       objtxt: $('objtxt'),
+      lineCue: $('line-cue'),
       killfeed: $('killfeed'),
       lockhp: $('lockhp'),
       lockarmor: $('lockarmor'),
@@ -423,6 +424,14 @@ export class HUD {
       gate ? eng.ringsCleared===0 ? (id?'MULAI ':'START ') : (id?'GERBANG ':'GATE ')+(eng.ringsCleared+1)+' · ' :
       eng.pinned ? (id?'KONVOI TERKEPUNG ':'CONVOY PINNED ') : (id?'KONVOI ':'CONVOY ');
     this.setText(e.objtxt,'objtxt',origin+dist+'m');
+    const climbing = beacon && !p.run.target && !p.grabbedBy && (p.cand[0].eye || p.cand[1].eye || p.hooks.some(h=>h.eye));
+    e.lineCue.classList.toggle('hidden',!climbing);
+    if (climbing) {
+      const binds=g.prefs.binds, pad=g.input.usingPad;
+      const key=pad?'LT / RT':formatKey(binds.hookL)+' / '+formatKey(binds.hookR);
+      const pull=pad?'A':formatKey(binds.reel);
+      this.setText(e.lineCue,'towerCue',(id?'TAHAN ':'HOLD ')+key+' + '+pull);
+    }
   }
 
   toast(text, dur = 1.6) {
@@ -725,6 +734,11 @@ export class HUD {
       for (let i = 0; i < 8; i++) e.bladepips.children[i].classList.toggle('on', i < p.bladeSets);
       e.bladePod.classList.toggle('low', p.blade < 22);
     }
+    const pump = p.gasCylinders === 1 && g.campaignRules?.reserve > p.gas && p.gasReload <= 0 && !p.dead;
+    e.gasPod.classList.toggle('reserve', pump);
+    if (pump) e.gasPod.dataset.hint = p.grounded && p.speed < 9 && !p.hooked && p.hurtAgo >= 2 && !p.gasOn
+      ? (g.prefs.language==='id'?'MENGISI GAS':'PUMPING GAS')
+      : (g.prefs.language==='id'?'MENDARAT & DIAM':'LAND & REST');
     this.setText(e.gasnum, 'gasnum', p.gasReload > 0 ? p.gasReload.toFixed(1) + 's' : String(Math.round(p.gas)));
     for (let i = 0; i < 6; i++) e.gaspips.children[i].classList.toggle('on', i < p.gasCylinders);
     e.gasPod.classList.toggle('low', p.gas < 20);
@@ -887,6 +901,7 @@ export class HUD {
         const o = this.project(cand.point);
         if (o.z < 1 && o.x > 24 && o.x < innerWidth - 24 && o.y > 24 && o.y < innerHeight - 24) {
           cEl.classList.remove('hidden');
+          cEl.classList.toggle('iron',!!cand.eye);
           cEl.classList.toggle('flesh', cand.surface === 'flesh' || !!cand.collider?.owner);
           cEl.style.left = o.x + 'px';
           cEl.style.top = o.y + 'px';

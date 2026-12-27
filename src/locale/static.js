@@ -1,4 +1,5 @@
 export const labels = {
+  'Campaign difficulty': 'Tingkat kesulitan kampanye',
   'Interface language': 'Bahasa antarmuka',
   'RELOAD GAME': 'MUAT ULANG',
   'Wings of Steel requires JavaScript and WebGL 2 in a desktop browser.':

@@ -1,8 +1,10 @@
+import { LEVEL_IDS } from './campaign/rules.js';
 import { FRAME_TARGETS } from './frameBudget.js';
 import { rankRun, validResult, duelRecord, challengers } from './combat/runScore.js';
 // Treat browser storage as input. Preserve each valid field independently so
 // that one bad option or a partially migrated save cannot erase a campaign.
 const choices = {
+  difficulty: LEVEL_IDS,
   targetFPS: FRAME_TARGETS,
   language: ['en', 'id'],
   subtitles: ['off', 'en', 'id'],

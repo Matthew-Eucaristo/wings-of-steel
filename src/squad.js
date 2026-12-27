@@ -85,7 +85,8 @@ export class Squad {
   }
 
   reset(visible = true) {
-    const pSpawn = this.game.world.getArenaSpawn ? this.game.world.getArenaSpawn(this.game.arena) : this.game.world.playerSpawn;
+    const { player, world, arena } = this.game;
+    const pSpawn = player?.pos ?? world.getArenaSpawn?.(arena) ?? world.playerSpawn;
     this.focusTarget = null;
     this.focusT = 0;
     this.rallyT = 0;

@@ -16,6 +16,8 @@ Use a recent desktop browser with hardware acceleration. Click **Play → Story 
 
 **V** changes perspective. **Tab** opens the tactical map. **Esc** pauses. For a gentler ride, enable **Steady camera · fixed FOV** and turn off camera shake. Menus and subtitles support English and Indonesian independently. Character and radio voices are in English.
 
+Choose **Story**, **Standard** or **Veteran** before deployment. The first six chapters send reinforcements in small groups. On Story and Standard, each cleared wave brings medical supplies and ammunition. Out of gas on your last cylinder? Land on solid ground and release both lines to pump enough gas for a trip to the depot. Veteran pilots travel without these supplies or the emergency pump. Training, endless and multiplayer rules stay fixed.
+
 ## What to play
 
 | Mode | Challenge |

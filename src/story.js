@@ -367,6 +367,7 @@ export class Story {
   finishTutorial(skipped) {
     const g = this.game;
     this.school = null;
+    this.phase = 'play';
     g.clearTransientState();
     g.stats = { maxSpeed: 0, bestCombo: 0, time: 0 };
     g.resetObjective();
@@ -426,7 +427,12 @@ export class Story {
     if (g.mode === 'network') return;
     if(g.engineers.dispatch){ g.engineers.dispatch.begin(); return }
     this.refreshText();
-    if(g.engineers.rescue || g.engineers.batteries) {
+    if (g.engineers.activeConvoy) {
+      const pos = g.player.pos;
+      g.cam.yaw = Math.atan2(-pos.x, 205 - pos.z);
+      g.cam.pitch = -.11;
+      g.cam.computeAxes();
+    } else if(g.engineers.rescue || g.engineers.batteries) {
       const pos=g.player.pos;
       const eng=g.engineers;
       const first=eng.rescue?.sites[0].point??eng.batteries.goal;

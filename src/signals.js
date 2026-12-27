@@ -1,3 +1,4 @@
+import { fittings, eyelets, findEye } from './campaign/climb.js';
 import { ui } from './locale/interface.js';
 import { objective } from './locale/mission.js';
 // The beacons belong to the aqueduct campaign. They have no update or draw
@@ -140,7 +141,8 @@ export class SignalTowers extends BeaconRun {
     const band = new THREE.TorusGeometry(7.45, 0.085, 6, 72);
     const column = new THREE.CylinderGeometry(3, 0.85, 37, 24, 1, true);
     const core = new THREE.OctahedronGeometry(1.17, 1);
-    this.lamps = this.points.map((pos) => {
+    const rack = fittings();
+    this.lamps = this.points.map((pos,i) => {
       const mount = new THREE.Group();
       group.add(mount);
       mount.position.copy(pos).y -= 6;
@@ -153,12 +155,18 @@ export class SignalTowers extends BeaconRun {
       lamp.position.y = 3.74;
       const marker = new THREE.Mesh(band, bright);
       marker.rotation.x = -Math.PI / 2;
-      mount.add(basket, beam, lamp, marker);
-      return { beam, lamp, marker };
+      mount.add(basket, beam, lamp, marker, i ? rack.clone() : rack);
+      return { beam, lamp, marker, eyes: eyelets(pos) };
     });
     scene.add(group);
     this.updateLights(0);
   }
+  anchor(pos, from, camera, forward, right, side, col) {
+    const row = this.lamps[this.lit];
+    if (!row || !this.pending) return null;
+    return findEye(row.eyes, pos, from, camera, forward, right, side, col);
+  }
+
   updateLights(t) {
     for (let i = 0; i < this.lamps.length; i++) {
       const { beam, lamp, marker } = this.lamps[i];

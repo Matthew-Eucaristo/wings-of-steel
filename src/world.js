@@ -1,3 +1,4 @@
+import { overlook } from './campaign/perch.js';
 import { StreetVisibility } from './city/visibility.js';
 import { Lanterns } from './city/lanterns.js';
 import { WorksLight, paving, spill } from './city/worksLight.js';
@@ -172,6 +173,7 @@ export class World {
     this.buildGround();
     this.buildWall();
     this.buildTown();
+    this.escortSpawn = overlook(this.houses,this.playerSpawn);
     this.grove = new Grove(this);
     this.buildForest();
     this.buildCountryside();

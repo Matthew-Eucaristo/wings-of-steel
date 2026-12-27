@@ -1,3 +1,4 @@
+import { impactDamage } from '../campaign/rules.js';
 import { Letters } from './letters.js';
 import { Vector3, MathUtils } from 'three';
 import { formatKey } from '../util.js';
@@ -148,6 +149,7 @@ export class Dispatch extends Escort {
   }
   damage(amount, where) {
     const g = this.game;
+    amount = impactDamage(g, amount);
     if (g.player.dead || g.won || !this.path.hit(amount)) return;
     g.engineers.districtHP = this.path.integrity;
     g.audio.samples?.play('boom', where, 0.9, 0.79);

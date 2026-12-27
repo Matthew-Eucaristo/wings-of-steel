@@ -11,6 +11,9 @@ import { RACE_SEED, yardSeed } from './yardPlan.js';
 import { launch } from './recovery.js';
 import { Wardrobe } from './wardrobe.js';
 import { PrecisionRange } from './range.js';
+import { campaignOptions } from './campaign/options.js';
+import { rules, fieldResupply } from './campaign/rules.js';
+import { deployment } from './campaign/formation.js';
 import { sector, reinforcementSite } from './field.js';
 import { upgradesFor } from './combat/upgrades.js';
 import { clockTime, course, findClearSpot } from './trials.js';
@@ -196,9 +199,10 @@ class Game {
       music: true,
       shake: true,
       showFps: false,
-      fpDefault: true,
+      fpDefault: false,
       autoCycle: true,
       race: 'best',
+      difficulty: 'scout',
       introCutscene: true,
       fieldTutorial: true,
       bestKills: 0,
@@ -319,7 +323,9 @@ class Game {
       this.yardSeed = 1 + Math.floor(Math.random()*999999);
       seed.value = this.yardSeed;
     };
+    const updateDifficulty = campaignOptions(this);
     const renderDeployOptions = () => {
+      updateDifficulty();
       document.getElementById('yard-options').classList.toggle('hidden', this.arena!=='airyard' || this.mode!=='endless');
       seed.value=this.yardSeed;
       const local = this.prefs.language === 'id';
@@ -1234,6 +1240,9 @@ class Game {
     this.world.resetDestruction();
     this.world.prepareArena(this.arena,this.mode==='training'?RACE_SEED:this.yardSeed);
     this.player.reset();
+    if (this.mode === 'campaign' && STORY_CHAPTERS[this.chapterIdx]?.convoy && !['title','tut'].includes(this.story.phase)) {
+      this.player.pos.copy(this.world.escortSpawn);
+    }
     this.applyAppearance();
     this.cam.yaw = Math.atan2(-this.player.pos.x, -this.player.pos.z);
     this.cam.pitch = -0.05;
@@ -1346,7 +1355,17 @@ class Game {
     }
   }
 
-  pickFarSpawnPoint() {
+  get campaignRules() { return rules(this); }
+
+  pickFarSpawnPoint(boss = false) {
+    if (this.mode === 'campaign' && this.wavePlan && this.chapterIdx < 6) {
+      const plan = this.wavePlan;
+      const site = deployment(this, plan.leader, boss);
+      if (site) {
+        plan.leader ??= site.clone();
+        return site;
+      }
+    }
     const convoy = this.engineers.activeConvoy ? this.engineers.convoyPos : null;
     const pPos = this.player.pos;
     const open = point=>reinforcementSite(this.world,this.arena,point,this.titans);
@@ -1403,7 +1422,7 @@ class Game {
       document.getElementById('obj').textContent = objective(this,relay);
       this.hud.radio(this.prefs.language==='id'?'VEYA · Terbang di atas menara '+ui(this,relay.name)+'. Kilatan cahayanya melumpuhkan musuh dalam radius 92 m dan mengisi perlengkapanmu.':'VEYA · Fly over the '+relay.name+' tower. The flash stuns enemies within 92 m and refills your gear.');
     }
-    const plan = (this.wavePlan = buildWavePlan(this.mode, this.chapterIdx, this.wave, this.maxWave));
+    const plan = (this.wavePlan = buildWavePlan(this.mode, this.chapterIdx, this.wave, this.maxWave, Math.random, this.campaignRules));
     this.spawnQueue = plan.boss ? [plan.boss, ...plan.types] : plan.types.slice();
     this.spawnBurst = 0;
     this.spawnGroupT = 0;
@@ -1421,7 +1440,7 @@ class Game {
     if (this.spawnBurst > 0) {
       const type = this.spawnQueue.shift();
       this.spawnBurst--;
-      const ti = new Titan(this, this.pickFarSpawnPoint(), { type });
+      const ti = new Titan(this, this.pickFarSpawnPoint(this.wavePlan?.boss === type), { type });
       this.titans.push(ti);
       if (ti.isBoss) this.hud.radio(this.prefs.language==='id' ? ui(this,TITAN_NAMES[ti.type]).toUpperCase()+' TERDETEKSI! Tebas tengkuknya berkali-kali. Gunakan Tombak Petir dan tembakan serentak untuk menembus pertahanannya!' : `PRIORITY ALERT: ${ti.label.toUpperCase()} detected! Its nape takes several strikes — hit hard and fast, or break its guard with Thunder Spears & Focus Fire!`, 5.5);
       return;
@@ -1429,8 +1448,13 @@ class Game {
     this.spawnGroupT -= dt;
     const room = this.wavePlan.aliveCap - alive;
     if (this.spawnGroupT > 0 || room <= 0) return;
-    this.spawnBurst = Math.min(room, this.spawnQueue.length, Math.random() < 0.4 ? 3 : 2);
-    this.spawnGroupT = this.wavePlan.groupGap;
+    const plan = this.wavePlan;
+    if (plan.leader) plan.file++;
+    plan.leader = null;
+    const first = this.mode === 'campaign' && !plan.file;
+    const count = first && plan.boss ? 1 : first && this.chapterIdx === 0 ? 2 : Math.random() < .4 ? 3 : 2;
+    this.spawnBurst = Math.min(room, this.spawnQueue.length, count);
+    this.spawnGroupT = plan.groupGap;
   }
 
   onWaveCleared() {
@@ -1457,6 +1481,7 @@ class Game {
       }
       return;
     }
+    fieldResupply(this.player, this.campaignRules);
     this.engineers.districtHP = Math.min(100, this.engineers.districtHP + 8);
     this.engineers.convoyHP = Math.min(100, this.engineers.convoyHP + 15);
     this.offerUpgrades();
@@ -1737,7 +1762,7 @@ class Game {
   onDistrictDamage(amount) {
     if (this.engineers.dispatch) return;
     if (this.mode === 'training' || this.mode === 'network' || !this.started || !this.story.allowWaves()) return;
-    this.engineers.districtHP = Math.max(0, this.engineers.districtHP - amount * 0.34);
+    this.engineers.districtHP = Math.max(0, this.engineers.districtHP - amount * (this.campaignRules?.injury ?? 1) * 0.34);
     if (this.engineers.districtHP <= 0) {
       this.onMissionFail('district');
     }

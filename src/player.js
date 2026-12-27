@@ -1,3 +1,5 @@
+import { climbVelocity } from './campaign/climb.js';
+import { impactDamage, pump } from './campaign/rules.js';
 import { CLOSE, CutPose, edgeRange, followNeck, inFlank } from './combat/contact.ts';
 import { Swing, SLING, slingLaunch, driveSpeed } from './physics/slingshot.ts';
 import { CablePath } from './physics/cable.ts';
@@ -97,7 +99,7 @@ class Hook {
     this.state = 'none';
     this.joint = null;
     this.owner = null;
-    this.house = this.winch = null;
+    this.house = this.winch = this.eye = null;
     this.len = 0;
     this.t = 0;
     this.tension = 0;
@@ -170,7 +172,7 @@ export class Player {
     this.wallT = 0;
     this.climbT = 0;
     this.mantleCD = 0;
-    this.vaultTime = 0;
+    this.vaultTime = this.towerKick = 0;
     this.vault = vaultState();
     this.impactT = 0;
     this.coyoteT = 0;
@@ -297,7 +299,7 @@ export class Player {
     out.ok = false;
     out.collider = null;
     out.lockOwner = null;
-    out.winch=null;
+    out.winch=out.eye=null;
     const range = this.maxRange;
     const from = this.model.gearPos(side, _v2);
 
@@ -309,6 +311,17 @@ export class Player {
         out.ok=true;
         out.surface='iron';
         out.point.copy(wheel.point);
+        return;
+      }
+    }
+
+    if(g.engineers?.signals && this.hookMode==='auto' && this.mantleCD<=0){
+      const eye=g.engineers.signals.anchor(this.pos,from,cam.camera.position,cam.forward,cam.rightFlat,side,g.world.col);
+      if(eye){
+        out.eye=eye;
+        out.ok=true;
+        out.surface='iron';
+        out.point.copy(eye.point);
         return;
       }
     }
@@ -418,7 +431,7 @@ export class Player {
       // travels at regular speed and tracks the joint even while in flight.
       cand.ok = this.lineToNape(h,orbit,cand.point);
       cand.surface = 'flesh';
-      cand.collider = cand.winch = null;
+      cand.collider = cand.winch = cand.eye = null;
       cand.lockOwner = orbit;
     } else this.computeCandidate(idx);
     if (!cand.ok) {
@@ -459,6 +472,7 @@ export class Player {
             return;
           }
           pairSource=null;
+          cand.eye=null;
           targetPt=hit.point;
           col=hit.collider;
           lockOwn=null;
@@ -477,6 +491,7 @@ export class Player {
     h.tip.copy(from);
     h.target.copy(targetPt);
     h.winch=cand.winch || pairSource?.winch || null;
+    h.eye=cand.eye || null;
     h.joint = pairSource?.joint || null;
     h.owner = pairSource?.owner || lockOwn || null;
     h.house = pairSource?.house || col?.house || blockAt(col, targetPt);
@@ -538,7 +553,7 @@ export class Player {
     h.t = 0;
     h.joint = null;
     h.owner = null;
-    h.house = h.winch = null;
+    h.house = h.winch = h.eye = null;
     h.tension = 0;
     this.game.audio.hookRetract(h.side);
   }
@@ -645,6 +660,7 @@ export class Player {
       this.game.onPlayerHurt(d * 0.35);
       return;
     }
+    d = impactDamage(this.game, d, why === 'crash');
     bruise(this.injuries, location(force, this.game.cam.rightFlat, why === 'crash'), d);
     this.hp -= d;
     this.game.onPlayerHurt(d);
@@ -669,6 +685,7 @@ export class Player {
     this.invuln -= dt;
     this.comboT -= dt;
     this.hurtAgo += dt;
+    pump(this, g.campaignRules, dt);
     if (this.hurtAgo > 3.8 / this.mods.regenBonus && !this.dead && this.hp < 100) {
       this.hp = Math.min(100, this.hp + dt * 4.5 * this.mods.regenBonus);
     }
@@ -776,7 +793,7 @@ export class Player {
       const h = this.slingHand;
       if (h) this.slingshot(h);
     }
-    if (dual && this.speed > 7 && this.autoCycleT <= 0 && (!this.lock || this.pos.distanceTo(this.lock.nape.c) > 85)) {
+    if (dual && !this.hooks[0].eye && !this.hooks[1].eye && this.speed > 7 && this.autoCycleT <= 0 && (!this.lock || this.pos.distanceTo(this.lock.nape.c) > 85)) {
       if (this.hooks[0].state === 'attached' && this.hooks[1].state === 'attached') {
         const mx = (inp.action('right') ? 1 : 0) - (inp.action('left') ? 1 : 0);
         const mz = (inp.action('forward') ? 1 : 0) - (inp.action('back') ? 1 : 0);
@@ -805,7 +822,7 @@ export class Player {
       const h = this.hooks[i];
       const w = i === 0 ? want0 : want1;
       h.retry = Math.max(0, h.retry - dt);
-      if (w && (h.state === 'none' || h.state === 'ret') &&
+      if (w && !this.towerKick && (h.state === 'none' || h.state === 'ret') &&
         (!h.cool || (dual && h.retry <= 0 && this.cand[i].ok))) {
         this.fire(h, null, h.cool);
         h.cool = true;
@@ -1114,6 +1131,7 @@ export class Player {
 
     this.mantleCD = Math.max(0, this.mantleCD - dt);
     this.vaultTime = Math.max(0,this.vaultTime-dt);
+    this.towerKick = Math.max(0,this.towerKick-dt);
     this.impactT = Math.max(0, this.impactT - dt);
 
     if (this.impactT > 0 && jumpQueued && this.impactN) {
@@ -1318,6 +1336,23 @@ export class Player {
       const dist = _n.length();
       if (dist < 1e-3) continue;
       _n.divideScalar(dist);
+      if (h.eye && reel && !h.path.count && !this.vaultTime && climbVelocity(h.eye,p,v,TUNE.gravity)) {
+        const eye=h.eye;
+        for(const other of this.hooks) this.release(other);
+        this.mantleCD=.53;
+        this.vaultTime=this.towerKick=.46;
+        this.vault.normal.copy(eye.normal);
+        this.vault.lip=eye.goal.y-6;
+        this.vault.edge=eye.goal.dot(eye.normal)+8.65;
+        this.vault.lift=this.vault.lip-p.y;
+        this.grounded=false;
+        this.jumpBuffer=this.wallT=0;
+        this.climbing=true;
+        g.cam.shake(.06);
+        g.audio.jump();
+        g.vfx.sparks(eye.point,7);
+        break;
+      }
       if (h.winch?.signal && this.platform && this.grounded) { h.len=dist; h.tension=1; continue; }
       if (orbit && i === run.hook) {
         h.len = dist;
@@ -1375,6 +1410,7 @@ export class Player {
     }
 
     if (g.mode === 'training') gasUse *= 0.25;
+    else if (g.mode === 'campaign') gasUse *= g.campaignRules?.gas ?? 1;
     this.gas = Math.max(0, this.gas - gasUse * this.mods.gasSaver * gasFactor(this.injuries));
     const sp = v.length();
     if (!this.grounded) v.multiplyScalar(airDrag(sp, dt));

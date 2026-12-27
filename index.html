@@ -61,7 +61,7 @@
   <div id="threats"></div>
   <div id="counter" class="hidden"><span></span><i></i></div>
   <div id="dmgdir"></div>
-  <div id="objm" class="hidden"><i></i><span id="objtxt"></span></div>
+  <div id="objm" class="hidden"><i></i><span id="objtxt"></span><span class="hidden" id="line-cue"></span></div>
   <div id="marks"></div>
   <div id="route-pin" class="hidden"><i></i><span></span></div>
   <div id="depotm" class="hidden"><i></i><span></span></div>
@@ -226,6 +226,14 @@
       <div class="section-label">CAMPAIGN CHAPTERS · CLEAR TO UNLOCK STORYBOOK &amp; GEAR</div>
       <div id="chapter-list" class="chapter-grid"></div>
       <div id="deploy-opts" class="deploy-opts">
+        <div id="difficulty">
+          <div class="seg-btns" role="group" aria-label="Campaign difficulty" aria-describedby="difficulty-tip">
+            <button type="button" data-difficulty="cadet">Story</button>
+            <button type="button" data-difficulty="scout">Standard</button>
+            <button type="button" data-difficulty="veteran">Veteran</button>
+          </div>
+          <span id="difficulty-tip" aria-live="polite"></span>
+        </div>
         <button type="button" id="opt-intro" class="ghost sm toggle-on">INTRO CUTSCENE: ON</button>
         <button type="button" id="opt-tut" class="ghost sm">FIELD TUTORIAL: OFF</button>
       </div>

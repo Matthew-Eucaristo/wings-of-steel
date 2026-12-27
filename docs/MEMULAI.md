@@ -10,6 +10,20 @@ Gunakan browser desktop dengan WebGL 2 dan akselerasi perangkat keras aktif. Kli
 - **Mau langsung mengejar kereta?** Pilih **Main → Kampanye → Bab VIII · Kursi di Jendela**. Bab VII dan VIII terbuka sejak awal. Mainkan VII dulu kalau ingin mengikuti kisah surat Rhea.
 - **Mau mengejar skor?** Pilih **Main → Medan Latihan → Kejar Tengkuk**. Coba rangkai lima tebasan sebelum kakimu menyentuh tanah.
 
+### Tingkat kesulitan kampanye
+
+Kamera awal mengikuti pengintai dari belakang. Tekan **V** untuk melihat dari matanya. Pilih kesulitan di layar kampanye sebelum berangkat. Pengaturan ini tersimpan dan tidak mengubah latihan, arena tanpa akhir, atau mode multipemain.
+
+| Pilihan | Dampak dalam pertempuran | Suplai antargelombang di Bab I–VI |
+| --- | --- | --- |
+| Cerita | Lawan lebih sedikit, gas 32% lebih hemat, serangan dan benturan lebih ringan | Pulih hingga 46 HP, dua tabung gas dan satu tombak |
+| Standar | Serangan biasa, pelindung meredam benturan | Pulih hingga 20 HP, satu tabung dan satu tombak |
+| Veteran | Tiga lawan ekstra tiap gelombang darat, serangan 24% lebih kuat, gas 12% lebih boros | Cari depot sendiri |
+
+Jika tabung terakhir hampir kosong, mendaratlah di tanah atau atap. Lepaskan kait dan berhenti sebentar di tempat aman. Pompa darurat bekerja dua detik setelah luka terakhir, hingga 42% untuk Cerita dan 24% untuk Standar. Mode Veteran tidak memiliki pompa darurat.
+
+Saat mendaki menara di Bab VI, arahkan kamera ke cincin kuningan di bawah tepi atap. Tahan **W + Q + Spasi** untuk naik dan menendang dinding hingga melewati bibir menara. Kamu juga bisa memakai kait kanan.
+
 ### Tebasan pertama
 
 Arahkan kamera ke raksasa. Tahan **Z** atau tombol tengah mouse untuk menembakkan kait ke bagian atas punggungnya. Pilih sisi dengan **A** atau **D**. Pakai **Spasi** jika ingin lintasan lebih rapat.

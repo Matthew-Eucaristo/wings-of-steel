@@ -1,3 +1,4 @@
+import { impactDamage } from '../campaign/rules.js';
 import { Vector3, MathUtils } from 'three';
 import { Escort, line, draw } from '../air/escort.js';
 import { Runner } from './runner.js';
@@ -191,6 +192,7 @@ export class Express extends Escort {
   }
   damage(amount, where) {
     const g = this.game;
+    amount = impactDamage(g, amount);
     if (g.player.dead || g.won || !this.path.hit(amount)) return;
     const remaining = this.path.integrity;
     g.engineers.districtHP = remaining;

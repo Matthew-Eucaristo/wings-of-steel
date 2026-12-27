@@ -317,7 +317,7 @@ export class BatteryLine {
   }
   // Damage is rate limited per post. It does not depend on render rate or
   // how many frames an enemy remains in the overlap.
-  advance(dt, positions, defender) {
+  advance(dt, positions, defender, incoming = 1) {
     this.warning = Math.max(0, this.warning - dt);
     let priority = null,
       rank = -Infinity,
@@ -332,7 +332,7 @@ export class BatteryLine {
       }
       post.danger = post.threat > 0;
       post.repair = post.pos.distanceToSquared(defender) < 10 * 10;
-      const damage = Math.min(5.2, post.threat * 1.7);
+      const damage = Math.min(5.2, post.threat * 1.7) * incoming;
       post.hp = THREE.MathUtils.clamp(
         post.hp + dt * ((post.repair ? (damage ? 1.12 : 6) : 0) - damage),
         0,
@@ -395,7 +395,7 @@ export class BatteryDefense extends BatteryLine {
   }
   update(g, dt) {
     if (!g.story.allowWaves() || g.player.dead || g.won) return;
-    const down = this.advance(dt, g.titans, g.player.pos);
+    const down = this.advance(dt, g.titans, g.player.pos, g.campaignRules?.injury ?? 1);
     this.sync(g.elapsed);
     for (const post of this.posts) if (!post.hp && g.cannon.mounted === post.cannon) g.cannon.dismount();
     if (down) {

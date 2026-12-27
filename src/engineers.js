@@ -446,7 +446,7 @@ export class Engineers {
     const boost = (this.moraleT > 0 ? 1.65 : 1.0) * (escort ? 1.28 : 1);
 
     if (this.pinned) {
-      this.convoyHP = Math.max(0, this.convoyHP - Math.min(3.2, threatCount * 1.05) * dt);
+      this.convoyHP = Math.max(0, this.convoyHP - Math.min(3.2, threatCount * 1.05) * (g.campaignRules?.injury ?? 1) * dt);
       if (this.alarmCD <= 0) {
         this.alarmCD = 7.5;
         g.hud.radio('ALERT: Engineer Convoy pinned by Titans! Clear the avenue or rally your squad!');
