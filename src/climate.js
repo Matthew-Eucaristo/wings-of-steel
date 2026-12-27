@@ -68,6 +68,28 @@ const presets = {
     hazeK: 0.46,
     tint: '#ffe4d4',
   },
+  aurora: {
+    elev: 23,
+    az: 225,
+    turb: 2.8,
+    ray: .68,
+    fogC: '#6687a5',
+    fogD: 0.00207,
+    sunC: '#f0d8c8',
+    sunI: 2.36,
+    hemiSky: '#8daedc',
+    hemiGnd: '#48415a',
+    hemiI: .95,
+    envI: .42,
+    exp: 1.04,
+    mood: .66,
+    lamp: 1,
+    night: .98,
+    storm: 0,
+    haze: [.112, .208, .294],
+    hazeK: .6,
+    tint: '#adc2dd',
+  },
   moon: {
     elev: 34,
     az: 310,
@@ -145,6 +167,7 @@ export function illuminate(w, preset, elapsed) {
   w.rainfall.value = cfg.rain;
   w.overcast.value = cfg.storm;
   w.moonlight.value = cfg.night;
+  w.winter.value = preset === 'aurora' ? 1 : 0;
   if (w.townMats) {
     w.townMats.roofs.roughness = 0.71 - 0.39 * cfg.wet;
     w.townMats.stones.roughness = 0.88 - 0.35 * cfg.wet;

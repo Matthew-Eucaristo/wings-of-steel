@@ -1,3 +1,4 @@
+import { polarLights, snowField } from './bell/winter.js';
 import { shelterGLSL } from './shelter.js';
 import { asset } from './assets.js';
 import * as THREE from 'three';
@@ -17,6 +18,7 @@ export function paintSky(world) {
   map.wrapS = THREE.RepeatWrapping;
   sky.uniforms.cloudMap = { value: map };
   sky.uniforms.cloudMix = { value: 0 };
+  sky.uniforms.winter = world.winter;
   sky.uniforms.storm = world.overcast;
   sky.uniforms.nightMix = world.moonlight;
   sky.uniforms.skyOffset = world.skyOffset;
@@ -25,6 +27,7 @@ export function paintSky(world) {
     `
     uniform sampler2D cloudMap;
     uniform float storm, skyTime, cloudMix, nightMix, skyOffset;
+    ${polarLights}
     float starHash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 45.164))) * 43758.5453); }
     vec3 moonSky(vec3 d, float md) {
       vec3 col=mix(vec3(.10,.14,.19),vec3(.012,.02,.045),smoothstep(-.02,.55,d.y));
@@ -54,6 +57,7 @@ export function paintSky(world) {
       float blend = cloudMix * (1.-smoothstep(.85,1.,direction.y)) * (1.-.6*smoothstep(.957,1.,cosTheta));
       vec3 dayColor=mix(retColor,skyColor,blend*.87);
       if(nightMix>0.) dayColor=mix(dayColor,moonSky(direction,cosTheta),nightMix);
+      if(winter>.5) dayColor=aurora(direction,dayColor,clouds);
       gl_FragColor=vec4(dayColor,1.);
     `,
     );
@@ -183,7 +187,14 @@ export class Weather {
     const density = [0.25, 0.62, 1][game.quality];
     this.rain.visible = world.rainfall.value > 0.003 && !game.cam.customizing;
     this.rain.geometry.setDrawRange(0, 2 * Math.floor(4600 * density));
-    this.grass.visible = game.prefs.foliage && Math.hypot(p.x, p.z) > 172 && p.y < 42;
+    const snow = world.winter.value > 0 && !game.cam.customizing;
+    if (snow) {
+      const flakes = this.snow ??= snowField(world);
+      flakes.geometry.setDrawRange(0, Math.floor(8400 * density));
+      flakes.material.uniforms.pixels.value = world.renderer.domElement.height;
+    }
+    if (this.snow) this.snow.visible = snow;
+    this.grass.visible = !snow && game.prefs.foliage && Math.hypot(p.x, p.z) > 172 && p.y < 42;
     this.grass.geometry.instanceCount = Math.floor(36000 * density);
     const light = this.grass.material.uniforms.light.value;
     light.copy(world.sun.color).multiplyScalar(world.sun.intensity * 0.18);

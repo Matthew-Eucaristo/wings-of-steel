@@ -48,6 +48,12 @@ export class Soundscape {
     this.expressLoading=true;
     for(const id of ['express','valley','pursuit'])this.load(id).catch(()=>console.warn('Unavailable game audio:',id));
   }
+  carillon() {
+    if (this.chimesLoading) return;
+    this.chimesLoading = true;
+    for (const id of ['toll', 'founder', 'carillon'])
+      this.load(id).catch(() => console.warn('Unavailable game audio:', id));
+  }
   primeForge() {
     if (this.forgeLoading || this.forgeBuffer) return;
     this.forgeLoading = true;
@@ -102,7 +108,7 @@ export class Soundscape {
       this.motor = { s, gain: gain.gain, pan: pan.pan };
       return;
     }
-    if (!['rain', 'wind', 'score', 'vigil', 'market', 'viaduct', 'pursuit'].includes(id)) {
+    if (!['rain', 'wind', 'score', 'vigil', 'market', 'viaduct', 'pursuit', 'carillon'].includes(id)) {
       this.buffers.set(id, buffer);
       this.resumeVoice(id);
       return;
@@ -163,6 +169,7 @@ export class Soundscape {
     source.connect(this.audio.out(pos, volume, 0.16, 45));
     if (duration) source.start(0, offset, duration);
     else source.start(0, offset);
+    return source;
   }
   get speaking() {
     return !!this.speaker && this.audio.voiceVol > 0;
@@ -203,11 +210,16 @@ export class Soundscape {
     const bed = this.beds;
     const r = g.engineers.dispatch;
     const chase = r?.railMode && r.track.active && g.started && !g.won && !g.player.dead && bed.has('pursuit');
+    const carillon = r?.bellMode && g.started && !g.won && !g.player.dead && !r.delivered && bed.has('carillon');
+    if (carillon && r.path !== this.toll) {
+      this.startEncounter('carillon');
+      this.toll = r.path;
+    } else if (!carillon) this.toll = null;
     if (chase && r.path !== this.chase) {
       this.startEncounter('pursuit');
       this.chase=r.path;
     } else if(!chase) this.chase=null;
-    const combat = !chase && encounterMix(g, active) && bed.has('vigil');
+    const combat = !chase && !carillon && encounterMix(g, active) && bed.has('vigil');
     if (combat !== this.combat) {
       this.combat = combat;
       if (combat) this.startEncounter();
@@ -218,7 +230,8 @@ export class Soundscape {
     const amb = g.prefs.ambience * (active ? 1 : 0.49) * (this.speaking ? 0.72 : 1);
     const city = active && g.arena === 'town' ? (1 - rain) * (1 - g.world.moonlight.value) : 0;
     bed.get('pursuit')?.setTargetAtTime(chase?music*1.21:0,t,.25);
-    bed.get('score')?.setTargetAtTime(combat || chase ? 0 : music, t, 0.22);
+    bed.get('carillon')?.setTargetAtTime(carillon ? music*1.34 : 0,t,.31);
+    bed.get('score')?.setTargetAtTime(combat || chase || carillon ? 0 : music, t, 0.22);
     bed.get('vigil')?.setTargetAtTime(combat ? music : 0, t, 0.22);
     bed.get('market')?.setTargetAtTime(city * amb * 1.38, t, 0.56);
     if (this.linePan) {

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BoxGeometry, Color, Vector3 } from 'three';
 import { Convex, boxPlanes } from '../src/collision.js';
-import { Shelter } from '../src/shelter.js';
+import { Shelter, originX, originZ } from '../src/shelter.js';
 import { address } from '../src/windows.js';
 
 function brick(x, z, color) {
@@ -12,7 +12,7 @@ function brick(x, z, color) {
 }
 const read = (s, x, z, floor = 0) => {
   const { nx, nz, data } = s.probes;
-  const i = 4 * (Math.floor((x + 512) / 4) + nx * (Math.floor((z + 512) / 4) + nz * floor));
+  const i = 4 * (Math.floor((x - originX) / 4) + nx * (Math.floor((z - originZ) / 4) + nz * floor));
   return Array.from(data.subarray(i, i + 4));
 };
 test('an occluded alley receives coloured fill below the roofs and open sky above', () => {

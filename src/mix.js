@@ -1,13 +1,17 @@
-// A 30 second repeat occurs across the second phrase of the encounter cue.
+// Second-in and bar length measured against each orchestral master.
+const bars = {
+  pursuit: [10.675, 40],
+  vigil: [22.5, 30],
+  carillon: [11.75, 64],
+};
 // Crossfade the matching bars so the opening fanfare is only heard once.
 export function wrapLoop(id, buffer, limit=Infinity) {
   const n = Math.min(buffer.length, Math.round(limit*buffer.sampleRate));
   const step = buffer.sampleRate;
-  // The Valley Line cue returns to its horn phrase exactly 40 s later.
-  const express = id === 'pursuit' && n > 51 * step;
-  const cyclic = express || id === 'vigil' && n > 53 * step;
-  const start = cyclic ? Math.round(step * (express ? 10.675 : 22.5)) : 0;
-  const end = cyclic ? start + Math.round(step * (express ? 40 : 30)) : n;
+  const [lead, span] = bars[id] ?? [0, 0];
+  const cyclic = lead > 0 && n >= Math.round(step * (lead + span));
+  const start = cyclic ? Math.round(step * lead) : 0;
+  const end = cyclic ? start + Math.round(step * span) : n;
   const fade = Math.min(Math.floor((end - start) * 0.24), Math.round(step * (cyclic ? 0.42 : 0.5)));
   for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
     const data = buffer.getChannelData(channel);

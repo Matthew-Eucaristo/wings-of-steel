@@ -1,7 +1,7 @@
 import { geology } from './textures.js';
 import * as THREE from 'three';
 import { mulberry32 } from './util.js';
-import { CITY, WATERWORKS, AIRYARD } from './field.js';
+import { CITY, WATERWORKS, AIRYARD, SPIRE } from './field.js';
 
 const { lerp, smoothstep, clamp } = THREE.MathUtils;
 const tau = Math.PI * 2;
@@ -21,7 +21,7 @@ function signal(random, count) {
 // Support function of the convex hull of all playable discs, plus room
 // for combat overshoot, the railway and the neighbouring Aster foothills.
 function limit(x, z) {
-  return Math.max(...[CITY, AIRYARD, WATERWORKS].map((s) => s.radius + s.x * x + s.z * z));
+  return Math.max(...[CITY, AIRYARD, WATERWORKS, SPIRE].map((s) => s.radius + s.x * x + s.z * z));
 }
 export function ridge(layer) {
   const random = mulberry32(32027 + layer);

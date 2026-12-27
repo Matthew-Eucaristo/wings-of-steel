@@ -1,3 +1,5 @@
+import { Spires } from './bell/district.js';
+import { frost } from './bell/winter.js';
 import { rewindBuilding } from './campaign/terrain.js';
 import { overlook } from './campaign/perch.js';
 import { StreetVisibility } from './city/visibility.js';
@@ -149,6 +151,7 @@ export class World {
     this.rainfall = {value:0};
     this.moonlight = {value:0};
     this.skyOffset = {value:.16};
+    this.winter = { value: 0 };
     this.weatherClock = 0;
     this.lampPower = { value: .28 };
     this.uniformsTime = { value: 0 };
@@ -299,6 +302,13 @@ export class World {
   }
 
   prepareArena(arena, seed) {
+    const west = arena === 'spire';
+    if (this.spires) this.spires.group.visible = west;
+    else if (west) {
+      this.spires = new Spires(this);
+      this.col.build();
+      this.shelter.bake(this.col.statics);
+    }
     const yard = arena==='airyard';
     if (this.airyard) this.airyard.group.visible = yard;
     if (!yard || this.airyard?.seed === seed) {
@@ -315,6 +325,7 @@ export class World {
   }
 
   getArenaSpawn(arena = 'town') {
+    if (arena === 'spire' && this.spires) return this.spires.spawn;
     if (arena === 'forest' && this.forestSpawn) return this.forestSpawn;
     if (arena === 'ramparts' && this.rampartsSpawn) return this.rampartsSpawn;
     if (arena === 'airyard' && this.airyard) return this.airyard.spawn;
@@ -339,6 +350,7 @@ export class World {
       }
       this.market.update(eye, this.gameRef.quality, this.viewRange);
       this.lanterns.update(eye, this.gameRef.quality);
+      if(this.spires?.group.visible) this.spires.update(eye,this.gameRef);
       this.grove.update(eye, this.gameRef);
       this.aqueduct.update(eye,this.gameRef.prefs);
     }
@@ -358,6 +370,7 @@ export class World {
     const mat = new THREE.MeshStandardMaterial({ map: t.grass.map, normalMap: t.grass.normalMap, roughness: 0.95, metalness: 0 });
     mat.normalScale.set(0.6, 0.6);
     const uniforms = {
+      winter: this.winter,
       uWet: this.wet,
       uLamp: this.lampPower,
       uCobble: { value: t.cobble.map },
@@ -377,7 +390,7 @@ export class World {
 varying vec3 vWPos;
 ${shelterGLSL}
 uniform sampler2D uSiding;
-uniform float uLamp, uWet; uniform sampler2D uRose; uniform sampler2D uCobble; uniform sampler2D uCobbleN; uniform float uTownR;
+uniform float uLamp, uWet, winter; uniform sampler2D uRose; uniform sampler2D uCobble; uniform sampler2D uCobbleN; uniform float uTownR;
 float h21(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
 float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
   return mix(mix(h21(i),h21(i+vec2(1,0)),f.x), mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x), f.y); }
@@ -441,6 +454,7 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
     cb=mix(cb,vec3(.81,.39,.046),apron*paint*max(0.,macro*1.4-.17));
     curb=max(curb,.37*apron*(1.-smoothstep(.05,.65,ruts)));
   }
+  ${frost}
   puddles *= 1.-.92*curb;
   diffuseColor.rgb *= mix(g, cb, tm) * (1.-.4*puddles);
   diffuseColor.rgb *= mix(vec3(1.),vec3(.72,.68,.62),curb);
@@ -464,6 +478,17 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
         // The lamp layout is periodic. Evaluate just the nearest fixture
         // in polar space and the nearest pair on the avenue, in constant time.
         vec2 pos=vWPos.xz;
+        if(winter>.5) {
+          vec2 court=pos+vec2(697.,0.);
+          float a=atan(court.x,court.y);
+          float b=floor(a*1.27323954+.5)*.78539816;
+          vec2 nearest=abs(vec2(dot(court,vec2(cos(b),-sin(b))),dot(court,vec2(sin(b),cos(b)))));
+          float d=abs(nearest.y-56.);
+          d=min(d,abs(nearest.y-115.));
+          vec2 foot=vec2(nearest.x-5.85,d);
+          float pool=exp(-dot(foot,foot)*.057);
+          totalEmissiveRadiance += vec3(1.,.393,.078)*pool*(.71+1.2*puddles);
+        }
         float angle=atan(pos.x,pos.y)-.13;
         float q=floor(angle/.5235987756+.5)*.5235987756+.13;
         vec2 offset=pos-32.*vec2(sin(q),cos(q));

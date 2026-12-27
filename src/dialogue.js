@@ -265,8 +265,29 @@ const express = {
   ticket: [63.03, 67.26, 'I thought she’d be asleep by the time I got here.', 'Kukira dia sudah tidur waktu aku sampai di sini.'],
   window: [67.96, 72.73, 'But there she was. Saving me the window seat.', 'Ternyata dia masih menungguku. Menyisakan kursi di jendela.'],
 };
+const toll = {
+  counting: [1.18, 4.56, 'She likes counting the bells when we get home.', 'Tiap pulang, dia suka menghitung bunyi lonceng.'],
+  eighth: [4.91, 9.37, 'There are eight towers on the hill. She counted nine.', 'Ada delapan menara di bukit. Dia menghitung sembilan.'],
+  walking: [9.76, 14.51, 'Then she took my hand and said, “Mum, that one’s walking.”', 'Dia menggenggam tanganku. “Bu, yang itu berjalan.”'],
+  aboard: [14.91, 19.73, 'There are people inside that thing. Take out the locks!', 'Ada orang di dalamnya. Hancurkan penguncinya!'],
+  brassPin: [20.14, 24.81, 'Put a hook in the brass pin. Reel it out!', 'Kaitkan kabel ke pasak kuningan. Tarik sampai lepas!'],
+  pinSpear: [25.18, 29.49, 'Or use a spear. Aim for the light.', 'Atau pakai tombak. Bidik cahayanya.'],
+  tollJump: [29.89, 33.49, 'Bell’s swinging! Get off the ground!', 'Lonceng berayun! Cepat naik!'],
+  foundYou: [33.84, 37.52, 'It’s got your range. Break away!', 'Kamu dibidik. Menghindar!'],
+  clearArm: [37.9, 41.02, 'Clear the arm! Now!', 'Jauhi lengannya! Sekarang!'],
+  pinFree: [41.37, 44.81, 'Pin’s out! Go for the cut!', 'Pasaknya lepas! Tebas sekarang!'],
+  nextTower: [45.32, 49.74, 'First tower’s down. Swing across to the other one!', 'Menara pertama runtuh. Berayun ke sebelahnya!'],
+  engineRoom: [50.02, 54.75, 'There! Between the spires. That’s the drive!', 'Itu! Di antara kedua menara. Mesin penggeraknya!'],
+  liftOff: [55.02, 59.1, 'You’re too low! Catch the updraft!', 'Terlalu rendah! Manfaatkan semburan uap!'],
+  wholeHill: [59.54, 63.23, 'The whole hill’s coming apart!', 'Seluruh bukit mulai runtuh!'],
+  bentKnee: [63.65, 67.86, 'That did it! She’s going down!', 'Berhasil! Bentengnya turun!'],
+  listenClose: [68.51, 72.99, 'When it knelt, I put my ear to the door.', 'Saat benteng itu berlutut, kudekatkan telinga ke pintunya.'],
+  codeKnock: [73.44, 78.29, 'I knocked twice. Waited. Then once more.', 'Kuketuk dua kali. Kutunggu. Lalu sekali lagi.'],
+  answerBack: [78.77, 83.18, 'Someone knocked back. And then someone else.', 'Ada yang membalas. Lalu terdengar balasan lain.'],
+  hundred: [83.95, 89.27, 'My little girl counted all the way to a hundred.', 'Putriku terus menghitung sampai seratus.'],
+};
 export const lines = new Map();
-for (const [track, entries] of Object.entries({ command, operations, veya, coach, airmail, express })) {
+for (const [track, entries] of Object.entries({ command, operations, veya, coach, airmail, express, toll })) {
   for (const [key, [start, end, en, id]] of Object.entries(entries)) {
     lines.set(key, { track, start, duration: end - start, en, id });
   }
@@ -280,6 +301,7 @@ export function subtitle(key, language) {
 
 export function voiceName(key, language) {
   switch (lines.get(key)?.track) {
+    case 'toll':
     case 'express':
     case 'airmail':
     case 'coach':
@@ -300,6 +322,14 @@ const chapters = {
   address: 'SATU SURAT TERSISA',
   dearMa: 'UNTUK IBU',
   nextTrain: 'PULANG',
+  counting: 'IX  ·  LONCENG KESEMBILAN',
+  eighth: 'BUKIT CARILLON',
+  walking: 'RHEA  ·  PILOT ORIEL',
+  aboard: 'BENTENG LONCENG',
+  listenClose: 'SETELAH DENTANG TERAKHIR',
+  codeKnock: 'PINTU BARAT',
+  answerBack: 'BALASAN',
+  hundred: 'SERATUS',
   circle:'VIII  ·  KURSI DI JENDELA',
   boots:'RHEA  ·  PILOT ORIEL',
   onRoof:'JALUR LEMBAH',

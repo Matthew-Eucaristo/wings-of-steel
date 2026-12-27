@@ -4,10 +4,10 @@
 // removing one building never removes the footprint of an adjacent structure.
 import { Irradiance } from './irradiance.js';
 import * as THREE from 'three';
-const width = 1472,
+const width = 1952,
   height = 1344,
   tileEdge = 32;
-const originX = -512,
+export const originX = -992,
   originZ = -512;
 const stride = width / tileEdge;
 const clamp = (n, upper) => Math.min(upper, Math.max(n, 0));

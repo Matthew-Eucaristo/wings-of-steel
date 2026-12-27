@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { boxPlanes, Convex, VCylinder } from '../src/collision.js';
-import { Shelter } from '../src/shelter.js';
+import { Shelter, originX, originZ } from '../src/shelter.js';
 
 const house = (x, z, yaw = 0, height = 15) => {
   const c = new Convex(new Vector3(x, height / 2, z), yaw, boxPlanes(6, height / 2, 3), 17);
@@ -11,7 +11,7 @@ const house = (x, z, yaw = 0, height = 15) => {
 };
 
 function sample(atlas, x, z) {
-  const index = ((z + 512) * atlas.texture.image.width + x + 512) * 2;
+  const index = ((z - originZ) * atlas.texture.image.width + x - originX) * 2;
   return atlas.pixels.slice(index, index + 2);
 }
 

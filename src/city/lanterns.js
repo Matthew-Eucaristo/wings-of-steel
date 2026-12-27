@@ -78,7 +78,7 @@ function post() {
   return b.geometry();
 }
 
-function glow(world) {
+function glow(world,count) {
   const material = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -106,12 +106,13 @@ function glow(world) {
         gl_FragColor=vec4(1.,.45,.098,m*falloff*.37);
       }`,
   });
-  return new T.InstancedMesh(new T.PlaneGeometry(1, 1), material, lampPositions.length);
+  return new T.InstancedMesh(new T.PlaneGeometry(1, 1), material, count);
 }
 
 export class Lanterns {
-  constructor(world) {
-    const n = lampPositions.length;
+  constructor(world, positions = lampPositions, parent = world.scene) {
+    this.regional = positions !== lampPositions;
+    const n = positions.length;
     this.world = world;
     this.frame = new T.InstancedMesh(
       post(),
@@ -139,10 +140,10 @@ export class Lanterns {
       }),
       n,
     );
-    this.halo = glow(world);
+    this.halo = glow(world,n);
     this.halo.frustumCulled = false;
     const matrix = new T.Matrix4();
-    for (const [i, [x, z, a]] of lampPositions.entries()) {
+    for (const [i, [x, z, a]] of positions.entries()) {
       matrix.makeRotationY(a).setPosition(x, 0, z);
       this.lights.push({ pos: new T.Vector3(x, 2.5, z), matrix: matrix.clone() });
       this.lens.setMatrixAt(i, matrix);
@@ -151,12 +152,12 @@ export class Lanterns {
     }
     this.frame.name = 'Gas lamps · ironwork';
     this.lens.name = 'Gas lamps · lenses';
-    world.scene.add(this.frame, this.far, this.lens, this.halo);
+    parent.add(this.frame, this.far, this.lens, this.halo);
   }
   update(eye, quality) {
     const lamp = this.world.lampPower.value;
     this.lens.material.emissiveIntensity = 0.28 + lamp * 3.7;
-    const inRange = Math.abs(eye.x) < 294 && eye.z < 538 && eye.z > -264;
+    const inRange = this.regional || Math.abs(eye.x) < 294 && eye.z < 538 && eye.z > -264;
     this.halo.visible = inRange && quality > 0 && lamp > 0.22;
     this.lens.visible = inRange;
     const detail = [29, 46, 64][quality];

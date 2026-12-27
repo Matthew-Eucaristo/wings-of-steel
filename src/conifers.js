@@ -7,7 +7,7 @@ import { mulberry32 } from './util.js';
 // Stand back from the runners on the viaduct. At this distance branch gaps
 // matter more than individual needles. Bake the crowns once, with enough
 // coverage to hold through the mip chain at panoramic view distance.
-function needles() {
+export function needles() {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 1024;
