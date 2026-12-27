@@ -13,7 +13,7 @@ Mulailah dengan **Resolusi adaptif** aktif dan **Target adaptif** 60 FPS. Nyalak
 | GPU terintegrasi | Sedang, skala 80%, FXAA, detail Seimbang. Matikan pantulan ruang layar terlebih dulu. Jika masih berat, pilih Rendah dan coba target 30 FPS. |
 | Kamera nyaman | Aktifkan Kamera stabil dan FOV tetap. Matikan guncangan serta efek laju dan lensa. Coba sudut pandang orang ketiga dengan V. |
 
-Pilihan ini adalah titik awal untuk pengujian. Kemampuan GPU, driver, beban CPU dan laju penyegaran layar menentukan hasilnya. Pada tingkat Rendah, bayangan matahari, bloom, AO, pantulan ruang layar dan kabut volumetrik nonaktif. SMAA beralih ke FXAA.
+Pilihan ini adalah titik awal untuk pengujian. Kemampuan GPU, driver, beban CPU dan laju penyegaran layar menentukan hasilnya. Pada tingkat Rendah, bayangan matahari, bloom, AO, pantulan ruang layar dan kabut volumetrik nonaktif. SMAA dan TAA beralih ke FXAA. Pilihan awal kembali saat kualitas dinaikkan.
 
 ## Istilah yang berguna saat menilai gambar
 
@@ -28,7 +28,14 @@ Pilihan ini adalah titik awal untuk pengujian. Kemampuan GPU, driver, beban CPU 
 | **HDR, bloom dan tone mapping** | Warna terang dipisahkan sebelum konversi ke layar. Beberapa tingkat resolusi menyebarkan pancaran, lalu kurva ACES Filmic dan konversi sRGB menjaga detail sorotan. | Jalur pengolahan internal memakai rentang dinamis tinggi. Output browser menggunakan sRGB. |
 | **Depth of field** atau Fokus sinematik | Kamera mengikuti wajah, surat atau kursi dalam adegan dekat Bab VII dan VIII. Kedalaman tiap piksel membatasi sampel latar agar warna di tepi subjek tidak menyebar. | Nonaktif saat bertarung, pada kualitas Rendah atau saat Kamera stabil aktif. Kabut jarak punya kontrol sendiri. |
 | **Anti-aliasing** | FXAA menghaluskan tepi dengan biaya rendah. SMAA memeriksa pola tepi untuk menjaga bentuk kabel dan siluet. | Keduanya bekerja pada bingkai saat ini. Detail yang lebih kecil dari satu piksel masih bisa berkedip saat kamera bergerak. |
+| **TAA** | Menggabungkan detail dari delapan posisi sampel secara bergiliran. Pilih opsi ini untuk atap, dedaunan dan detail kecil saat mengamati kota. | Memakai satu tekstur riwayat RGBA16F, sekitar 15,8 MiB pada 1920 × 1080. Gerak karakter, cahaya transparan dan kabel bisa meninggalkan jejak singkat. |
 | **LOD, instancing dan culling** | Derajat detail menyesuaikan jarak dan ukuran proyeksi. Geometri berulang berbagi data. Kelompok bangunan dipilih per bagian kota. Rumput berulang mengikuti posisi kamera. | Ini pendekatan WebGL 2. Nanite milik Unreal Engine menggunakan sistem geometri virtual tersendiri. |
+
+### Detail saat kamera bergerak
+
+[TAA](../src/temporal.js) menggeser proyeksi dunia kurang dari setengah piksel untuk setiap sumbu. Kedalaman pandang dan matriks kamera membawa sampel lama ke koordinat layar saat ini. Filter kubik dan pemeriksaan warna tetangga di ruang YCoCg mengurangi tepian ganda. Penajaman berjalan setelah pemetaan nada supaya tidak menumpuk di riwayat. Pembidikan, antarmuka, serta lengan dan senjata orang pertama berada di luar riwayat. Saat pindah kamera, melompat ke waktu lain dalam tayangan ulang, mengubah resolusi atau memulihkan WebGL, penggabungan dimulai lagi.
+
+Untuk membandingkan mode AA, amati angka di menara jam dengan skala tetap, butiran film dan efek kecepatan mati. Putar perlahan, lalu terbang melintasi bidang jam. TAA menjaga detail kecil lebih stabil pada kamera tenang. Saat melihat jejak pada benda bergerak, coba SMAA. [Tes proyeksi](../tests/temporal.test.mjs) memeriksa perpindahan titik dunia, pemulihan kamera, perubahan ukuran dan kegagalan render. Uji Chromium juga membaca hasil render saat hujan dengan GTAO.
 
 ## Mengapa performa bisa berbeda
 

@@ -74,8 +74,8 @@ export const controls = {
   'Steady camera · fixed FOV': 'Kamera stabil · FOV tetap',
   'Film grain': 'Butiran film',
   'Grass & particles': 'Rumput dan partikel',
-  'Low disables shadows, bloom, AO, reflections and fog. SMAA falls back to FXAA.':
-    'Mode rendah mematikan bayangan, bloom, AO, pantulan, dan kabut. SMAA beralih ke FXAA.',
+  'Low disables shadows, bloom, AO, reflections and fog. SMAA and TAA fall back to FXAA.':
+    'Mode rendah mematikan bayangan, bloom, AO, pantulan, dan kabut. SMAA dan TAA beralih ke FXAA.',
   'Resolution adapts to the target FPS and your display during combat.':
     'Saat bertempur, resolusi mengikuti target FPS dan kemampuan layar.',
   'Fixed resolution. Render scale is limited by your preset and display.':

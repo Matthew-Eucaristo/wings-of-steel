@@ -152,7 +152,8 @@ export const compositeShader = transport + /* glsl */ `
   // Ray march in camera space. Discard off-screen and missed rays:
   // the PBR sky reflection already in the scene is our fallback.
   vec2 projectUV(vec3 p) {
-    return .5 - .5 * p.xy/(p.z * vec2(invProjection[0][0], invProjection[1][1]));
+    // Include the asymmetric frustum when the world camera is jittered.
+    return .5 - .5 * (p.xy/p.z+invProjection[3].xy)/vec2(invProjection[0][0],invProjection[1][1]);
   }
   vec3 reflectWet(vec3 lit, vec3 p, float mask, float jitter) {
     vec3 world = (viewToWorld*vec4(p,1.)).xyz;
@@ -245,6 +246,7 @@ export const compositeShader = transport + /* glsl */ `
     else if(volume && -p.z>94. && -p.z<3000.)
       c=mix(c,distanceBlur(c,-p.z),smoothstep(94.,280.,-p.z));
     c = c*local.r + fogTint*(1.-local.r) + sunTint*local.g;
-    gl_FragColor = vec4(c,1.);
+    // Wet material coverage has been consumed. Store view depth for reprojection.
+    gl_FragColor = vec4(c,-p.z);
   }
 `;

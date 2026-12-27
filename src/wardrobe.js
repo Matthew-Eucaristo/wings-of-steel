@@ -126,7 +126,8 @@ export class Wardrobe {
     this.scene.add(player.model.root, player.model.cape);
     this.previousScene = post.worldPass.scene;
     post.worldPass.scene = this.scene;
-    post.air.enabled = false;
+    // The portrait stage has no world depth for reprojection.
+    post.configure(this.game.prefs, this.game.prefs.quality);
     for (const key of ['uSpeed', 'uHurt', 'uFlash', 'uImpact', 'uBlood']) post.u[key].value = 0;
     // Settle the fabric and the pose on the first visit and after a battle.
     for (let i = 0; i < 22; i++) this.update(1 / 60);

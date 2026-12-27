@@ -1,3 +1,4 @@
+import { TemporalPass } from './temporal.js';
 import { Arms } from './arms.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -17,6 +18,7 @@ const GradeShader = {
     uMotion: { value: 1 },
     uGrain: { value: 1 },
     uTime: { value: 0 },
+    uTemporal: { value: 0 },
     uSpeed: { value: 0 },
     uHurt: { value: 0 },
     uFlash: { value: 0 },
@@ -28,7 +30,7 @@ const GradeShader = {
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
   fragmentShader: `
     uniform sampler2D tDiffuse;
-    uniform float uGrain, uMotion, uTime, uSpeed, uHurt, uFlash, uImpact, uBlood, uMood;
+    uniform float uGrain, uMotion, uTemporal, uTime, uSpeed, uHurt, uFlash, uImpact, uBlood, uMood;
     uniform vec2 uRes;
     varying vec2 vUv;
     float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -54,6 +56,16 @@ const GradeShader = {
         col.b = mix(col.b, safeSample(uv - c * ca).b, 0.72);
       } else {
         col = safeSample(uv);
+      }
+      if(uTemporal>.5){
+        // Sharpen after tone mapping, so that halos never feed back into
+        // the history. Restrict excursions near a high-contrast edge.
+        vec2 d=1./uRes;
+        vec3 a=safeSample(uv-vec2(d.x,0.)),b=safeSample(uv+vec2(d.x,0.));
+        vec3 h=safeSample(uv-vec2(0.,d.y)),v=safeSample(uv+vec2(0.,d.y));
+        vec3 residual=col-(a+b+h+v)*.25;
+        float amount=.18*(1.-smoothstep(.05,.3,max(blur*16.,max(uHurt,uImpact))));
+        col=clamp(col+clamp(residual*amount,vec3(-.026),vec3(.026)),vec3(0.),vec3(1.));
       }
       float l = dot(col, vec3(0.299, 0.587, 0.114));
       vec3 coolShad = mix(vec3(0.93, 0.98, 1.06), vec3(0.84, 0.92, 1.12), uMood);
@@ -105,6 +117,8 @@ export class Post {
     }
     this.air = new AtmospherePass(camera, world);
     this.composer.addPass(this.air);
+    this.temporal = new TemporalPass(camera);
+    this.composer.addPass(this.temporal);
     // Composite first-person equipment after depth-based fog and AO. Its own
     // camera keeps hands clear of walls and stable across gameplay FOV changes.
     this.world = world;
@@ -152,7 +166,8 @@ export class Post {
       this.air.gtao.pdRenderTarget.dispose();
     }
     this.bloom.enabled = quality > 0 && bloom;
-    this.fxaa.enabled = aa === 'fxaa' || (aa === 'smaa' && quality === 0);
+    this.temporal.configure(aa === 'taa' && this.air.enabled);
+    this.fxaa.enabled = aa === 'fxaa' || (aa === 'smaa' && quality === 0) || (aa === 'taa' && !this.air.enabled);
     this.smaa.enabled = aa === 'smaa' && quality > 0;
     this.u.uMotion.value = motion && !prefs.comfort ? 1 : 0;
     this.u.uGrain.value = grain ? 1 : 0;
@@ -182,10 +197,19 @@ export class Post {
     this.lastTime=t;
     if (fp) root.visible=false;
     this.renderer.info.reset();
+    let completed = false;
     try {
       this.world.sunfield.update(this.renderer);
+      if (this.temporal.enabled) {
+        const mode = fp ? 'fp' : g.replay?.active ? 'replay' : g.story.phase;
+        this.temporal.begin(t, mode);
+      }
+      this.u.uTemporal.value = this.temporal.enabled && this.temporal.historyValid ? 1 : 0;
       this.composer.render();
+      completed = true;
+    } finally {
+      this.temporal.finish(completed);
+      root.visible = visible;
     }
-    finally { root.visible=visible; }
   }
 }

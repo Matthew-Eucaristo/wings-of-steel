@@ -16,6 +16,8 @@ Open **Tab** in Halvard and mark the bell at the centre of the map. Its dashed c
 
 Reno, Mira and Dax fly with you on ground sorties. **T** marks a target for the squad and any guns with a clear line of fire. Aim at empty sky and press **T** to rally and resupply. A gold flare and cross mark a fallen ally for 32 seconds. Face the flare within 54 metres and tap **B** or **R3** to reel the pilot back. Steer clear of buildings and keep the cable under 68 metres. You can also land beside a casualty to give first aid. **Tab** lets you pin their location.
 
+**Settings → Graphics → Anti-aliasing** offers FXAA, SMAA and TAA. For a steadier view of roof tiles, clock faces and distant foliage, try TAA at Medium or High. For fast turning or a cheaper resolve, select SMAA or FXAA. TAA has an eight-sample cycle. It gets motion from the camera and scene depth, so moving wings, characters and transparent effects may leave short trails. First-person gear and the HUD stay outside the history.
+
 The main menu opens while the district is being built. You can choose a chapter, configure graphics or read the archive straight away. Deploy displays the chapter painting until the opening shot has been submitted. **Esc** or **B** on a controller cancels deployment. Switching tabs during this transition also returns to the menu.
 
 1. Aim high and hold **Q** or **E** to grapple. Hold both for twin anchors. **Space** pulls the winches and **Shift** adds thrust. Release both hooks on the rising arc.

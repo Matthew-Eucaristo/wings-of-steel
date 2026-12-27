@@ -795,7 +795,8 @@ const lighting = await run(`(() => {
   const original = { ...g.prefs };
   const results = [];
   __fresh('training');
-  for(const [weather,quality,aa,scale] of [['storm',2,'smaa',.8],['dawn',1,'off',.8],['moon',0,'smaa',.65],['dusk',2,'fxaa',1]]) {
+  for(const [weather,quality,aa,scale] of [['storm',2,'smaa',.8],['dawn',1,'off',.8],['moon',0,'smaa',.65],
+    ['storm',2,'taa',.8],['dusk',1,'taa',1],['moon',0,'taa',.65],['dusk',2,'fxaa',1]]) {
     g.prefs.aa = aa; g.prefs.scale = scale;
     g.prefs.airDetail = weather==='dawn' ? 'native' : 'balanced';
     g.prefs.ao = weather==='storm' ? 'gtao' : weather==='dawn' ? 'off' : 'ssao';
@@ -814,7 +815,11 @@ const lighting = await run(`(() => {
       finite:r.minAvg>.035 && r.maxBlack<.3,
       rain:w.weatherFX.rain.visible===(weather==='storm'),
       smaa:g.post.smaa.enabled===(quality>0 && aa==='smaa'),
-      fxaa:g.post.fxaa.enabled===(aa==='fxaa'||(quality===0 && aa==='smaa')),
+      fxaa:g.post.fxaa.enabled===(aa==='fxaa'||(quality===0 && ['smaa','taa'].includes(aa))),
+      temporal:aa==='taa' && quality>0
+        ? g.post.temporal.enabled && g.post.temporal.u.valid.value && !g.post.temporal.active &&
+          g.post.temporal.texture?.image.width===g.renderer.domElement.width
+        : !g.post.temporal.enabled && !g.post.temporal.texture,
       scaled:g.post.composer.readBuffer.width===g.renderer.domElement.width,
       valid:g.renderer.getContext().getError()===0
     });
@@ -824,7 +829,7 @@ const lighting = await run(`(() => {
   w.applyAtmosphere('dusk');
   return results;
 })()`);
-const lightingOk = lighting.every(r=>r.air && r.gtao && r.finite && r.rain && r.smaa && r.fxaa && r.scaled && r.valid);
+const lightingOk = lighting.every(r=>r.air && r.gtao && r.finite && r.rain && r.smaa && r.fxaa && r.temporal && r.scaled && r.valid);
 failed ||= !lightingOk;
 console.log(`${lightingOk ? 'PASS' : 'FAIL'} lighting             ${JSON.stringify(lighting)}`);
 

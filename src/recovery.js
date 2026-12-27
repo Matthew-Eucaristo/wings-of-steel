@@ -13,6 +13,7 @@ function notice(title, message, retry = true) {
 // storage for these same JS objects the first time it renders them again.
 function releaseStorage(game) {
   const { post, world } = game;
+  post.temporal.release();
   const ao = post.air.gtao;
   const targets = [
     post.air.field,

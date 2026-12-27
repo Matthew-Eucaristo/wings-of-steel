@@ -146,6 +146,7 @@ export class Director {
     this.apply();
   }
   seek(at) {
+    this.g.post.temporal.invalidate();
     this.at = Math.max(this.film.start, Math.min(at, this.film.end));
     this.playing = false;
     this.ui.controls();

@@ -28,6 +28,7 @@ const options = [
       ['off', 'Off'],
       ['fxaa', 'FXAA'],
       ['smaa', 'SMAA'],
+      ['taa', 'TAA'],
     ],
   ],
   [
@@ -118,7 +119,7 @@ export function bindGraphics(game, save) {
     document.getElementById('quality-note').textContent = ui(
       game,
       prefs.quality === 0
-        ? 'Low disables shadows, bloom, AO, reflections and fog. SMAA falls back to FXAA.'
+        ? 'Low disables shadows, bloom, AO, reflections and fog. SMAA and TAA fall back to FXAA.'
         : prefs.dynamicScale
           ? 'Resolution adapts to the target FPS and your display during combat.'
           : 'Fixed resolution. Render scale is limited by your preset and display.',

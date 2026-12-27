@@ -913,6 +913,7 @@ class Game {
   }
 
   clearTransientState(damage = null) {
+    this.post.temporal.invalidate();
     showCheckpoint(this, null);
     this.countedKills = 0;
     this.engineers.dispatch?.stop();

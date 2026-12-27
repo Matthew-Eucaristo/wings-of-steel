@@ -9,7 +9,7 @@ const choices = {
   language: ['en', 'id'],
   subtitles: ['off', 'en', 'id'],
   race: ['off', 'gold', 'best'],
-  aa: ['off', 'fxaa', 'smaa'],
+  aa: ['off', 'fxaa', 'smaa', 'taa'],
   airDetail: ['balanced', 'native'],
   ao: ['off', 'ssao', 'gtao'],
   quality: [0, 1, 2],
