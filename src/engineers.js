@@ -12,6 +12,7 @@ import { steamCart } from './entities/steamCart.js';
 import { engineer, animateEngineer, reinforceWagon, convoyPhase } from './entities/crew.js';
 import * as THREE from 'three';
 import { RescueTeam, BatteryDefense } from './operations.js';
+import { Hunt } from './forest/hunt.js';
 import { SignalTowers } from './signals.js';
 import { TimeTrial, clockTime } from './trials.js';
 import { clamp, damp } from './util.js';
@@ -154,6 +155,12 @@ export class Engineers {
       mode === 'express' ? (this.express ??= new Express(this.game)) :
       mode === 'dispatch' ? (this.postRunner ??= new Dispatch(this.game)) : null;
     this.dispatch?.reset();
+    if (mode === 'hunt') {
+      if (this.lookouts) this.lookouts.open();
+      else this.lookouts = new Hunt(this.game, this.group);
+    }
+    this.hunt = mode === 'hunt' ? this.lookouts : null;
+    if (this.lookouts) this.lookouts.group.visible = false;
     if(permanent){
       this.drive??=new Windlasses(this.group);
       this.drive.reset();
@@ -216,6 +223,7 @@ export class Engineers {
   get objectiveComplete() {
     if(this.dispatch)return this.dispatch.delivered && this.dispatch.path.intact;
     if(this.winches && !this.winches.ready)return false;
+    if (this.hunt) return !this.hunt.pending;
     if(this.batteries)return !this.batteries.lost;
     if(this.rescue)return this.rescue.done;
     if (this.signals) return this.signals.done;
@@ -312,6 +320,7 @@ export class Engineers {
       this.signals.update(g);
       return;
     }
+    this.hunt?.update(dt);
     this.rescue?.update(g,dt);
     this.batteries?.update(g,dt);
     this.moraleT = Math.max(0, this.moraleT - dt);
@@ -390,6 +399,9 @@ export class Engineers {
         let bestScore=Infinity;
         for (const t of g.titans) {
           if (!t.alive || t.state === 'emerge') continue;
+          // A barrage can strand the quarry behind the tripwire. Wait
+          // for the pilot's mark while it runs the forest approach.
+          if (this.hunt?.runner(t) && !t.squadMarked) continue;
           const d = c.pos.distanceTo(t.root.position);
           if(d>220 || d<14)continue;
           const score = (t.state === 'grab' ? d*.12 : d)*(t.squadMarked?.45:1);

@@ -71,7 +71,7 @@ function card(button, art) {
 
 function ready(g, ch) {
   if (ch === STORY_CHAPTERS[0]) g.audio.samples?.southGate();
-  else if (ch === STORY_CHAPTERS[2]) g.audio.samples?.forest();
+  else if (ch === STORY_CHAPTERS[2]) g.audio.samples?.hunters();
   else if (ch.dispatch === 'bell') g.audio.samples?.carillon();
   else if (ch.dispatch === 'express') g.audio.samples?.express();
   else if (ch.dispatch) g.audio.samples?.airmail();

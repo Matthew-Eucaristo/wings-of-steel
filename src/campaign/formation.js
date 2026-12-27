@@ -32,6 +32,7 @@ export function rallyPoint(game, serial, out) {
       return out.set(clamp(goal.x * 0.79 + side * 42, -136, 136), 0, clamp(goal.z + 65, -105, 130));
     }
     case 2:
+      if (e.hunt) return e.hunt.rally(serial,wave,out);
       return out.set(clamp(p.pos.x * 0.65, -125, 125) + side * 58, 0, clamp(p.pos.z * 0.8, -242, -207));
     case 3: {
       const guns = e.batteries?.posts;

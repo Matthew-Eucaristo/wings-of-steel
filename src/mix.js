@@ -3,6 +3,7 @@ const bars = {
   pursuit: [10.675, 40],
   vigil: [22.5, 30],
   carillon: [11.75, 64],
+  venery: [39.475, 32],
 };
 // Crossfade the matching bars so the opening fanfare is only heard once.
 export function wrapLoop(id, buffer, limit=Infinity) {

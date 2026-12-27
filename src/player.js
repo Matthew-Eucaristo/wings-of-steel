@@ -278,6 +278,7 @@ export class Player {
   get attachedCount() { return (this.hooks[0].state === 'attached' ? 1 : 0) + (this.hooks[1].state === 'attached' ? 1 : 0); }
 
   anchorOf(h, out) {
+    if (h.winch?.finder) return out.copy(h.winch.point);
     if (h.joint) return out.copy(h.local).applyMatrix4(h.joint.matrixWorld);
     if (h.owner?.alive && h.owner.nape) return out.copy(h.owner.nape.c);
     return out.copy(h.target);
@@ -304,7 +305,7 @@ export class Player {
     const range = this.maxRange;
     const from = this.model.gearPos(side, _v2);
 
-    const drive=g.engineers?.winches ?? g.engineers?.dispatch?.signals;
+    const drive=g.engineers?.winches ?? g.engineers?.hunt ?? g.engineers?.dispatch?.signals;
     if(drive && !drive.ready && g.story.allowWaves()){
       const wheel=drive.acquire(from,cam.camera.position,cam.forward,g.world.col,range);
       if(wheel){

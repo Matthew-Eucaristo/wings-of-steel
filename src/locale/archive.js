@@ -23,13 +23,13 @@ export const chapters = {
   },
   ch3: {
     title: 'Hutan Para Raksasa',
-    subtitle: 'Cegat Pelempar Batu di Hutan Raksasa.',
+    subtitle: 'Bebaskan dua pengintai. Jebak Pelempar Batu di jalan hutan.',
     reward: 'Perangkat ODM Tempa Malam',
     loreTitle: 'Pohon Setinggi Sembilan Puluh Meter',
     loreDate: '15 Musim Gugur, 06.05',
     loreQuote: '“Dengan batang sebesar itu, satu ayunan saja bisa membawamu seratus meter.”',
     loreBody:
-      'Saat fajar, para pengintai melihat barisan kedua raksasa menyusup lewat hutan untuk mengepung distrik. Sekoya tua menjulang tinggi, tempat sempurna untuk menancapkan kait. Sekali ragu, habislah sudah. Sayap Empat bergerak di antara pucuk pohon untuk memburu para Petarung dan Pelari sebelum mereka mencapai tembok barat.',
+      'Menjelang fajar, sebuah batu merobohkan tiang sinyal. Elsa dan Pip ikut terseret saat memotong kabel yang terbakar. Masing-masing masih punya satu suar dan seutas kabel cadangan. Di jalan barat, Dax membentangkan sisa kabel itu di antara dua batang sekoya. Kalau Pelempar Batu kembali lewat sini, Dax ingin melihatnya tersungkur.',
   },
   ch4: {
     title: 'Benteng Terkepung',
@@ -124,7 +124,7 @@ export function sky(weather, lang) {
 export const outcomes = {
   ch1: 'Barikade kayu memberi kota ini waktu satu malam. Tiga kurir hilang di pasar.',
   ch2: 'Ketiga kurir sudah tiba di markas. Daftar nama mereka menjadi petunjuk bagi tim penyelamat.',
-  ch3: 'Pelempar Batu tumbang. Jalur sepanjang tembok barat kembali aman.',
+  ch3: 'Pip dan Elsa sudah pulang. Jalan di sepanjang tembok barat kembali aman.',
   ch4: 'Jalan sudah aman. Paling tidak satu baterai meriam masih bertahan.',
   ch5: 'Segel besi terpasang. Masih ada tiga puluh nama di daftar Veya.',
   ch6: 'Ketiga suar menyala. Tiga puluh pengungsi terakhir berhasil menyeberang.',

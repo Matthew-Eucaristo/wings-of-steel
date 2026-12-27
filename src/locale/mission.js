@@ -1,7 +1,7 @@
 import { ui } from './interface.js';
 export function objective(game, op) {
   if (!op) return '';
-  if (game.prefs?.language !== 'id') return op.objective;
+  if (game.prefs?.language !== 'id' || op === game.engineers?.hunt) return op.objective;
   if (op.delivered !== undefined) {
     const count = op.delivered + '/3 aman  ·  ';
     if (op.done) return count + 'Bersihkan sisa musuh di atap.';

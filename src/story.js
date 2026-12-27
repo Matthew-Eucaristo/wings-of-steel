@@ -70,6 +70,7 @@ export class Story {
     const g = this.game;
     g.audio.init();
     g.engineers.dispatch?.preload();
+    if (g.engineers.hunt) g.audio.samples?.hunters();
     this.wantTutorial = withTutorial = !!withTutorial && !g.engineers.dispatch;
     $('title').classList.add('hidden');
     $('deploy').classList.add('hidden');
@@ -96,7 +97,7 @@ export class Story {
     this.phase='post';
     this.t=0;
     this.cap=null;
-    this.letters=g.engineers.dispatch.movie(end);
+    this.letters=(g.engineers.hunt ?? g.engineers.dispatch).movie(end);
     this.el.bars.classList.add('on');
     this.el.skip.classList.remove('hidden');
     g.cam.override=cam=>this.letters.camera(cam,this.t);
@@ -129,9 +130,9 @@ export class Story {
     const g=this.game;
     this.t+=dt;
     this.brief.frame(this.t,dt);
-    this.captions([3.95],this.brief.captions);
+    this.captions(this.brief.cuts ?? [3.95],this.brief.captions);
     const i=g.input;
-    if(this.t<8.1 && !(this.t>.4 && (i.pressed('Space')||i.pressed('Enter')||i.mouse.lPressed)))return;
+    if(this.t<(this.brief.duration ?? 8.1) && !(this.t>.4 && (i.pressed('Space')||i.pressed('Enter')||i.mouse.lPressed||i.actionPressed('reel'))))return;
     this.reset('play');
     g.beginPlay(this.wantTutorial);
     if(this.wantTutorial)this.startTutorial();
@@ -333,7 +334,7 @@ export class Story {
     }
     const entry = chapter(STORY_CHAPTERS[g.chapterIdx],g.prefs.language);
     $('wave').textContent = g.wave ? this.waveLabel() : entry.title.toUpperCase();
-    const op = eng.rescue || eng.batteries || eng.signals;
+    const op = eng.hunt || eng.rescue || eng.batteries || eng.signals;
     if (op) $('obj').textContent = objective(g,op);
     else if (eng.winches && (eng.winches.last || eng.atGate)) eng.winches.prompt(g);
     else if (eng.atGate) $('obj').textContent = ui(g,'Protect the gate. Stay within 32 m to speed up repairs.');
@@ -349,6 +350,17 @@ export class Story {
     g.waveT = quick ? 1.5 : 2.8;
     if (g.mode === 'network') return;
     if(g.engineers.dispatch){ g.engineers.dispatch.begin(mark?.phase); return }
+    if (g.engineers.hunt) {
+      const markPoint=g.engineers.hunt.begin(mark);
+      const pos=g.player.pos;
+      g.cam.yaw=Math.atan2(markPoint.x-pos.x,markPoint.z-pos.z);
+      g.cam.pitch=Math.atan2(markPoint.y-pos.y,Math.hypot(markPoint.x-pos.x,markPoint.z-pos.z));
+      g.cam.computeAxes();
+      g.cam.camera.position.copy(pos);
+      g.cam.camera.position.y+=.55;
+      g.cam.camera.lookAt(markPoint);
+      g.cam.camera.updateMatrixWorld();
+    }
     this.refreshText();
     if (g.engineers.activeConvoy) {
       const pos = g.player.pos;

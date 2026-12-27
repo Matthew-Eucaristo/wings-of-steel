@@ -19,6 +19,7 @@ const lookAt = new Vector3();
 // speaker and any temporary performers have been released by Story.reset.
 export function briefing(game, chapter) {
   const eng = game.engineers;
+  if (chapter === 2 && eng.hunt) return eng.hunt.movie(false);
   const number = STORY_CHAPTERS[chapter].num;
   const [line, response] = dialogue[chapter];
   const captions = [

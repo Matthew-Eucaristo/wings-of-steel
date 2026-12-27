@@ -47,6 +47,14 @@ Pilihan ini adalah titik awal untuk pengujian. Kemampuan GPU, driver, beban CPU 
 - Kerapatan kabut volumetrik dan [suara satwa](../src/forest/canopy.js) mengikuti posisi kamera relatif terhadap sabuk hutan. Suara diunduh saat dibutuhkan. Hujan, malam, pertempuran dan langkah raksasa yang dekat meredam kicau burung. Serbuk sari dan kunang-kunang hanya muncul jika dedaunan aktif, kualitas minimal Sedang dan Kamera stabil mati.
 - Empat sudut pos berbagi pola lampu yang sama. Shader menilai jarak terhadap lentera terdekat untuk mewarnai permukaan dan tanah. Pengulangan pola menghemat perhitungan dua belas sumber cahaya terpisah.
 
+### Penyelamatan di kanopi
+
+[Pengunci](../src/forest/hunt.js) memakai pengait kerekan gerbang. Arah kamera menentukan calon sasaran, lalu jalur dari pinggang ke pengunci diuji terhadap geometri peta. Putusnya kabel menghentikan tarikan. Checkpoint menyimpan jarak turun Pip, posisi putaran pengunci, jumlah penyintas dan putaran roda perangkap.
+
+[Lintasan penyelamatan](../src/forest/pursuit.js) mengambil titik tumpuan dari cabang pohon di dunia permainan. Setelah jatuh bebas 0,39 detik, kabel cadangan melengkungkan lintasan pengintai ke atas cabang. Uji kaki Pelempar Batu memakai segmen antara dua posisi pergelangan kaki terhadap kedua ujung kawat. Jika ia mengitari ujung kawat, pengejaran dan serangan tetap berlanjut.
+
+[Adegan Dax](../src/forest/film.js) menghitung posisi pergelangan tangan dari posisi pipi, arah siku dan panjang kedua tulang lengan. Gerak mulut mengikuti amplitudo dialog yang diukur 24 kali per detik. Suara latar hutan, 20 dialog, siulan dan musik kejaran dimuat sesuai arena dan bab. Takarir tetap mengikuti waktu adegan jika suara belum tersedia.
+
 ## Regu udara
 
 [Pengendali lintasan](../src/physics/wingman.ts) memeriksa permukaan yang terlihat, memilih lintasan di atas atap atau di samping batang, lalu menguji dua bola tubuh setiap 42 cm atau kurang. Posisi kait ikut bergerak bersama lawan. Kabel dilepas saat tumpuan hancur atau ada penghalang di antara pilot dan kait. [Serangan regu](../src/combat/formation.js) memakai sendi yang dituju serta waktu kontak pukulan lawan.

@@ -300,8 +300,30 @@ const flight = {
   pealLine: [29.09, 31.97, 'That bell! They can hear it!', 'Lonceng itu! Mereka bisa mendengarnya!'],
   daxHome: [32.04, 34.63, 'Still here, Captain. Still here.', 'Aku masih di sini, Kapten. Masih di sini.'],
 };
+const lookout = {
+  twoFlares: [0.55, 4.12, 'Two flares. Those are our tree runners.', 'Dua suar. Itu regu pengintai kita.'],
+  snarled: [4.91, 8.66, 'Their lines are tangled. They can’t get down.', 'Kabel mereka kusut. Mereka tak bisa turun.'],
+  ifHear: [9.77, 13.45, 'Pip! If you can hear me, whistle!', 'Pip! Kalau kau bisa dengar, bersiullah!'],
+  heardYou: [15.1, 17.23, 'I hear you, kid.', 'Kudengar, Nak.'],
+  goldHitch: [18.05, 21.2, 'Hook the gold clasp. Reel it open!', 'Kaitkan kabel ke pengunci emas. Tarik sampai lepas!'],
+  freedOne: [21.84, 24.95, 'One loose. She’s got her reserve line.', 'Satu sudah bebas. Dia pakai kabel cadangan.'],
+  wrongWay: [25.94, 29.21, 'The second flare’s moving! Follow the smoke!', 'Suar kedua bergerak! Ikuti asapnya!'],
+  foundPip: [30.61, 33.03, 'There he is! Above the trail!', 'Itu dia! Di atas jalan!'],
+  pipClear: [34.06, 36.57, 'Pip’s clear! We’re all here.', 'Pip selamat! Kita lengkap.'],
+  snarePost: [38.78, 41.38, 'I’ve rigged a tripwire across the trail.', 'Kupasang kawat jebakan melintasi jalan.'],
+  pullCatch: [42.41, 45.15, 'Reel that wheel to set the trap.', 'Tarik roda itu untuk mengencangkan kawat.'],
+  standBy: [45.82, 48.93, 'The line’s tight. Stay off the road.', 'Kawatnya tegang. Jauhi jalan.'],
+  followRuts: [49.62, 53.06, 'Follow the tracks. He’ll make for the outpost.', 'Ikuti jejaknya. Dia menuju pos kita.'],
+  snared: [54.41, 56.98, 'He’s down! Hit him now!', 'Dia jatuh! Serang sekarang!'],
+  dodgedWire: [57.85, 61.26, 'He’s past the wire! Take out a leg!', 'Dia lolos! Putuskan urat kakinya!'],
+  hideBark: [62.51, 65.68, 'Incoming! Put a tree between you and him!', 'Awas! Berlindung di balik pohon!'],
+  recall: [67.94, 70.13, 'I taught him that whistle.', 'Aku yang mengajarinya bersiul.'],
+  forgot: [72.13, 74.49, 'He’d forget the way back to camp, see.', 'Dulu dia sering lupa jalan pulang ke perkemahan.'],
+  answerIt: [75.96, 78.93, 'He’d whistle once. I’d whistle back.', 'Dia bersiul sekali. Aku membalasnya.'],
+  leadWay: [79.71, 83.59, 'Today, he led the way home.', 'Hari ini, dia yang menuntun kami pulang.'],
+};
 export const lines = new Map();
-for (const [track, entries] of Object.entries({ command, operations, veya, coach, airmail, express, toll, flight })) {
+for (const [track, entries] of Object.entries({ command, operations, veya, coach, airmail, express, toll, flight, lookout })) {
   for (const [key, [start, end, en, id]] of Object.entries(entries)) {
     lines.set(key, { track, start, duration: end - start, en, id });
   }
@@ -320,6 +342,7 @@ export function voiceName(key, language) {
     case 'airmail':
     case 'coach':
       return 'RHEA';
+    case 'lookout':
     case 'flight':
     case 'operations':
       return 'DAX';
@@ -353,6 +376,14 @@ const chapters = {
   window:'KURSI DUA BELAS',
   couriers: 'BAB II · BAYANGAN MENARA JAM',
   trees: 'BAB III · HUTAN PARA RAKSASA',
+  twoFlares: 'III  ·  HUTAN PARA RAKSASA',
+  snarled: 'REGU PENGINTAI',
+  ifHear: 'DAX  ·  SAYAP EMPAT',
+  heardYou: 'BALASAN',
+  recall:'POS KANOPI',
+  forgot:'DAX  ·  SAYAP EMPAT',
+  answerIt:'SIULAN',
+  leadWay:'JALAN PULANG',
   crews: 'BAB IV · BENTENG TERKEPUNG',
   timber: 'BAB V · SEGEL BAJA',
   home: 'DISTRIK HALVARD',

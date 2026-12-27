@@ -37,6 +37,7 @@ function objective(g) {
   const e = g.engineers;
   if (e.trial?.goal && g.mode === 'training')
     return [e.trial.goal, e.trial.bladesOnly ? 'Target' : 'Next gate'];
+  if (e.hunt?.goal) return [e.hunt.goal,e.hunt.name];
   if (e.rescue?.goal) return [e.rescue.goal, e.rescue.name];
   if (e.dispatch?.bellMode) return [e.dispatch.deck, e.dispatch.id ? 'Benteng' : 'Bellwalker'];
   if (e.dispatch)

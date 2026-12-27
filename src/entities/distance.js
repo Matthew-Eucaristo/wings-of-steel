@@ -298,7 +298,7 @@ export function buildScout(m) {
     b.limb(m.sh[i], 0.275, 0.071, 0.046, jacket);
     b.limb(m.el[i], 0.26, 0.055, 0.038, jacket);
     b.limb(m.hand[i], 0.09, 0.04, 0.032, boot);
-    b.rings(
+    if (!m.sheathed) b.rings(
       m.blades[i],
       [
         [0, 0.015, 0.027, boot],

@@ -54,6 +54,7 @@ export function checkpoint(g, plan = null) {
     z: e.convoyPos.z,
     rescued: e.rescue?.delivered,
     beacons: e.signals?.lit,
+    forest: e.hunt?.snapshot(),
     guns: e.batteries?.posts.map((p) => p.hp),
     wheels: travel(e.winches),
     route: crossing(e.dispatch),
@@ -137,6 +138,9 @@ export function regroup(g, mark, elapsed, restarts) {
       wind(e.winches, mark.wheels);
       e.winches.pose(0);
     }
+  } else if (e.hunt) {
+    e.hunt.restore(mark.forest);
+    p.pos.copy(g.world.forestSpawn);
   } else if (e.rescue) {
     e.rescue.delivered = mark.rescued;
     e.rescue.wave = g.wave;

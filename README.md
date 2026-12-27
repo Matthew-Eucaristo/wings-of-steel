@@ -31,6 +31,8 @@ From phase two onward, use **Retry Phase** on the pause or defeat screen to retu
 
 ## The redwood outpost
 
+In **III · Canopy of Giants**, find Elsa’s red flare. Hold **E + Space** over the gold clasp until the ring fills. Follow Pip’s whistle to the second clasp. The wheel on the trail is optional. Reel it to bring down the charging Siege Hurler, then strike the nape. A fast pilot can intercept the Hurler first. Press **T** to call in your squad during the chase. Controllers use **RT + A** at both clasps and the wheel.
+
 In **Canopy of Giants** or a forest sortie, take off through any of the four gaps in the deck rails. Anchor to trunks or large boughs and watch for crushed grass where a giant has just passed. Follow either forest road back to the lanterns for a gas refill. **Crown Duel → Forest of Giant Trees** lets you practice against the Siege Hurler.
 
 ![Lanterns and a gas station high above the forest floor](docs/kanopi.jpg)

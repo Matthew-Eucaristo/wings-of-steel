@@ -713,7 +713,7 @@ class Game {
 
   resetObjective() {
     const chapter=STORY_CHAPTERS[this.chapterIdx];
-    const mission=chapter?.dispatch==='bell'?'bell':chapter?.dispatch==='express'?'express':chapter?.dispatch?'dispatch':chapter?.signals ? 'signals' : chapter?.rescue ? 'rescue' : chapter?.batteries ? 'batteries' : chapter?.convoy ? 'campaign' : 'endless';
+    const mission=chapter?.hunt && this.arena==='forest' ? 'hunt' : chapter?.dispatch==='bell'?'bell':chapter?.dispatch==='express'?'express':chapter?.dispatch?'dispatch':chapter?.signals ? 'signals' : chapter?.rescue ? 'rescue' : chapter?.batteries ? 'batteries' : chapter?.convoy ? 'campaign' : 'endless';
     this.engineers.reset(this.mode==='campaign' ? mission : this.mode, this.mode==='campaign' && !!chapter?.winches);
   }
 
@@ -1134,6 +1134,7 @@ class Game {
     if (this.mode === 'campaign' && !replayPlan) showCheckpoint(this, checkpoint(this,plan));
     this.wavePlan = plan;
     this.wave++;
+    this.engineers.hunt?.launch(this.wave);
     if(this.engineers.rescue){
       const run=this.engineers.rescue;
       run.wave=this.wave;
@@ -1163,9 +1164,10 @@ class Game {
     if (this.spawnBurst > 0) {
       const type = this.spawnQueue.shift();
       this.spawnBurst--;
-      const ti = new Titan(this, this.pickFarSpawnPoint(this.wavePlan?.boss === type), { type });
+      const chase = this.engineers.hunt && type === 'beast';
+      const ti = chase ? this.engineers.hunt.spawn() : new Titan(this, this.pickFarSpawnPoint(this.wavePlan?.boss === type), { type });
       this.titans.push(ti);
-      if (ti.isBoss) this.hud.radio(this.prefs.language==='id' ? ui(this,TITAN_NAMES[ti.type]).toUpperCase()+' TERDETEKSI! Tebas tengkuknya berkali-kali. Gunakan Tombak Petir dan tembakan serentak untuk menembus pertahanannya!' : `PRIORITY ALERT: ${ti.label.toUpperCase()} detected! Its nape takes several strikes — hit hard and fast, or break its guard with Thunder Spears & Focus Fire!`, 5.5);
+      if (ti.isBoss && !chase) this.hud.radio(this.prefs.language==='id' ? ui(this,TITAN_NAMES[ti.type]).toUpperCase()+' TERDETEKSI! Tebas tengkuknya berkali-kali. Gunakan Tombak Petir dan tembakan serentak untuk menembus pertahanannya!' : `PRIORITY ALERT: ${ti.label.toUpperCase()} detected! Its nape takes several strikes — hit hard and fast, or break its guard with Thunder Spears & Focus Fire!`, 5.5);
       return;
     }
     this.spawnGroupT -= dt;
@@ -1204,6 +1206,7 @@ class Game {
       }
       return;
     }
+    if (this.engineers.hunt && this.wave<3)this.engineers.hunt.prepare(this.wave+1);
     fieldResupply(this.player, this.campaignRules);
     this.engineers.districtHP = Math.min(100, this.engineers.districtHP + 8);
     this.engineers.convoyHP = Math.min(100, this.engineers.convoyHP + 15);
@@ -1587,6 +1590,7 @@ class Game {
   }
 
   computeRank() {
+    if (this.engineers.hunt) return this.engineers.hunt.rank(this.stats);
     if(this.engineers.dispatch)return this.engineers.dispatch.path.rank(this.stats.time,this.stats.bestAir||0);
     const dist = this.engineers.districtHP;
     const conv = this.engineers.convoyHP;
@@ -1597,7 +1601,11 @@ class Game {
   statsHTML() {
     const s = this.stats, m = Math.floor(s.time / 60), sec = Math.floor(s.time % 60);
     const path = this.engineers.dispatch?.path;
-    const rows = this.engineers.dispatch?.bellMode ? [
+    const woods = this.engineers.hunt;
+    const rows = woods ? [
+      ['Scouts',woods.found+'/2'], [woods.intercepted?'Intercept':'Tripwire',woods.intercepted || woods.path.sprung?'✓':'—'],
+      ['Titans',this.kills], ['Squad Kills',this.squadKills], ['Air Chain',(s.bestAir||0)+'×'], ['Time',clockTime(s.time)],
+    ] : this.engineers.dispatch?.bellMode ? [
       ['Drives', path.strikes+'/3'], ['Hill',path.integrity+'%'], ['Shelters',path.sheltered+'/8'], ['Blows stopped',path.saved], ['Time',clockTime(s.time)],
     ] : this.engineers.dispatch?.railMode ? [
       ['Titans',this.kills], ['Train',path.integrity+'%'], ['Blows stopped',path.saved],['Signals',path.signals], ['Time',clockTime(s.time)],
@@ -1616,7 +1624,7 @@ class Game {
   }
 
   victory() {
-    if(!this.engineers.signals && !this.engineers.dispatch)this.audio.dialogue.say('clear', true);
+    if(!this.engineers.signals && !this.engineers.dispatch && !(this.engineers.hunt && this.prefs.introCutscene))this.audio.dialogue.say('clear', true);
     this.won = true;
     showCheckpoint(this,null);
     if (this.engineers.mode === 'campaign') {
@@ -1633,7 +1641,7 @@ class Game {
     const next = STORY_CHAPTERS[this.chapterIdx + 1];
     const local = this.prefs.language==='id';
     document.getElementById('wintitle').textContent = local ? `BAB ${ch.num} SELESAI` : `CHAPTER ${ch.num} CLEARED`;
-    document.getElementById('windesc').textContent = local ? outcomes[ch.id] : this.engineers.dispatch?.bellMode ? 'Eight towers still sing on the hill. A hundred voices answer from the ninth.' : this.engineers.dispatch?.railMode ? 'The train is through the pass. There is still one seat left by the window.' : this.engineers.dispatch ? 'The Oriel reached the pass. Every letter made it home.' : this.engineers.winches ? 'The iron seal is in place. Veya still has thirty names on her list.' : this.chapterIdx===0 ? 'A timber barricade buys the city one night. Three couriers are missing in the market.' : this.engineers.batteries ? 'The road is clear. '+this.engineers.batteries.status : this.engineers.rescue ? 'All three couriers are back at HQ. Their list gives the rescue team a place to start.' : this.engineers.signals ? 'All three beacons are alight. The last thirty refugees made it across.' : `${ch.title} — ${ch.subtitle}`;
+    document.getElementById('windesc').textContent = local ? outcomes[ch.id] : this.engineers.hunt ? 'Pip and Elsa are home. The western road is open again.' : this.engineers.dispatch?.bellMode ? 'Eight towers still sing on the hill. A hundred voices answer from the ninth.' : this.engineers.dispatch?.railMode ? 'The train is through the pass. There is still one seat left by the window.' : this.engineers.dispatch ? 'The Oriel reached the pass. Every letter made it home.' : this.engineers.winches ? 'The iron seal is in place. Veya still has thirty names on her list.' : this.chapterIdx===0 ? 'A timber barricade buys the city one night. Three couriers are missing in the market.' : this.engineers.batteries ? 'The road is clear. '+this.engineers.batteries.status : this.engineers.rescue ? 'All three couriers are back at HQ. Their list gives the rescue team a place to start.' : this.engineers.signals ? 'All three beacons are alight. The last thirty refugees made it across.' : `${ch.title} — ${ch.subtitle}`;
     document.getElementById('winreward').textContent = firstClear ? (local ? 'HADIAH BARU · ' : 'REWARD UNLOCKED · ')+chapter(ch,this.prefs.language).unlockReward.label : '';
     document.getElementById('nextch').classList.toggle('hidden', !next);
     document.getElementById('nextch').textContent = next ? (local ? 'LANJUT · BAB ' : 'NEXT: CH. ')+next.num+' '+chapter(next,this.prefs.language).title.toUpperCase() : '';
@@ -1642,7 +1650,7 @@ class Game {
     document.getElementById('winrank').textContent = rank;
     document.getElementById('winstats').innerHTML = this.statsHTML();
     this.hud.show(false);
-    if(this.engineers.dispatch && this.prefs.introCutscene){
+    if((this.engineers.dispatch || this.engineers.hunt) && this.prefs.introCutscene){
       this.story.startPost(true);
     } else if(this.engineers.signals && this.prefs.introCutscene){
       this.story.startCrossing();
@@ -1859,7 +1867,7 @@ class Game {
         const before = this.titans.length;
         if (playing) this.updateSpawns(dt, alive);
         // updateSpawns can dequeue the last reinforcement on this same tick.
-        const waveDone = !this.engineers.dispatch?.pending && !this.engineers.signals?.pending && !this.engineers.rescue?.pending && alive === 0 && this.spawnQueue.length === 0 && this.titans.length === before;
+        const waveDone = !this.engineers.hunt?.pending && !this.engineers.dispatch?.pending && !this.engineers.signals?.pending && !this.engineers.rescue?.pending && alive === 0 && this.spawnQueue.length === 0 && this.titans.length === before;
         if (waveDone && !this._waveDone && this.wave > 0 && !this.player.dead && waves) this.onWaveCleared();
         this._waveDone = waveDone;
         if (!this.story.school) {

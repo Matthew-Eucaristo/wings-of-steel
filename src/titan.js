@@ -451,7 +451,9 @@ export class Titan {
 
     const convoyPos = g.engineers?.getThreatAttractor(pos, this.type);
     const lure = g.world.curfew?.listeners.get(this);
-    const chasePos = lure || convoyPos || p.pos;
+    const rushing = g.engineers?.hunt?.runner(this);
+    const rushPoint = rushing && g.engineers.hunt.path.steer(pos);
+    const chasePos = rushPoint || lure || convoyPos || p.pos;
     const chasingPlayer = chasePos === p.pos;
     const toT = _v2.subVectors(chasePos, pos);
     const distH = Math.hypot(toT.x, toT.z);
@@ -670,8 +672,8 @@ export class Titan {
         if (t >= 1) this.finishAttack(rand(1.4, 2.8));
       } else {
         if (this.state !== 'chase') this.setState('chase');
-        wantHeading = this.chase.aim(g.world.navigation,pos,chasePos,dt,this);
-        const baseSpd = isCrawler ? 11.2 : isSprinter ? 9.8 : abn ? 8.2 : isBoss ? 4.4 : isTank ? 2.2 : 3.3;
+        wantHeading = rushing ? Math.atan2(toT.x,toT.z) : this.chase.aim(g.world.navigation,pos,chasePos,dt,this);
+        const baseSpd = rushing ? 8.7 : isCrawler ? 11.2 : isSprinter ? 9.8 : abn ? 8.2 : isBoss ? 4.4 : isTank ? 2.2 : 3.3;
         targetSpeed = baseSpd * Math.sqrt(s) * (chasingPlayer && distH < reach * 1.25 ? 0.38 : 1);
         lean = isCrawler ? 0.82 : isSprinter ? 0.48 : abn ? 0.55 : isBoss ? 0.22 : 0.08;
         const pyRel = p.pos.y - pos.y;
@@ -681,7 +683,7 @@ export class Titan {
         for (let k = 0; k < 2; k++) if (p.hooks[k].state === 'attached' && p.hooks[k].owner === this) hookedIn = true;
         this.hookedT = hookedIn ? (this.hookedT || 0) + dt : 0;
         if (lure && distH < 4) targetSpeed = 0;
-        const tokenFree = !lure && g.activeAttackers() < 2;
+        const tokenFree = !rushing && !lure && g.activeAttackers() < 2;
         if (this.hookedT > 2.2 && clearStrike(g.world.col, this, p) && tokenFree && this.armCut[0] + this.armCut[1] < 2.4 && !attackCommitted && playerDistH < reach * 1.6) {
           this.hookedT = 0;
           const local = this.root.worldToLocal(_v.copy(p.pos));
@@ -730,7 +732,7 @@ export class Titan {
       targetSpeed = isBoss ? 17 : 20;
       lean = isBoss ? 0.6 : 0.85;
     }
-    const turnRate = isSprinter ? 2.8 : abn ? 2.2 : isBoss ? 1.25 : isTank ? 0.72 : 1.05;
+    const turnRate = rushing ? 2.32 : isSprinter ? 2.8 : abn ? 2.2 : isBoss ? 1.25 : isTank ? 0.72 : 1.05;
     const dh = Math.atan2(Math.sin(wantHeading - this.heading), Math.cos(wantHeading - this.heading));
     const maxTurn = chasingPlayer && canSee ?
       trackingRate(turnRate,playerDistH,s,p.pos.y-pos.y,this.state,dh) : turnRate;

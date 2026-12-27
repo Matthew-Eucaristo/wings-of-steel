@@ -405,7 +405,7 @@ export class HUD {
   updateObjective() {
     const g = this.game, eng = g.engineers, e = this.el, p = g.player;
     const beacon = eng.signals?.goal;
-    const op=eng.dispatch||eng.rescue || eng.batteries || eng.winches;
+    const op=eng.dispatch||eng.hunt||eng.rescue || eng.batteries || eng.winches;
     const lesson = g.story.school;
     const gate = lesson ? lesson.guide : (!eng.trial?.bladesOnly && eng.trial?.goal) || beacon || op?.goal;
     const show = (eng.activeConvoy || !!gate) && !p.dead;
@@ -592,14 +592,15 @@ export class HUD {
         ctx.lineWidth = i === eng.ringsCleared ? 3 : 1.4;
         ctx.beginPath(); ctx.arc(sx, sy, 2.8, 0, Math.PI * 2); ctx.stroke();
       }
-    } else if (eng?.rescue?.goal || eng?.batteries) {
+    } else if (eng?.hunt?.goal || eng?.rescue?.goal || eng?.batteries) {
       const icon=(at,danger)=>{
         const [x,y]=toR(at.x,at.z);
         ctx.save();ctx.translate(x,y);ctx.rotate(Math.PI/4);
         ctx.strokeStyle=danger?'#ff8059':'#ffda82';ctx.lineWidth=2;
         ctx.strokeRect(-3.8,-3.8,7.6,7.6);ctx.restore();
       };
-      if(eng.rescue)icon(eng.rescue.goal,false);
+      if(eng.hunt)icon(eng.hunt.goal,!!eng.hunt.foe?.alive);
+      else if(eng.rescue)icon(eng.rescue.goal,false);
       else for (const post of eng.batteries.posts)if(post.hp)icon(post.pos,post.danger);
     } else if (eng?.signals?.goal) {
       const at = eng.signals.goal;

@@ -45,6 +45,13 @@ export class Soundscape {
     this.forestLoading = true;
     this.load('redwood').catch(() => console.warn('Unavailable game audio: redwood'));
   }
+  hunters() {
+    this.forest();
+    if (this.canopyLoading) return;
+    this.canopyLoading = true;
+    for (const id of ['lookout', 'woodcalls', 'venery'])
+      this.load(id).catch(() => console.warn('Unavailable game audio:', id));
+  }
   disturbance(distance, height) {
     if (!this.forestLoading) return;
     const s = startle(distance, height);
@@ -126,7 +133,7 @@ export class Soundscape {
       this.motor = { s, gain: gain.gain, pan: pan.pan };
       return;
     }
-    if (!['rain', 'redwood', 'wind', 'score', 'vigil', 'market', 'viaduct', 'pursuit', 'carillon'].includes(id)) {
+    if (!['rain', 'redwood', 'venery', 'wind', 'score', 'vigil', 'market', 'viaduct', 'pursuit', 'carillon'].includes(id)) {
       this.buffers.set(id, buffer);
       this.resumeVoice(id);
       return;
@@ -237,7 +244,13 @@ export class Soundscape {
       this.startEncounter('pursuit');
       this.chase=r.path;
     } else if(!chase) this.chase=null;
-    const combat = !chase && !carillon && encounterMix(g, active) && bed.has('vigil');
+    const hunt = g.engineers.hunt;
+    const tracking = hunt && (active || g.story.active) && !g.won && !g.player.dead && bed.has('venery');
+    if (tracking && this.outing !== hunt.outing) {
+      this.startEncounter('venery');
+      this.outing = hunt.outing;
+    }
+    const combat = !tracking && !chase && !carillon && encounterMix(g, active) && bed.has('vigil');
     if (combat !== this.combat) {
       this.combat = combat;
       if (combat) this.startEncounter();
@@ -249,7 +262,9 @@ export class Soundscape {
     const city = active && g.arena === 'town' ? (1 - rain) * (1 - g.world.moonlight.value) : 0;
     bed.get('pursuit')?.setTargetAtTime(chase?music*1.21:0,t,.25);
     bed.get('carillon')?.setTargetAtTime(carillon ? music*1.34 : 0,t,.31);
-    bed.get('score')?.setTargetAtTime(combat || chase || carillon ? 0 : music, t, 0.22);
+    const chaseVolume = tracking ? (g.story.active ? .89 : g.wave >= 3 ? 1.35 : 1.1) : 0;
+    bed.get('venery')?.setTargetAtTime(chaseVolume * music, t, .26);
+    bed.get('score')?.setTargetAtTime(combat || chase || carillon || tracking ? 0 : music, t, 0.22);
     bed.get('vigil')?.setTargetAtTime(combat ? music : 0, t, 0.22);
     bed.get('market')?.setTargetAtTime(city * amb * 1.38, t, 0.56);
     if (this.linePan) {

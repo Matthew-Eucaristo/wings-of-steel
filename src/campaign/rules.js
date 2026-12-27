@@ -60,7 +60,7 @@ export function fieldResupply(p, level) {
 const counts = [
   [4, 5, 6], // Barricade
   [4, 5, 6, 4], // Couriers
-  [5, 6, 7, 5], // Redwoods
+  [3, 4, 4, 3], // Redwoods · two rescues, an ambush and a running boss
   [6, 7, 8, 6], // Batteries
   [6, 7, 8, 9, 6], // Winches
   [5, 6, 6], // Beacons

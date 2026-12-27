@@ -1,4 +1,7 @@
 export const combat = {
+  Scouts: 'Pengintai',
+  Intercept: 'Pencegatan',
+  Tripwire: 'Kawat jebakan',
   'CRYSTAL SHATTERED': 'KRISTAL PECAH',
   CRYSTAL: 'KRISTAL',
   'SPIRES!': 'KRISTAL!',

@@ -1177,6 +1177,72 @@ const canopyOK=Object.values(canopyTest).every(Boolean);
 failed ||= !canopyOK;
 console.log(`${canopyOK?'PASS':'FAIL'} forest outpost     ${JSON.stringify(canopyTest)}`);
 
+const lookout=await run(`(()=>{
+const g=window.game,w=g.world,p=g.player;
+const originalWeather=g.weather,originalView=g.cam.fp;
+const originalPrefs=structuredClone(g.prefs);g.cam.fp=false;g.prefs.introCutscene=true;
+g.prefs.language='id';g.mode='campaign';g.chapterIdx=2;g.arena='forest';g.maxWave=4;g.weather='dawn';g.startSession(true,false);g.locked=true;g.syncPause();const H=g.engineers.hunt,I=g.input;
+const advance=n=>{for(let k=0;k<n;k++){g.step(1/60);I.endFrame();if(p.dead||g.won)break}};
+const aim=at=>{const d=at.clone().sub(p.pos);g.cam.yaw=Math.atan2(d.x,d.z);g.cam.pitch=Math.atan2(d.y,Math.hypot(d.x,d.z));g.cam.computeAxes()};
+
+const flag={},pull=(post)=>{
+ let seen=false;
+ for(let j=0;j<105&&H.current===post;j++){
+   aim(H.goal);
+   if(j>3){I.mouse.r=true;I.keys.add(g.prefs.binds.reel)}
+   advance(1);
+   if(p.hooks.some(h=>h.winch===post))seen=true;
+ }
+ I.clear();
+ return seen&&post.travel===1;
+};
+const clear=()=>{g.spawnQueue.length=0;for(const t of g.titans)t.dispose();g.titans=[]};
+const standby=()=>{p.pos.copy(w.forestSpawn);p.vel.setScalar(0);advance(42)};
+const next=()=>{g.waveT=.001;advance(1);clear();};
+try {
+ g.story.t=10.72;advance(3);
+ flag.intro=g.story.brief?.focus>0&&g.story.cap?.[3]==='ifHear'&&H.film.dax.root.visible;
+ I.edge.add('Space');advance(1);
+ flag.released=g.started&&!H.film.dax.root.visible&&H.group.visible&&H.current===H.pair[0].post;
+ advance(47);g.spawnWave();clear();advance(17);
+ flag.required=H.pending&&!g._waveDone&&document.getElementById('obj').textContent.includes('Elsa');
+ flag.elsa=pull(H.pair[0].post)&&H.found===1;
+ advance(2);
+ flag.ahead=!!H.current&&H.current===H.pair[1].post&&H.stage===2;
+ next();standby();
+ flag.pip=pull(H.pair[1].post)&&H.found===2;
+ advance(2);next();standby();
+ flag.wheel=pull(H.trap.post)&&H.path.armed;
+ advance(4);g.waveT=.001;advance(1);
+ flag.mark=g.checkpoint?.phase===4&&g.checkpoint?.forest?.found===2;
+ if(flag.mark)g.restart(g.checkpoint);
+ g.locked=true;g.syncPause();
+ advance(3);
+ flag.restore=H.found===2&&H.path.armed&&H.pair.every(m=>m.actor.root.visible&&m.pos.distanceTo(m.landing)<.03);
+ p.invuln=40;g.spawnQueue.length=0;g.squad.reset(false);
+ let volley=false;
+ for(let j=0;j<1200&&H.rush;j++){
+   advance(1);volley ||= g.boulders.length>0;
+ }
+ flag.chase=volley&&H.path.sprung&&H.foe?.state==='kneel'&&g.stats.snared===1;
+ clear();
+ advance(2);
+ flag.home=false;
+ if(g.story.phase==='post'){
+   g.story.t=9.31;g.step(1/60);I.endFrame();
+   flag.home=H.film.dax.root.visible&&H.pair.every(m=>m.actor.root.visible&&m.actor.pelvis.visible&&!m.actor.distanceMesh.visible);
+   I.edge.add('Space');g.step(1/60);I.endFrame();
+ }
+ flag.done=g.won&&!g.story.active&&!g.cam.override&&!H.film.dax.root.visible;
+ return flag;
+} finally {
+ g.returnToMenu();g.weather=originalWeather;g.cam.fp=originalView;Object.assign(g.prefs,originalPrefs);g.chapterIdx=0;
+}
+})()`);
+const whistleOK=Object.values(lookout).every(Boolean);
+failed ||= !whistleOK;
+console.log(`${whistleOK?'PASS':'FAIL'} canopy rescue      ${JSON.stringify(lookout)}`);
+
 const gates = await run(`(()=>{
  const g=window.game,p=g.player,down=g.input.keys,I=g.input;
  g.mode='campaign';g.arena='town';g.chapterIdx=4;g.maxWave=5;

@@ -158,6 +158,7 @@ export class PlayerModel {
     this.scene = scene;
     this.lightweight = !!opts.lightweight;
     this.performer = !!opts.performer;
+    this.sheathed = !!opts.sheathed;
     const M = getBaseMats();
 
     this.skinMat = new THREE.MeshStandardMaterial({ color: '#e4bca0', roughness: 0.56 });
@@ -624,6 +625,19 @@ export class PlayerModel {
       pose(this.el[0],'x',-1.64);
       pose(this.sh[1],'x',-.71);
       pose(this.el[1],'x',-.35);
+    }
+    if (st.suspended) {
+      const pull=Math.sin(st.call*3.4);
+      this.spine.rotation.set(-.083,.15,-.085);
+      this.head.rotation.set(-.16+.095*pull,.22*Math.cos(st.call),.05);
+      this.sh[0].rotation.set(-1.37-.17*pull,0,-.97);
+      this.el[0].rotation.x=-.73+.22*pull;
+      this.sh[1].rotation.set(-2.28+.16*pull,0,.27);
+      this.el[1].rotation.x=-1.16;
+      this.th[0].rotation.x=-.25+.14*pull;
+      this.kn[0].rotation.x=.71;
+      this.th[1].rotation.x=-.91-.18*pull;
+      this.kn[1].rotation.x=1.36;
     }
     r.updateMatrixWorld(true);
     if (st.contact?.weight && !st.fp) this.cutIK.solve(this,st.contact);

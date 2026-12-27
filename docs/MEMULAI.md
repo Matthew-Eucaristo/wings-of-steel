@@ -70,6 +70,12 @@ Rekan yang kamu selamatkan kembali dengan 85 HP. Jika waktunya habis, petugas me
 
 Mulai dari dek setinggi 26,7 meter. Empat jalur bertanda garis emas terbuka di tengah pagar. Arahkan satu kabel ke batang di depan dan agak ke samping, lalu lepaskan saat ayunan mulai naik. Ranting kecil bisa dilewati. Cabang utama bisa dipakai sebagai tumpuan.
 
+Di Bab III, cari suar merah Elsa. Arahkan bidikan ke pengunci emas tepat di atas kepalanya. Tahan **E + Spasi** sampai lingkaran hijau penuh. Di stik, tahan **RT + A**. Kabel cadangannya akan membawanya ke cabang terdekat. Dengarkan siulan Pip dan ikuti asapnya. Pengunci kedua ikut turun bersama Pip. Kalau batang pohon menghalangi kabel, geser ke samping dan lanjutkan tarikan.
+
+Di fase ketiga ada roda emas di tepi jalan. Putar dengan cara yang sama untuk menegangkan kawat. Di fase terakhir, jaga jarak dari jalur lemparan batu dan perhatikan kaki Pelempar Batu. Begitu dia tersandung, kaitkan kabel ke bahunya dan tebas tengkuknya. Jebakan ini opsional. Kamu juga bisa mencegatnya di awal atau memotong urat kakinya jika ia lolos. **T** memanggil bantuan regu saat pengejaran.
+
+Menjatuhkan Pelempar Batu dengan kawat atau mencegatnya lebih awal memberi bonus yang sama. Jika ia lolos, rangkaian serangan udara dan penyelesaian cepat masih bisa menghasilkan peringkat S. Waktu percobaan sebelumnya tetap dihitung kalau kamu mengulang fase.
+
 Dua jalur tanah bertemu di bawah pos. Tekukannya membantu saat memburu target yang menghilang di balik pohon. Perhatikan rumput rebah dan bekas telapak kaki yang memudar setelah sekitar delapan detik. Untuk pulang malam hari, cari tiga tingkat lentera dan lingkaran hijau di dek. Isi perbekalan di dekat tabung biru.
 
 ![Tabung gas dan peti perbekalan diterangi lentera dek](kanopi.jpg)
@@ -141,7 +147,7 @@ Klik sekali di halaman untuk mengaktifkan suara. Tekan tombol stik agar browser 
 | --- | --- | --- |
 | I · Tembok Halvard Jebol | Kawal zeni agar mereka bisa mendirikan barikade. | Jubah Merah Garnisun |
 | II · Bayangan Menara Jam | Lewati lingkaran kurir lalu lingkaran markas. Ulangi sampai tiga orang selamat. | Kacamata Badai Penerbang |
-| III · Hutan Para Raksasa | Cegat Pelempar Batu di antara pohon raksasa. | Perangkat ODM Tempa Malam |
+| III · Hutan Para Raksasa | Bebaskan Elsa dan Pip. Cegat Pelempar Batu di jalur sekoya. | Perangkat ODM Tempa Malam |
 | IV · Benteng Terkepung | Pertahankan sedikitnya satu baterai meriam dan kalahkan Penjaga Tempa. | Paduan Emas Surya |
 | V · Segel Baja | Tarik dua kerekan gerbang dan hentikan Sang Penguasa. | Lencana Sayap Emas Komandan |
 | VI · Cahaya yang Kita Janjikan | Nyalakan tiga suar dari atas atap dan amankan jalur pengungsi. | Jubah Penjaga Suar |

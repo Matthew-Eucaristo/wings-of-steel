@@ -291,6 +291,9 @@ export class Squad {
     for (let i = 0; i < g.titans.length; i++) {
       const t = g.titans[i];
       if (!t.alive || t.state === 'emerge') continue;
+      // Escort the pilot past the snare. Only an explicit focus order
+      // overrides the ambush and sends a wingman up the road.
+      if (g.engineers?.hunt?.runner(t)) continue;
       const d = t.root.position.distanceTo(refPos);
       if (d > 210) continue;
       let mult = 1;
