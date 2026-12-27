@@ -130,7 +130,8 @@ function meadow(random, time, wet) {
         float r = length(xz);
         bool outer = distance(xz,vec2(0.,604.)) < 230. && xz.y>401.;
         vec2 yard=xz-vec2(665.,0.);
-        bool verge=length(yard)>167.&&length(yard)<262.&&abs(yard.x)>26.;
+        float depotR=length(yard);
+        bool verge=depotR>167. && depotR<426. && (abs(yard.x)>26.||depotR>227.);
         outer=outer||verge;
         bool pool = (abs(xz.y-578.)<11. && abs(xz.x)<42.) || (abs(xz.x+112.)<9. && abs(xz.y-668.)<51.) || length(xz-vec2(64.,701.))<42.;
         if((!outer && (r<213. || r>375. || (xz.y>0. && abs(xz.x)<14.))) || (outer && pool)){
@@ -140,7 +141,7 @@ function meadow(random, time, wet) {
         vec2 shade = textureLod(uShelter,shelterUV(xz),0.).rg;
         vec2 aq = xz - vec2(0.,604.);
         float road = min(abs(length(aq)-115.),min(abs(aq.y+31.),abs(aq.x-5.+sin(aq.y*.03)*9.)));
-        float wear = outer ? smoothstep(1.65,5.1,road) : 1.;
+        float wear = verge ? smoothstep(.8,4.2,abs(abs(depotR-324.)-13.4)) : outer ? smoothstep(1.65,5.1,road) : 1.;
         float gust = sin(xz.x*.35)*cos(xz.y*.62);
         if(shade.g>.01 || wear<.01){
           gl_Position=vec4(2.,2.,2.,1.);
@@ -156,6 +157,7 @@ function meadow(random, time, wet) {
         vec3 tip = mix(vec3(.097,.35,.032),vec3(.22,.44,.08),seed.w+gust*.43);
         tint = mix(vec3(.032,.089,.012),tip,position.y)*light*vec3(.85,1.18,1.)*slope*(.69+gust*.2+seed.w*.3);
         tint *= 1.-.76*shade.r;
+        if(verge)tint*=.65+.35*smoothstep(1.,16.,abs(depotR-324.));
         gl_Position=projectionMatrix*viewMatrix*vec4(p+vec3(xz.x,0.,xz.y),1.);
       }`,
     fragmentShader: `varying vec3 tint; void main(){gl_FragColor=vec4(tint,1.);}`,

@@ -1,7 +1,7 @@
 import { Letters } from './letters.js';
 import { Vector3, MathUtils } from 'three';
 import { formatKey } from '../util.js';
-import { Ribbon } from '../particles.js';
+
 import { clearLine } from '../physics/orbit.ts';
 import { Packet } from './packet.js';
 import { Kite } from './kite.js';
@@ -12,34 +12,13 @@ const probe = v(),
   ankle = v();
 const $ = (key) => document.getElementById(key);
 
-function line(g, color, steel = false) {
-  const mesh = new Ribbon(g.scene, 10, {
-    color,
-    color2: 0xfff9b5,
-    steel,
-    opacity: 1,
-    additive: !steel,
-    fog: g.scene.fog,
-  });
-  mesh.points = Array.from({ length: 10 }, () => v());
-  mesh.mesh.visible = false;
-  return mesh;
-}
-function draw(r, g, a, b, width, bend = 0, alpha = 1) {
-  r.mesh.visible = true;
-  for (let i = 0; i < r.points.length; i++) {
-    const u = i / (r.points.length - 1);
-    const p = r.points[i].lerpVectors(a, b, u);
-    p.y += bend * 4 * u * (1 - u);
-  }
-  r.set(r.points, g.cam.camera.position, width, alpha);
-}
+import { Escort, line, draw } from './escort.js';
 
 // One reusable hull. Only the current two flight leads, the reel and the
 // active board are consulted during the simulation. Reset unindexes the hull.
-export class Dispatch {
+export class Dispatch extends Escort {
   constructor(g) {
-    this.game = g;
+    super(g);
     this.startZ = F.start;
     this.endZ = F.end;
     this.ship = new Packet(g.world.airyard);
@@ -48,7 +27,7 @@ export class Dispatch {
     this.hoist = v();
   }
   reset() {
-    this.game.audio.samples?.airmail?.();
+    this.preload();
     this.path = new Passage();
     this.kites = [];
     this.returning = false;
@@ -71,13 +50,13 @@ export class Dispatch {
     this.kites = [];
   }
   movie(end) {
-    this.letters ??= new Letters(this.game);
+    this.letters ??= this.game.engineers.aviator ??= new Letters(this.game);
     this.letters.begin(end);
     return this.letters;
   }
-  get id() {
-    return this.game.prefs.language === 'id';
-  }
+  get deck() {return this.ship.deck}
+  get progress() {return (this.path.origin.z-this.startZ)/(this.endZ-this.startZ)}
+  preload() {this.game.audio.samples?.airmail?.()}
   get goal() {
     if (!this.path.phase || this.game.won || (this.returning && this.onDeck)) return null;
     const p = this.game.player;
@@ -131,12 +110,6 @@ export class Dispatch {
   get incoming() {
     return this.game.boulders.some((b) => b.source?.flight && !b.returned);
   }
-  say(key, priority = false) {
-    if (this.announced.has(key)) return;
-    const voice = this.game.audio.dialogue;
-    voice.say(key, priority);
-    if (voice.key === key) this.announced.add(key);
-  }
   warn() {
     if (!this.announced.has('redTrace')) this.say('redTrace');
     else this.say('spar');
@@ -152,20 +125,6 @@ export class Dispatch {
     p.platform = this.ship.root;
     g.cam.target.copy(p.pos);
     p.animate(0);
-  }
-  begin() {
-    const g = this.game;
-    this.delivered = false;
-    this.placePilot();
-    this.launch(1);
-    const a = this.target.nape.c,
-      p = g.player.pos;
-    g.cam.yaw = Math.atan2(a.x - p.x, a.z - p.z);
-    g.cam.pitch = Math.atan2(a.y - p.y, Math.hypot(a.x - p.x, a.z - p.z));
-    g.cam.computeAxes();
-    g.cam.target.copy(p);
-    g.waveT = 1.7;
-    g._waveDone = false;
   }
   waveLabel() {
     $('wave').textContent = (this.id ? 'POS UDARA' : 'AIR MAIL') + '   ·   ' + this.game.wave + ' / ' + SORTIES.length;
@@ -263,23 +222,6 @@ export class Dispatch {
   get onDeck() {
     const p = this.game.player;
     return p.grounded && p.platform === this.ship.root && p.pos.y >= this.ship.deck.y;
-  }
-  supply() {
-    const p = this.game.player;
-    if (this.supplyT <= 0) {
-      const needed = p.gas < 90 || p.blade < 93 || p.hp < 94 || p.spears < p.maxSpears;
-      p.gas = 100;
-      p.gasCylinders = p.maxCylinders;
-      p.blade = 100;
-      p.bladeSets = Math.max(p.bladeSets, 3);
-      p.spears = p.maxSpears;
-      p.pistols.reserveMags = Math.max(5, p.pistols.reserveMags);
-      p.hp = Math.min(100, p.hp + 25);
-      p.treat();
-      p.gasReload = 0;
-      this.supplyT = 3.25;
-      if (needed) this.game.audio.positive?.();
-    }
   }
   before(dt) {
     const g = this.game,

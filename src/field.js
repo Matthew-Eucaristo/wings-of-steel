@@ -12,7 +12,9 @@ export const SIGNAL_ROOFS = [
 export const CITY = Object.freeze({ x: 0, z: 0, radius: 386 });
 export const WATERWORKS = Object.freeze({ x: 0, z: 604, radius: 199 });
 export const AIRYARD = Object.freeze({ x: 665, z: 0, radius: 232 });
+export const RAILWAY = Object.freeze({ ...AIRYARD, radius: 375 });
 export function sector(arena) {
+  if (arena === 'rail') return RAILWAY;
   if (arena === 'airyard') return AIRYARD;
   return arena === 'aqueduct' ? WATERWORKS : CITY;
 }

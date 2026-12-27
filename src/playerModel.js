@@ -105,6 +105,7 @@ export const APPEARANCE_PRESETS = {
   bladeAuras: [
     { id: '#7ac8ff', label: 'Cold Steel', trail2: '#bfe8ff' },
     { id: '#ffcc55', label: 'Solar Gold', trail2: '#fff0b8', unlockKey: 'bladeAura:#ffcc55' },
+    { id: '#5ef6ea', label: 'Valley Ice', trail2: '#ddfff9', unlockKey: 'bladeAura:#5ef6ea' },
     { id: '#ff5242', label: 'Crimson Edge', trail2: '#ffb0a0' },
     { id: '#58ff9a', label: 'Emerald Glint', trail2: '#c4ffe0' },
     { id: '#c8a0ff', label: 'Violet Flash', trail2: '#ebd8ff' },
@@ -134,7 +135,7 @@ export const DEFAULT_APPEARANCE = {
   crest: 'survey',
 };
 
-function headLatheGeo() {
+export function headLatheGeo() {
   const pts = [
     new THREE.Vector2(0.001, -0.008),
     new THREE.Vector2(0.036, 0.002),

@@ -71,6 +71,15 @@ export const chapters = {
     loreBody:
       'Kereta penyelamat meninggalkan Aster menjelang tengah hari. Baru saat Rhea kembali menyapu peron, ia melihat kantong surat di bawah bangku. Sinar terakhir hari itu memantul di kuningan kapal pos kecil berwarna biru. Oriel harus melewati tiga tiang tambat sebelum mencapai celah pegunungan. Sesuatu yang bersayap berputar-putar di atas tiang pertama.',
   },
+  ch8: {
+    title: 'Kursi di Jendela',
+    subtitle: 'Kawal kereta lembah. Tebas raksasa yang berlari di sisi rel.',
+    reward: 'Pedang Es Lembah',
+    loreTitle: 'Dua Siulan',
+    loreDate: '18 Musim Gugur, 05.44',
+    loreQuote: '“Aku hafal ketukannya. Dua kali, lalu sekali lagi.”',
+    loreBody: 'Baru saja fajar menyingsing, Rhea sudah tiga kali mengeluarkan tiket dari saku mantelnya. Ia memeriksa lagi nomornya. Gerbong enam. Kursi dua belas. Kereta masih mengitari lembah, membakar persediaan batu bara musim dingin sambil menunggu sinyal untuk melintasi celah gunung. Dari atap kantor pos, Rhea melihat wajah mungil di balik jendela. Lalu ia melihat siapa yang berlari di samping kereta.',
+  },
 };
 const places = {
   town: ['Distrik Halvard', 'Lorong sempit, menara jam, dan atap yang bisa runtuh.'],
@@ -106,6 +115,7 @@ export const outcomes = {
   ch4: 'Jalan sudah aman. Paling tidak satu baterai meriam masih bertahan.',
   ch5: 'Segel besi terpasang. Masih ada tiga puluh nama di daftar Veya.',
   ch6: 'Ketiga suar menyala. Tiga puluh pengungsi terakhir berhasil menyeberang.',
+  ch8: 'Kereta berhasil melewati celah. Masih ada satu kursi kosong di sisi jendela.',
   ch7: 'Oriel tiba di celah pegunungan. Semua surat sampai ke rumah.',
 };
 export const falls = {
@@ -114,6 +124,7 @@ export const falls = {
   swat: 'Kamu terkena serangan raksasa.',
   convoy: 'Konvoi zeni hancur sebelum sempat menutup Gerbang Selatan.',
   batteries: 'Kedua regu meriam di Gerbang Selatan telah tumbang.',
+  train: 'Kereta penyelamat terhenti di jembatan.',
   airship: 'Oriel jatuh di atas Aster.',
   district: 'Distrik Halvard jatuh ke tangan para raksasa.',
 };
@@ -126,6 +137,8 @@ export const tactics = {
     `Rem dengan ${k('back')} + ${k('boost')} sebelum menabrak. Tekan ${k('reel')} tepat saat menyentuh dinding untuk menolak tanpa terluka.`,
   convoy: (k) =>
     `Raksasa dalam radius 20 m menghentikan konvoi. Tandai yang terdekat dengan ${k('command')} agar regu dan meriam menyerang selagi kamu mengincar tengkuknya.`,
+  train: (k) =>
+    `Potong lengan yang terangkat atau tebas tengkuknya dengan ${k('orbit')} dan klik kiri. Tekan ${k('interact')} untuk kembali ke atap.`,
   airship: (k) =>
     `Potong sayap lawan saat garis merah muncul. Tekan ${k('interact')} di udara terbuka untuk kembali ke geladak.`,
   batteries: (k) =>

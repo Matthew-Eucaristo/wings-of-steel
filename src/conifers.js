@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { foothillHaze } from './horizon.js';
+import { RAILWAY } from './field.js';
 import { mulberry32 } from './util.js';
 
-// The belt is outside the hard flight limit. At this distance branch gaps
+// Stand back from the runners on the viaduct. At this distance branch gaps
 // matter more than individual needles. Bake the crowns once, with enough
 // coverage to hold through the mip chain at panoramic view distance.
 function needles() {
@@ -75,7 +76,7 @@ export function pineBelt(radius, hills) {
   });
   const geometry = mergeGeometries(cards);
   for (const g of cards) g.dispose();
-  const ring = 1344;
+  const ring = 2192;
   const count = ring + (hills ? 2380 : 0);
   foothillHaze(mat, false);
   const mesh = new THREE.InstancedMesh(geometry, mat, count);
@@ -85,7 +86,8 @@ export function pineBelt(radius, hills) {
     tint = new THREE.Color();
   for (let i = 0; i < ring; i++) {
     const a = ((i + rng()) * Math.PI * 2) / ring;
-    const d = radius - 30 + rng() * 19 + Math.sin(a * 14) * 7;
+    const d = i%3 ? radius - 57 + rng() * 16 + Math.sin(a * 14) * 5
+      : radius + 65 + rng()*30+Math.sin(a*11)*6;
     const s = 0.47 + rng() * 0.75;
     m.makeRotationY(a + rng() * 2).scale(v.set(s, s * (0.71 + rng() * 0.54), s));
     m.setPosition(Math.sin(a) * d, 0, Math.cos(a) * d);
@@ -143,13 +145,15 @@ export function foothills(radius) {
     peak = new THREE.Color('#57556a');
   for (let i = 0; i < n; i++) {
     const a = (i * 2 * Math.PI) / n;
-    const far = 338 + Math.sin(3 * a) * 63 + Math.cos(7 * a) * 56;
+    const far = 266 + Math.sin(3 * a) * 63 + Math.cos(7 * a) * 56;
+    // Keep the first slope outside even the 44 m flight overshoot.
+    const base=Math.max(radius+15,RAILWAY.radius+48);
     // Leave a sight line west to the towers of Halvard and the aqueduct.
     const visible = THREE.MathUtils.smoothstep(Math.sin(a), -0.44, 0.02);
     const stones = rng();
     for (let j = 0; j <= layers; j++) {
       const k = j / layers;
-      const d = radius + 15 + k * far;
+      const d = base + k * far;
       const x = d * Math.sin(a),
         z = d * Math.cos(a);
       const crest = Math.sin(Math.pow(k, 1.05 + Math.sin(a * 2) * 0.32) * Math.PI);

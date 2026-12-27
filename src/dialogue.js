@@ -247,8 +247,26 @@ const airmail = {
   ],
   nextTrain: [66.58, 70.25, 'Well. I’ll have to catch the next one.', 'Yah, aku harus naik kereta berikutnya.'],
 };
+const express = {
+  circle: [0.19, 4.24, 'The rescue train. It’s been circling the valley all night.', 'Kereta penyelamat. Semalaman kereta itu mengitari lembah.'],
+  boots: [4.69, 8.81, 'So I put my boots on, and I caught it.', 'Jadi kupakai sepatu botku dan kukejar keretanya.'],
+  onRoof: [9.26, 13.35, 'Look up. They’re coming for the engine!', 'Lihat ke atas! Mereka mengincar lokomotif!'],
+  east: [13.81, 18.05, 'Swing out over the edge. Take the one on the right!', 'Berayunlah ke luar. Habisi yang di kanan!'],
+  fist: [18.51, 22.31, 'That arm! Cut it before he hits the train!', 'Lengan itu! Potong sebelum dia menghantam kereta!'],
+  rush: [22.83, 26.51, 'Two of them! One on either side!', 'Ada dua! Di kiri dan kanan!'],
+  lastCar: [27.0, 30.79, 'Watch the last car. There are people in there!', 'Awas gerbong terakhir! Ada orang di dalamnya!'],
+  wire: [31.33, 35.23, 'Use the rescue cable. I’ll pull you back up.', 'Pakai kabel penyelamat. Kutarik kau ke atas.'],
+  breakfast: [35.75, 39.38, 'Good. Catch your breath while you can.', 'Bagus. Tarik napas dulu selagi sempat.'],
+  warden: [39.96, 44.23, 'Oh, that one’s huge. He’s wearing iron!', 'Besar sekali. Dia pakai zirah besi!'],
+  bell: [44.83, 48.59, 'Hit the plate. Then turn back and hit him again!', 'Hantam pelatnya. Lalu berbalik dan serang lagi!'],
+  bent: [49.19, 53.12, 'We’re losing steam! We can’t take another hit!', 'Tekanan uap turun! Sekali lagi kena, kita tamat!'],
+  clearLine: [53.66, 57.6, 'The line is clear! Get back on board!', 'Jalur aman! Kembali ke kereta!'],
+  whistle: [58.17, 62.45, 'Hear that? Two whistles. We’re through the pass.', 'Dengar? Dua siulan. Kita sudah melewati celah.'],
+  ticket: [63.03, 67.26, 'I thought she’d be asleep by the time I got here.', 'Kukira dia sudah tidur waktu aku sampai di sini.'],
+  window: [67.96, 72.73, 'But there she was. Saving me the window seat.', 'Ternyata dia masih menungguku. Menyisakan kursi di jendela.'],
+};
 export const lines = new Map();
-for (const [track, entries] of Object.entries({ command, operations, veya, coach, airmail })) {
+for (const [track, entries] of Object.entries({ command, operations, veya, coach, airmail, express })) {
   for (const [key, [start, end, en, id]] of Object.entries(entries)) {
     lines.set(key, { track, start, duration: end - start, en, id });
   }
@@ -262,6 +280,7 @@ export function subtitle(key, language) {
 
 export function voiceName(key, language) {
   switch (lines.get(key)?.track) {
+    case 'express':
     case 'airmail':
     case 'coach':
       return 'RHEA';
@@ -281,6 +300,12 @@ const chapters = {
   address: 'SATU SURAT TERSISA',
   dearMa: 'UNTUK IBU',
   nextTrain: 'PULANG',
+  circle:'VIII  ·  KURSI DI JENDELA',
+  boots:'RHEA  ·  PILOT ORIEL',
+  onRoof:'JALUR LEMBAH',
+  whistle:'DUA SIULAN',
+  ticket:'GERBONG ENAM',
+  window:'KURSI DUA BELAS',
   couriers: 'BAB II · BAYANGAN MENARA JAM',
   trees: 'BAB III · HUTAN PARA RAKSASA',
   crews: 'BAB IV · BENTENG TERKEPUNG',

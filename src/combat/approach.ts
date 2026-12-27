@@ -1,9 +1,12 @@
 // An execution marker is a promise that the flight time covers the gap.
 // The harness supplies travel. Damage still depends on momentum on entry.
 import type { Vector3 } from 'three';
+import { CLOSE, edgeRange } from './contact.ts';
 
 type Target = {
+  s: number;
   nape: { c: Vector3; r: number };
+  runner?: { velocity: Vector3 };
   heading: number;
   speed: number;
 };
@@ -30,6 +33,16 @@ export function lungeReach(
   bonus: number,
   limit: number,
 ) {
+  // A trackside runner can outrun a ground-relative strike. The two
+  // bodies share the carrier velocity during the lunge. This is the same
+  // closing-speed budget used for launch and damage in the moving frame.
+  if (target.runner) {
+    const relative = target.runner.velocity.distanceTo(velocity);
+    return Math.min(
+      limit,
+      edgeRange(target.s) + (lungeSpeed(relative, bonus) + CLOSE.impulse) * LUNGE.effectiveTime,
+    );
+  }
   const { x, y, z } = target.nape.c;
   const dx = x - from.x,
     dy = y - from.y,

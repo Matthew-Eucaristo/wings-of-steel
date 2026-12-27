@@ -136,7 +136,7 @@ export class Titan {
   }
 
   selectDetail(camera, quality) {
-    const pin = !!this.invocation || !!this.flight || this.heldRock?.visible || this.armCut[0] > 0 || this.armCut[1] > 0 || this.deadT > 0;
+    const pin = !!this.invocation || !!this.flight || !!this.runner || this.heldRock?.visible || this.armCut[0] > 0 || this.armCut[1] > 0 || this.deadT > 0;
     adjustDetail(this, this.body, camera, quality, this.height, 3.65, pin);
     if (this.distanceMesh.visible) {
       this.distanceMesh.material.emissive.setRGB(this.warnGlow * .8 + this.hitFlash, this.hitFlash * .32, .025 * this.hitFlash);
@@ -264,7 +264,8 @@ export class Titan {
         if (this.armor <= 0) {
           this.armor = 0;
           if (this.napePlateMesh) this.napePlateMesh.visible = false;
-          this.stagger(5.5);
+          if(this.runner)this.runner.breakGuard();
+          else this.stagger(5.5);
           return { result: 'armor-break', armorDmg };
         }
         return { result: 'armor', armorDmg };
@@ -322,12 +323,13 @@ export class Titan {
   }
 
   get label() {
-    return (this.flight?.name || TITAN_NAMES[this.type] || 'Titan') + ' ' + Math.round(this.height) + 'm';
+    return (this.flight?.name || this.runner?.name || TITAN_NAMES[this.type] || 'Titan') + ' ' + Math.round(this.height) + 'm';
   }
 
   threatInfo() {
     if (!this.alive || this.evaded) return null;
     if(this.flight)return this.flight.warning;
+    if(this.runner)return this.runner.warning;
     if (this.state === 'invoke' && this.invocation) {
       const c = this.invocation;
       if (c.clock >= c.windup) return null;
@@ -349,6 +351,7 @@ export class Titan {
     this.setState('dead');
     initTitanRagdoll(this, dir);
     this.flight?.death();
+    this.runner?.death();
     this.cinders.ignite();
     if (this.game.player.grabbedBy === this) this.game.player.releaseGrab(this);
   }
@@ -399,6 +402,7 @@ export class Titan {
     }
 
     if (this.flight && this.alive) return this.flight.update(dt);
+    if(this.runner && this.alive)return this.runner.update(dt);
     if(this.awaitDuel && this.alive){
       this.speed=0;
       this.animate(dt,0);

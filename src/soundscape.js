@@ -43,6 +43,11 @@ export class Soundscape {
     for (const id of ['airmail', 'propeller'])
       this.load(id).catch(() => console.warn('Unavailable game audio:', id));
   }
+  express() {
+    if(this.expressLoading)return;
+    this.expressLoading=true;
+    for(const id of ['express','valley','pursuit'])this.load(id).catch(()=>console.warn('Unavailable game audio:',id));
+  }
   primeForge() {
     if (this.forgeLoading || this.forgeBuffer) return;
     this.forgeLoading = true;
@@ -68,6 +73,19 @@ export class Soundscape {
     if (!response.ok) return;
     const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
     if (id === 'forge') { this.forgeBuffer = buffer; return; }
+    if(id==='valley'){
+      this.buffers.set(id,buffer);
+      const s=ctx.createBufferSource(),bus=ctx.createGain();
+      bus.gain.value=0;
+      s.buffer=buffer;
+      s.loop=true;
+      s.loopStart=6.23;
+      s.loopEnd=14.87;
+      s.connect(bus).connect(this.audio.master);
+      s.start(0,s.loopStart);
+      this.wheels={s,gain:bus.gain};
+      return;
+    }
     if (id === 'propeller') {
       this.buffers.set(id, buffer);
       const { start, end } = wrapLoop(id, buffer, 9.17);
@@ -84,7 +102,7 @@ export class Soundscape {
       this.motor = { s, gain: gain.gain, pan: pan.pan };
       return;
     }
-    if (!['rain', 'wind', 'score', 'vigil', 'market', 'viaduct'].includes(id)) {
+    if (!['rain', 'wind', 'score', 'vigil', 'market', 'viaduct', 'pursuit'].includes(id)) {
       this.buffers.set(id, buffer);
       this.resumeVoice(id);
       return;
@@ -108,8 +126,8 @@ export class Soundscape {
     this.beds.set(id, gain.gain);
     this.sources.set(id, { source, gain });
   }
-  startEncounter() {
-    const row = this.sources.get('vigil');
+  startEncounter(cue='vigil') {
+    const row = this.sources.get(cue);
     if (!row) return;
     const src = this.audio.ctx.createBufferSource(),
       old = row.source;
@@ -183,7 +201,13 @@ export class Soundscape {
       g = a.game;
     const t = a.ctx.currentTime;
     const bed = this.beds;
-    const combat = encounterMix(g, active) && bed.has('vigil');
+    const r = g.engineers.dispatch;
+    const chase = r?.railMode && r.track.active && g.started && !g.won && !g.player.dead && bed.has('pursuit');
+    if (chase && r.path !== this.chase) {
+      this.startEncounter('pursuit');
+      this.chase=r.path;
+    } else if(!chase) this.chase=null;
+    const combat = !chase && encounterMix(g, active) && bed.has('vigil');
     if (combat !== this.combat) {
       this.combat = combat;
       if (combat) this.startEncounter();
@@ -193,20 +217,28 @@ export class Soundscape {
     const rain = g.drill?.active ? 0 : g.world.rainfall.value;
     const amb = g.prefs.ambience * (active ? 1 : 0.49) * (this.speaking ? 0.72 : 1);
     const city = active && g.arena === 'town' ? (1 - rain) * (1 - g.world.moonlight.value) : 0;
-    bed.get('score')?.setTargetAtTime(combat ? 0 : music, t, 0.22);
+    bed.get('pursuit')?.setTargetAtTime(chase?music*1.21:0,t,.25);
+    bed.get('score')?.setTargetAtTime(combat || chase ? 0 : music, t, 0.22);
     bed.get('vigil')?.setTargetAtTime(combat ? music : 0, t, 0.22);
     bed.get('market')?.setTargetAtTime(city * amb * 1.38, t, 0.56);
     if (this.linePan) {
       const rail = railMix(g, active, this.lineMix);
-      bed.get('viaduct')?.setTargetAtTime(rail.gain * amb * (combat ? 0.38 : 0.82), t, 0.28);
+      bed.get('viaduct')?.setTargetAtTime(rail.gain * amb * (chase ? .29 : combat ? 0.38 : 0.82), t, 0.28);
       this.linePan.setTargetAtTime(rail.pan, t, 0.08);
     }
+    if(this.wheels){
+      const car=r?.railMode && (active || g.story.active) && r.track.active;
+      const speed=car?(g.story.active?r.letters?.speed||0:r.path.speed):0;
+      const d=car?r.deck.distanceTo(g.cam.camera.position):0;
+      const volume=Math.min(1,speed/12)*Math.max(0,1-d/110);
+      this.wheels.s.playbackRate.setTargetAtTime(.51+Math.min(1.15,speed/36),t,.16);
+      this.wheels.gain.setTargetAtTime(volume*amb*.84,t,.24);
+    }
     if (this.motor) {
-      const r = g.engineers.dispatch;
       let strength = 0,
         pan = 0,
         rate = 1;
-      if (r && (active || g.story.active)) {
+      if (r?.ship && (active || g.story.active)) {
         const c = g.cam.camera.position,
           p = r.ship.deck;
         const d = Math.max(22, p.distanceTo(c));

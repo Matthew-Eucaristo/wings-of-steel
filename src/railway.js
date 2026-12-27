@@ -1,4 +1,4 @@
-// A circular viaduct beyond the playable perimeter links the workshops to
+// A circular viaduct on the edge of Aster links the workshops to
 // the valley. One tile spans two piers. The train follows the same radius
 // analytically, so changing the simulation step never separates its cars.
 import * as THREE from 'three';
@@ -6,14 +6,11 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { AIRYARD } from './field.js';
 import { pineBelt, foothills } from './conifers.js';
 
-export const VIADUCT = Object.freeze({
-  radius: AIRYARD.radius + 92,
-  height: 26,
-  spanCount: 60,
-  speed: 20,
-  length: 15.8,
-  cars: 7,
-});
+import { Exhaust, PUFFS } from './rail/exhaust.ts';
+import { CarriageDetail } from './rail/coach.js';
+import { arch } from './rail/track.js';
+import { VIADUCT } from './rail/service.ts';
+export { VIADUCT };
 const { radius: r, height: h, spanCount: spans, speed, length: spacing } = VIADUCT;
 const arc = (2 * Math.PI) / spans;
 const stone = '#816852',
@@ -64,44 +61,58 @@ function parts() {
 }
 function bridgeGeometry() {
   const { box, finish } = parts();
+  const metal = parts();
   const half = r * Math.tan(arc / 2),
     width = half * 2 + 0.15;
   const offset = r * Math.cos(arc / 2) - r;
   box(0, h - 2.3, offset, width, 4.1, 9.6, stone);
   box(0, h - 1, offset, width, 0.68, 10.26, edge);
-  box(0, h - 0.35, offset, width, 0.56, 8.1, beam);
+  metal.box(0, h - 0.35, offset, width, 0.56, 8.1, beam);
+  for (let j = 0; j < 22; j++)
+    metal.box(
+      ((j + 0.5) / 22) * width - width / 2,
+      h + 0.048,
+      offset,
+      0.49,
+      0.19,
+      5.7,
+      j % 3 ? '#573b2c' : '#805037',
+    );
   box(-half, h / 2 - 1, offset, 5.1, h + 1, 9, stone);
   box(-half, h - 8, offset, 6.5, 1.6, 10, edge);
   box(-half, h - 4.4, offset, 6.1, 1.3, 9.4, edge);
   box(-half, 1, offset, 8.1, 4.5, 10.7, stone);
   for (const s of [-1, 1]) {
-    box(0, h + 0.18, offset + 1.92 * s, width, 0.4, 0.45, iron);
-    box(0, h + 0.85, offset + 4.76 * s, width, 0.4, 0.44, beam);
-    for (let j = -2; j <= 2; j++) box((width * j) / 5, h + 0.3, offset + 4.76 * s, 0.22, 1.66, 0.22, beam);
+    metal.box(0, h + 0.18, offset + 1.92 * s, width, 0.4, 0.45, iron);
+    metal.box(0, h + 0.395, offset + 1.92 * s, width, 0.073, 0.546, '#a9afa7');
+    metal.box(0, h - 0.73, offset + 5.063 * s, width, 0.112, 0.215, beam);
+    metal.box(0, h - 1.42, offset + 4.893 * s, width, 0.147, 0.212, '#483328');
+    metal.box(0, h + 0.85, offset + 4.76 * s, width, 0.4, 0.44, beam);
+    for (let j = -2; j <= 2; j++)
+      metal.box((width * j) / 5, h + 0.3, offset + 4.76 * s, 0.22, 1.66, 0.22, beam);
   }
   // Open iron arch. Endpoints touch at the keystone beneath the track.
-  for (let k = 0; k < 9; k++) {
-    const a0 = (Math.PI * k) / 9,
-      a1 = (Math.PI * (k + 1)) / 9;
-    const x0 = 15.1 * Math.cos(a0),
-      y0 = 11 + 10 * Math.sin(a0);
-    const x1 = 15.1 * Math.cos(a1),
-      y1 = 11 + 10 * Math.sin(a1);
-    const x = (x0 + x1) * 0.5,
-      y = (y0 + y1) * 0.5;
-    box(
-      x,
-      y,
-      offset,
-      Math.hypot(x1 - x0, y1 - y0) + 0.48,
-      1.92,
-      7.94,
-      k % 2 ? edge : stone,
-      Math.atan2(y1 - y0, x1 - x0),
-    );
-    if (y < 19.5) box(x, (y + 22) * 0.5, offset, 1.34, 22 - y, 6.46, iron);
+  arch((x, y, width, angle, k) => {
+    box(x, y, offset, width, 1.92, 7.94, k % 2 ? edge : stone, angle);
+    if (y < 19.5) metal.box(x, (y + 22) * 0.5, offset, 1.34, 22 - y, 6.46, iron);
+  });
+  // Local planar coordinates keep mortar courses continuous across the
+  // piers. A darker underside grounds the deck even away from the shadow map.
+  const g = finish(),
+    { position, normal, color } = g.attributes;
+  const uv = new THREE.BufferAttribute(new Float32Array(position.count * 2), 2);
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i),
+      y = position.getY(i),
+      z = position.getZ(i);
+    const nx = normal.getX(i),
+      ny = normal.getY(i);
+    uv.setXY(i, (Math.abs(nx) > 0.76 ? z : x) / 7, (Math.abs(ny) > 0.76 ? z : y) / 7);
+    const k = (ny < -0.4 ? 1.12 : 2.31) * (0.72 + 0.28 * THREE.MathUtils.smoothstep(y, 1, 11));
+    color.setXYZ(i, color.getX(i) * k, color.getY(i) * k, color.getZ(i) * k);
   }
-  return finish();
+  g.setAttribute('uv', uv);
+  return [g, metal.finish()];
 }
 
 function trainBody(engine, color) {
@@ -176,7 +187,7 @@ function steam() {
   #include <colorspace_fragment>
  }`,
   });
-  const smoke = new THREE.InstancedMesh(quad, mat, 27);
+  const smoke = new THREE.InstancedMesh(quad, mat, PUFFS);
   smoke.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   smoke.frustumCulled = false;
   return smoke;
@@ -185,13 +196,22 @@ export class Railway {
   constructor(parent, world) {
     this.world = world;
     const structural = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.77 });
-    this.bridge = repeat(bridgeGeometry(), structural, spans, (m, i) => {
+    const [ashlar, track] = bridgeGeometry();
+    const masonry = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.91,
+      ...world.textures.stone,
+    });
+    masonry.normalScale.set(0.79, 0.79);
+    const atSpan = (m, i) => {
       const a = i * arc;
       m.makeRotationY(a);
       m.setPosition(r * Math.sin(a), 0, r * Math.cos(a));
-    });
+    };
+    this.bridge = repeat(ashlar, masonry, spans, atSpan);
+    this.ironwork = repeat(track, structural, spans, atSpan);
     this.bridge.name = 'Aster · Ring viaduct';
-    parent.add(this.bridge);
+    parent.add(this.bridge, this.ironwork);
     const hills = foothills(r);
     this.pines = pineBelt(r, hills);
     this.treeCount = this.pines.count;
@@ -213,29 +233,45 @@ export class Railway {
       this.train.add(car);
     }
     this.smoke = steam();
+    this.exhaust = new Exhaust();
     this.train.add(this.smoke);
     parent.add(this.train);
     this.m = new THREE.Matrix4();
     this.p = new THREE.Vector3();
     this.update(0, 2);
   }
-  update(time, quality) {
+  setPassengerService(active) {
+    this.exhaust.reset();
+    if (active) this.detail ??= new CarriageDetail(this, parts);
+    this.detail?.show(active);
+    this.bridge.castShadow = active;
+    this.bridge.receiveShadow = this.ironwork.receiveShadow = active;
+    for (const car of this.segments) car.children[0].castShadow = car.children[0].receiveShadow = active;
+  }
+  sync(time) {
     for (const [i, object] of this.segments.entries()) {
       object.rotation.y = railPose(time, i, object.position);
     }
+    if (this.serviceTime != null) this.detail?.animate(time * speed);
     this.soundOrigin.copy(this.segments[0].position);
     this.soundOrigin.x += AIRYARD.x;
     this.soundOrigin.y += 4.4;
     this.soundOrigin.z += AIRYARD.z;
+  }
+  update(time, quality) {
+    if (this.serviceTime == null) this.sync(time);
+    else this.exhaust.record(time, this.serviceTime * speed);
     this.glass.color.setScalar(1.23 + this.world.lampPower.value * 2);
-    this.smoke.visible = this.pines.visible = quality > 0;
-    this.pines.count = quality > 1 ? this.treeCount : Math.min(2112, this.treeCount);
+    this.smoke.visible = quality > 0;
+    this.pines.visible = quality > 0 && this.world.gameRef?.prefs.foliage !== false;
+    this.pines.count = quality > 1 ? this.treeCount : Math.min(2900, this.treeCount);
     if (!this.smoke.visible) return;
     this.smoke.material.uniforms.color.value.copy(this.world.scene.fog.color).multiplyScalar(0.75);
     for (let i = 0; i < this.smoke.count; i++) {
-      const t = (i + ((time * 7) % 1)) / this.smoke.count,
-        lag = t * 3.85;
-      const a = railPose(time - lag, -4.72 / spacing, this.p);
+      const t = this.serviceTime == null ? (i + ((time * 7) % 1)) / PUFFS : this.exhaust.age(i);
+      const lag = (t * PUFFS) / 7;
+      const emitted = this.serviceTime == null ? time - lag : this.exhaust.station(i) / speed;
+      const a = railPose(emitted, -4.72 / spacing, this.p);
       this.p.x += lag * 4 + Math.sin(t * 10 + time) * t;
       this.p.z += t * 2 * Math.cos(time + t * 6);
       this.p.y += 8.83 + lag * (6.54 + 0.72 * Math.cos(a * 3));

@@ -367,7 +367,7 @@ export class HUD {
         }
         n++;
         const hot = th.active || th.windup > 0.72;
-        const label = { crystal: 'SPIRES!', call: 'ROAR!', vent: 'STEAM!', barrage: 'BARRAGE!', broadside:g.prefs.language==='id'?'MERIAM!':'BROADSIDE!',swipe: 'SWIPE!', slam: 'GROUND SLAM!', throw: 'BOULDER!', grab: 'GRAB!', lunge: 'CHARGE!', leap: 'LEAP!' }[th.kind] || 'INCOMING!';
+        const label = { hammer:g.prefs.language==='id'?'PUKULAN!':'HAMMER!', crystal: 'SPIRES!', call: 'ROAR!', vent: 'STEAM!', barrage: 'BARRAGE!', broadside:g.prefs.language==='id'?'MERIAM!':'BROADSIDE!',swipe: 'SWIPE!', slam: 'GROUND SLAM!', throw: 'BOULDER!', grab: 'GRAB!', lunge: 'CHARGE!', leap: 'LEAP!' }[th.kind] || 'INCOMING!';
         _v.copy(t.nape.c).project(g.cam.camera);
         const behind = _v.z > 1;
         let x = _v.x, y = _v.y;
@@ -531,7 +531,7 @@ export class HUD {
     ctx.lineWidth = 1.4;
     ctx.beginPath();
     let started = false;
-    const zone=sector(g.arena), city=zone===CITY;
+    const zone=sector(g.engineers.dispatch?.railMode?'rail':g.arena), city=zone===CITY;
     const piers=g.world.ramparts.piers;
     const count=city?piers.length:56, gap=city?GAP_HALF:0, r=city?WALL_R:zone.radius;
     for (let i = 0; i <= count; i++) {
@@ -611,7 +611,18 @@ export class HUD {
       ctx.fillRect(sx-3,sy-3,6,6);
     }
     if(eng?.dispatch) {
-      const pos=eng.dispatch.ship.deck;
+      if(eng.dispatch.railMode){
+        ctx.lineWidth=2.8;
+        ctx.beginPath();
+        for(const [i,car] of eng.dispatch.track.deck.entries()){
+          const [sx,sy]=toR(car.x,car.z);
+          if(!i)ctx.moveTo(sx,sy);
+          else ctx.lineTo(sx,sy);
+        }
+        ctx.strokeStyle='#94f6ffb0';
+        ctx.stroke();
+      }
+      const pos=eng.dispatch.deck;
       const [x,y]=toR(pos.x,pos.z);
       ctx.fillStyle='#76faff';
       ctx.fillRect(x-2.4,y-5,4.8,10);
@@ -807,15 +818,14 @@ export class HUD {
       e.tacbars.classList.toggle('hidden', !showTac);
       if (showTac) {
         const post=eng.dispatch;
-        this.setText(e.distWrap.firstElementChild,'dlabel',post?'ORIEL':'DISTRICT');
+        this.setText(e.distWrap.firstElementChild,'dlabel',post?.railMode?(post.id?'KERETA':'TRAIN'):post?'ORIEL':'DISTRICT');
         const dp = Math.round(eng.districtHP);
         this.setWidth(e.distb, 'distb', dp);
         e.distBar.classList.toggle('warn', dp < 45);
         this.setText(e.distpct, 'dpct', dp + '%');
         e.engWrap.classList.toggle('hidden', eng.mode !== 'campaign' && !post);
         if (post) {
-          const route=post.path;
-          const progress=Math.round((route.origin.z-post.startZ)/(post.endZ-post.startZ)*100);
+          const progress=Math.round(post.progress*100);
           this.setText(e.englbl,'elbl',post.id?'RUTE':'ROUTE');
           this.setWidth(e.engb,'engb',progress);
           e.engBar.classList.toggle('pinned',false);

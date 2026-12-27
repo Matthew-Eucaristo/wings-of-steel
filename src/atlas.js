@@ -5,6 +5,7 @@ import { ui } from './locale/interface.js';
 import { Vector3 } from 'three';
 import { ARENAS } from './progression.js';
 import { AIRYARD, CITY, WATERWORKS, inSector, sector } from './field.js';
+import { VIADUCT, RUNS, onRail } from './rail/service.ts';
 import { moorings } from './yardPlan.js';
 import { formatKey } from './util.js';
 
@@ -34,7 +35,7 @@ function objective(g) {
   const e = g.engineers;
   if (e.trial?.goal && g.mode === 'training') return [e.trial.goal, e.trial.bladesOnly ? 'Target' : 'Next gate'];
   if (e.rescue?.goal) return [e.rescue.goal, e.rescue.name];
-  if (e.dispatch)return [e.dispatch.ship.deck,'Oriel'];
+  if (e.dispatch)return [e.dispatch.deck,e.dispatch.railMode?(e.dispatch.id?'Kereta':'Valley Line'):'Oriel'];
   if (e.batteries?.goal) return [e.batteries.goal, e.batteries.name];
   if (e.signals?.goal) return [e.signals.goal, 'Signal tower'];
   if (e.winches?.goal) return [e.winches.goal,e.winches.name];
@@ -135,7 +136,7 @@ export class Atlas {
     if (!g.started || g.player.dead || g.story.active || (g.won && !g.endless) || g.contextLost) return;
     this.open = true;
     this.autoResume = autoResume;
-    this.zone = sector(g.arena);
+    this.zone = sector(g.engineers.dispatch?.railMode?'rail':g.arena);
     this.proj = projection(this.zone);
     this.fixes = fixes(g);
     const options = this.fixes.filter((f) => f.color === depot);
@@ -329,7 +330,21 @@ export class Atlas {
         );
       }
     }
-    if (zone === AIRYARD)
+    if(g.engineers.dispatch?.railMode){
+      const ride=g.engineers.dispatch;
+      circle(half,half,VIADUCT.radius*scale,null,'#d5bd86',7);
+      circle(half,half,VIADUCT.radius*scale,null,'#464146',4);
+      for(const [j,signal] of RUNS.entries()){
+        const [x,y]=toMap(onRail(new Vector3(),signal.marker));
+        circle(x,y,8,j+1<ride.path.phase?'#51d897':j+1===ride.path.phase?gold:'#c3755d','#131c27',2);
+        text(x,y+4,String(j+1),'#142132','bold 13px Rajdhani');
+      }
+      for(const [i,at] of ride.track.deck.entries()){
+        const color=i===0?'#fbca6c':'#79e5e7';
+        rectangle(at.x,at.z,14,7,ride.track.frames[i].rotation.y,color,'#121819');
+      }
+    }
+    if (g.arena === 'airyard')
       for (const [x, , z, a, s] of moorings) {
         ctx.save();
         ctx.translate(...toMap({ x: x + zone.x, z: z + zone.z }));

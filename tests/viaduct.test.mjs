@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { VIADUCT, railPose } from '../src/railway.js';
 import { foothills } from '../src/conifers.js';
-import { AIRYARD } from '../src/field.js';
+import { AIRYARD, RAILWAY } from '../src/field.js';
 import { railMix } from '../src/mix.js';
 
 test('the train remains coupled, tangent to the railway, off the flight course and cyclic', () => {
@@ -33,7 +33,7 @@ test('the ring backs onto a continuous valley beyond the piers with upward norma
     low = Math.min(low, Math.hypot(position.getX(k), position.getZ(k)));
     if (normal.getY(k) > 0) up++;
   }
-  assert.ok(low >= VIADUCT.radius + 10);
+  assert.ok(low > RAILWAY.radius + 44);
   assert.ok(up > position.count * 0.95);
 });
 test('the rail bed follows the locomotive, respects camera orientation, fades with distance and stops elsewhere', () => {

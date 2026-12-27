@@ -8,9 +8,14 @@ type Prey = {
   heading: number;
   speed: number;
   flight?: { velocity: Vector3 };
+  runner?: {
+    velocity: Vector3;
+    lift(p: Vector3): number;
+    vault(p: Vector3, v: Vector3, speed: number): boolean;
+  };
   alive: boolean;
   state: string;
-  legCut?:number;
+  legCut?: number;
 };
 
 const delta = new Vector3(),
@@ -100,7 +105,7 @@ export function steerOrbit(
   // Feed forward the body's travel. A sprinting target would otherwise
   // constantly slip out of reach on the far side of the orbit.
   const speed = t.speed || 0;
-  const drift = t.flight?.velocity;
+  const drift = t.flight?.velocity ?? t.runner?.velocity;
   const bodyX = drift?.x ?? Math.sin(t.heading) * speed,
     bodyZ = drift?.z ?? Math.cos(t.heading) * speed;
   const vx = v.x - bodyX,
@@ -108,14 +113,17 @@ export function steerOrbit(
   const vr = vx * x + vz * z,
     vt = vx * tx + vz * tz;
   const close = limit((dist - radius) * 4.8, -21, 45 * thrust);
-  const bank = limit((radius + 24 - dist) / 20, 0, 1);
+  // Launching from the tail car can put the pilot directly behind
+  // a fast runner. Let the wire close before committing to the turn.
+  const span = t.runner ? 11 : 24;
+  const bank = limit((radius + span - dist) / (span - 4), 0, 1);
   const cruise = Math.min(comfort ? radius * 2.08 : radius * 3.4, (tight ? 33 : 28) * thrust);
-  const desired = cruise * (0.26 + 0.74 * bank);
+  const desired = cruise * (t.runner ? 0.12 + 0.88 * bank : 0.26 + 0.74 * bank);
   // Polar acceleration includes centripetal force and conservation of angular
   // momentum. Damping in metres per second keeps the outward drift bounded.
   const radial = (-close - vr) * (1 - Math.exp(-12 * dt)) - ((vt * vt) / Math.max(dist, 4)) * dt;
   const tangent = (desired - vt) * (1 - Math.exp(-8.7 * dt)) + ((vr * vt) / Math.max(dist, 4)) * dt;
-  const y = t.nape.c.y + Math.min(1.8, t.s * 0.7) - p.y;
+  const y = t.nape.c.y + Math.min(1.8, t.s * 0.7) + (t.runner?.lift(p) ?? 0) - p.y;
   const lift = (limit(y * 6.1 + (drift?.y ?? 0), -28, 35 * thrust) - v.y) * (1 - Math.exp(-13 * dt));
   const scale = Math.min(
     1,
@@ -132,14 +140,15 @@ export function steerOrbit(
 const from = new Vector3(),
   to = new Vector3(),
   exitVelocity = new Vector3();
-const headFrom=new Vector3(), headTo=new Vector3();
+const headFrom = new Vector3(),
+  headTo = new Vector3();
 function openExit(col: CollisionWorld, p: Vector3, velocity: Vector3, next?: Prey) {
   // Cover the first half-second including the hook's travel and braking.
   // Probe from the pilot's feet so a low roof can actually block an arc.
   from.copy(p);
   from.y -= 0.95;
   headFrom.copy(p);
-  headFrom.y+=.74;
+  headFrom.y += 0.74;
   for (let i = 1; i <= 3; i++) {
     const dt = i * 0.2;
     to.copy(p).addScaledVector(velocity, dt);
@@ -148,8 +157,8 @@ function openExit(col: CollisionWorld, p: Vector3, velocity: Vector3, next?: Pre
     from.copy(to);
     to.y += 0.95;
     headTo.copy(to);
-    headTo.y+=.74;
-    if (!clearLine(col,headFrom,headTo)) return false;
+    headTo.y += 0.74;
+    if (!clearLine(col, headFrom, headTo)) return false;
     headFrom.copy(headTo);
     if (next && !clearLine(col, to, next.nape.c)) return false;
   }
@@ -210,6 +219,7 @@ export function flyThrough(
   const choice = side || Math.sign(v.x * z - v.z * x || 1);
   const speed = limit(Math.max(entry, v.length()) * (perfect ? 1.12 : 0.91), 21, 51);
   if (perfect && targets) {
+    if (t.runner?.vault(p, v, speed)) return choice;
     // The closest visible neck wins over a distant one straight ahead.
     ahead.set(z * choice + x * 0.24, 0.25, -x * choice + z * 0.24);
     const link = nextLine(col, targets, p, ahead, 0.14);
@@ -223,17 +233,17 @@ export function flyThrough(
   // After the final strike a fast pilot still travels over 25 m before
   // the execution camera settles. Test that full coast at both eye and boot
   // height. If both shoulders face a facade, bank along the street.
-  let canBank=false;
-  for (const bank of [.24,1.45,4.2]) {
-    if (bank!==.24 && !canBank) break;
-    for (const sign of [choice,-choice]) {
-      exitVelocity.set(z*sign+x*bank,0,-x*sign+z*bank).setLength(speed*.973);
-      exitVelocity.y=perfect?12:9;
-      if (bank===.24 && !canBank) {
-        waypoint.copy(p).addScaledVector(exitVelocity,.22);
-        canBank=clearLine(col,p,waypoint);
+  let canBank = false;
+  for (const bank of [0.24, 1.45, 4.2]) {
+    if (bank !== 0.24 && !canBank) break;
+    for (const sign of [choice, -choice]) {
+      exitVelocity.set(z * sign + x * bank, 0, -x * sign + z * bank).setLength(speed * 0.973);
+      exitVelocity.y = perfect ? 12 : 9;
+      if (bank === 0.24 && !canBank) {
+        waypoint.copy(p).addScaledVector(exitVelocity, 0.22);
+        canBank = clearLine(col, p, waypoint);
       }
-      if (!openExit(col,p,exitVelocity))continue;
+      if (!openExit(col, p, exitVelocity)) continue;
       v.copy(exitVelocity);
       return sign;
     }
@@ -252,7 +262,7 @@ export function nextLine(col: CollisionWorld, ts: Prey[], p: Vector3, v: Vector3
     if (d < 3 || d > ORBIT.linkRange) continue;
     const forward = delta.dot(ahead) / d;
     // Prefer the opening created when a falling body knocks over a nearby foe.
-    const prone = t.state==='kneel' && t.legCut>1 ? .18 : 0;
+    const prone = t.state === 'kneel' && t.legCut > 1 ? 0.18 : 0;
     const priority = forward * aimWeight - d / ORBIT.linkRange + prone;
     if (priority <= weight || !clearLine(col, p, t.nape.c)) continue;
     weight = priority;

@@ -3,9 +3,11 @@
 export function wrapLoop(id, buffer, limit=Infinity) {
   const n = Math.min(buffer.length, Math.round(limit*buffer.sampleRate));
   const step = buffer.sampleRate;
-  const cyclic = id === 'vigil' && n > 53 * step;
-  const start = cyclic ? Math.round(step * 22.5) : 0;
-  const end = cyclic ? start + Math.round(step * 30) : n;
+  // The Valley Line cue returns to its horn phrase exactly 40 s later.
+  const express = id === 'pursuit' && n > 51 * step;
+  const cyclic = express || id === 'vigil' && n > 53 * step;
+  const start = cyclic ? Math.round(step * (express ? 10.675 : 22.5)) : 0;
+  const end = cyclic ? start + Math.round(step * (express ? 40 : 30)) : n;
   const fade = Math.min(Math.floor((end - start) * 0.24), Math.round(step * (cyclic ? 0.42 : 0.5)));
   for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
     const data = buffer.getChannelData(channel);
@@ -52,8 +54,8 @@ export function flightBed(inFlight, speed, speaking, impact, gas, reel, charge) 
   };
 }
 
-// The bridge is never traversed by the player. Its sound should still drift
-// past in the corresponding direction and yield to speech and combat.
+// Keep the distant engine directional. The wheels beneath the pilot have
+// a separate speed-controlled sound bed in the railway chapter.
 export function railMix(game, active, into) {
   const origin = active && game.arena === 'airyard' && game.world.airyard?.line.soundOrigin;
   into.gain = into.pan = 0;

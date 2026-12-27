@@ -1483,6 +1483,92 @@ const postOk=postFlight.introOK && postFlight.ready && postFlight.denied && post
 failed ||= !postOk;
 console.log((postOk?'PASS':'FAIL')+' airship escort',JSON.stringify(postFlight));
 
+const railway=await run(`(()=>{
+  const g=game, p=g.player, I=g.input, b=g.prefs.binds;
+  const tick=(n=1)=>{for(let k=0;k<n;k++){g.step(1/60);I.endFrame()}};
+  const until=(fn,n)=>{for(let j=0;j<n&&!fn();j++)tick()};
+  const press=key=>{I.keys.add(key);I.edge.add(key)};
+  const aim=point=>{
+    const d=point.clone().sub(p.pos);
+    g.cam.yaw=Math.atan2(d.x,d.z);g.cam.pitch=Math.atan2(d.y-.6,Math.hypot(d.x,d.z));
+    g.cam.computeAxes();tick(3);
+  };
+  const intro=g.prefs.introCutscene,random=Math.random;
+  let seed=84;
+  Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+  try{
+    g.mode='campaign';g.arena='airyard';g.chapterIdx=7;g.maxWave=3;
+    g.weather='dawn';g.prefs.introCutscene=true;g.playerClass='balanced';
+    g.startSession(true,false);
+    g.locked=true;g.syncPause();tick(34);
+    const introOK=g.story.phase==='post' && !g.story.letters.end && g.story.letters.pilot.actor.root.visible;
+    press('Space');tick();I.clear();tick(10);
+    let r=g.engineers.dispatch;
+    const col=g.world.col, wheels=r.track.coaches;
+    const ready=g.story.phase==='play' && g.wave===1 && r.onDeck && p.platform===r.track.frames[2];
+    until(()=>r.runners[0].focus>.57,510);
+    const swing=r.runners[0];
+    const cut=swing.host.hit('arm',84,swing.hand,p.vel,swing.arm);
+    tick(4);
+    const denied=cut.result==='arm' && !swing.charging && r.path.saved===1 && r.onDeck;
+    r.damage(100,r.deck);
+    const lost=p.dead && !r.path.intact && !g.won;
+    I.clear();__fresh('campaign',false);tick(21);
+    r=g.engineers.dispatch;
+    const clean=r.path.integrity===100 && r.onDeck && !p.dead && g.titans.length===1 &&
+      wheels.every(({c})=>col.unbounded.filter(x=>x===c).length===1);
+    let strikes=0,tows=0,crosses=0,signal=0,chain=0;
+    for(let i=0;i<84 && !p.dead && !g.won;i++){
+      const t=r.target;
+      if(!t && r.switchInRange){
+        const post=r.signals.current;
+        aim(post.point);
+        press(g.wave===2?b.hookR:b.hookL);press(b.reel);
+        until(()=>post.travel===1,98);I.clear();tick(3);
+        if(post.travel===1 && r.onDeck)signal++;
+        continue;
+      }
+      if(!t || p.pos.distanceTo(t.nape.c)>98 || p.pos.y<21){
+        if(!r.onDeck && r.liftCD<=0 && !r.tow){
+          press(b.interact);tick();I.clear();tows++;
+          until(()=>!r.tow,420);tick(43);
+        }else until(()=>g.won||r.switchInRange,28);
+        continue;
+      }
+      if(!p.run.opening)aim(t.nape.c);
+      press(b.orbit);
+      until(()=>p.run.sweet,320);
+      if(!p.run.sweet){I.clear();tick(3);continue}
+      if(p.run.returning)crosses++;
+      I.mouse.l=I.mouse.lPressed=true;tick();strikes++;I.clear();
+      until(()=>p.run.opening||!t.alive,34);
+      chain=Math.max(chain,p.run.chain);
+      tick(p.run.opening?13:26);
+    }
+    const delivered=g.won && g.kills===4 && g.wave===3 && r.delivered && r.onDeck;
+    const rank=g.prefs.progress.chapterRanks.ch8;
+    tick(690);
+    const cabin=g.story.letters.cabin;
+    const ending=g.story.phase==='post' && g.story.letters.end && cabin.group.visible && cabin.outside.every(m=>!m.visible);
+    press('Space');tick(2);I.clear();
+    const visible=!document.getElementById('win').classList.contains('hidden') && !cabin.group.visible;
+    g.returnToMenu();
+    const removed=!r.track.active && !r.signals.group.visible && wheels.every(({c})=>!col.unbounded.includes(c)) &&
+      r.signals.solids.every(c=>!col.statics.includes(c));
+    return {introOK,ready,denied,lost,clean,delivered,strikes,tows,signal,chain,crosses,rank,ending,visible,removed};
+  }finally{
+    Math.random=random;I.clear();g.prefs.introCutscene=intro;
+    g.chapterIdx=0;
+    g.returnToMenu();
+  }
+})()`);
+const railOk=railway.introOK && railway.ready && railway.denied && railway.lost &&
+  railway.clean && railway.delivered && railway.strikes>=4 && railway.tows>0 &&
+  railway.signal===3 && railway.chain>1 && railway.crosses>0 && railway.rank==='S' &&
+  railway.ending && railway.visible && railway.removed;
+failed ||= !railOk;
+console.log((railOk?'PASS':'FAIL')+' valley train',JSON.stringify(railway));
+
 const interfaceCheck=await run(`(() => {
   const g=window.game, byId=id=>document.getElementById(id);
   const choose=language=>document.querySelector('[data-ui-language="'+language+'"]').click();

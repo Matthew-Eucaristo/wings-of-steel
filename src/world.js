@@ -407,8 +407,19 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
   float ang = atan(vWPos.x, vWPos.z);
   float forest = (1.-smoothstep(0.6,0.9,abs(abs(ang)-3.14159))) * smoothstep(TOWN_EDGE, TOWN_EDGE + 30.0, length(vWPos.xz));
   // Pine shade under the outer line. The soft margin follows its tree belt.
-  float pines=1.-smoothstep(9.,27.,abs(length(yard)-304.-7.*sin(14.*atan(yard.x,yard.y))+macro*4.));
-  g = mix(g, g * vec3(.36,.5,.39), pines);
+  float depotR=length(yard);
+  float yardAngle=atan(yard.x,yard.y);
+  float pines=min(abs(depotR-275.-5.*sin(14.*yardAngle)),abs(depotR-404.-6.*sin(11.*yardAngle)));
+  g *= mix(vec3(.42,.56,.45),vec3(1.),smoothstep(7.,25.,pines+macro*4.));
+  // Distance to the nearest of the sixty masonry footings. A broad
+  // penumbra under the deck fades into a short contact shadow at the stone.
+  float across=abs(depotR-324.);
+  if(across<28.){
+    float along=abs(fract(yardAngle*9.54929659)-.5)*33.9292;
+    float pier=length(max(vec2(0.),vec2(along-3.91,across-5.25)));
+    g*=(.45+.55*smoothstep(.04,6.8,pier))*(.72+.28*smoothstep(1.,21.,across));
+    g=mix(g,vec3(.27,.185,.097)*(.55+macro),.65*(1.-smoothstep(1.,4.,abs(across-13.4)+macro*2.)));
+  }
   g = mix(g, g * vec3(0.55, 0.62, 0.45), forest);
   vec3 cb = cob.rgb * mix(0.8, 1.15, macro) * vec3(1.3, 1.22, 1.1);
   float puddles = uWet * smoothstep(.28,.64,fbm2(vWPos.xz*.27)) * tm;

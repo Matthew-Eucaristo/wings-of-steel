@@ -633,16 +633,19 @@ body:has(#win:not(.hidden)) #subtitles:not([hidden]){z-index:27;bottom:4vh}
 /* Aster is a free-standing chapter. Keep it visible on a new pilot's
    first deployment without pushing the class choices below the fold. */
 @media(min-width:951px){
-  .chapter-card.post-runner{
-    display:grid;grid-template-columns:19% 1fr auto;align-items:center;text-align:left;
-    column-gap:14px;grid-column:1/-1;padding:10px 16px;
+  #deploy .chapter-grid{grid-template-columns:repeat(6,minmax(0,1fr))}
+  #deploy .chapter-card{grid-column:span 2}
+  #deploy .chapter-card.post-runner{
+    display:grid;grid-template-columns:43% 1fr;align-items:center;text-align:left;
+    column-gap:8px;grid-column:span 3;padding:11px 14px;
     background:linear-gradient(107deg,rgba(46,91,110,.4),rgba(31,52,64,.32));
     border-color:#89bab99c;
   }
   .post-runner .ch-num{grid-area:1/1;color:#91e9ed}
-  .post-runner b{grid-area:2/1;margin:2px 0;font-size:14px}
-  .post-runner small{grid-area:1/2/3/3;font:500 15px/1.25 var(--label)}
-  .post-runner .ch-rew{grid-area:1/3/3/4;margin:0;padding:4px 14px 4px 12px;border:none;border-left:1px solid #ecc26f42}
+  .post-runner b{grid-area:2/1;margin:4px 0;font-size:14px}
+  .post-runner small{grid-area:1/2/4/3;font:500 15px/1.25 var(--label)}
+  .post-runner .ch-rew{grid-area:3/1;margin:0;padding:0;border:none}
+  .post-runner:has(.ch-rank) small{padding-right:21px}
   .post-runner .ch-rank{inset:50% 9px auto auto;transform:translateY(-50%)}
   .chapter-card.post-runner.selected{border-color:#ffcf79;background:linear-gradient(110deg,#7850269c,#54452880)}
   .post-runner.selected .ch-num{color:#ffcf79}

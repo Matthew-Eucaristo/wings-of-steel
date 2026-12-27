@@ -301,7 +301,7 @@ export class Player {
     const range = this.maxRange;
     const from = this.model.gearPos(side, _v2);
 
-    const drive=g.engineers?.winches;
+    const drive=g.engineers?.winches ?? g.engineers?.dispatch?.signals;
     if(drive && !drive.ready && g.story.allowWaves()){
       const wheel=drive.acquire(from,cam.camera.position,cam.forward,g.world.col,range);
       if(wheel){
@@ -403,16 +403,20 @@ export class Player {
     }
   }
 
+  lineToNape(h,t,out) {
+    out.set(h.side * .41, .39, -.28).applyMatrix4(t.neck.matrixWorld);
+    const from = this.model.gearPos(h.side, _v2);
+    return clearLine(this.game.world.col, from, out) && clearLine(this.game.world.col, this.pos, out);
+  }
+
   fire(h, orbit = null, automatic = false) {
     const g = this.game;
     const idx = h.side < 0 ? 0 : 1;
     const cand = this.cand[idx];
     if (orbit) {
-      const from = this.model.gearPos(h.side, _v2);
       // Pin the upper back in the animated neck's local space. The cable
       // travels at regular speed and tracks the joint even while in flight.
-      cand.point.set(h.side * .41, .39, -.28).applyMatrix4(orbit.neck.matrixWorld);
-      cand.ok = clearLine(g.world.col, from, cand.point);
+      cand.ok = this.lineToNape(h,orbit,cand.point);
       cand.surface = 'flesh';
       cand.collider = cand.winch = null;
       cand.lockOwner = orbit;
@@ -730,9 +734,14 @@ export class Player {
     const preferred = t === run.opening ? run.returnSide : 0;
     const side = chooseFlank(col,t,this.pos,this.vel,mx || preferred);
     const hook = manual || this.hooks[side > 0 ? 0 : 1];
+    // A window between the cars may clear the reticle a few frames
+    // before the launcher. Keep that input pending without spending gas,
+    // dropping a hand-held cable or attaching through the roof.
+    if (!manual && !this.lineToNape(hook,t,_v3)) return;
     for (const h of this.hooks) if (h !== manual) this.release(h);
     if (!manual) this.fire(hook,t);
     if (hook.owner !== t) { run.lockedOut=true; return; }
+    if(t.runner && this.grounded && this.platform) this.vel.y=Math.max(this.vel.y,8.6);
     run.begin(t,this.hooks.indexOf(hook),side);
     if (run.returning) g.audio.bladeDraw();
     run.lockedOut=true;
@@ -818,7 +827,11 @@ export class Player {
       if (inp.actionPressed('reloadBlade')) reloadPistols(this);
     } else {
       this.slashBuffer = m.lPressed ? 0.13 : Math.max(0, this.slashBuffer - dt);
-      if (this.slashBuffer > 0 && this.slashT < 0 && this.spin <= 0) {
+      // Reattaching on the opposite side after a confirmed hit can cancel
+      // the recovery of that swing. Do not eat a click on a gold reversal
+      // at low frame rates. Each hit still needs a new cable and new input.
+      const reversal = m.lPressed && run.returning && run.ready && this.slashHits.has(run.target);
+      if (this.slashBuffer > 0 && (this.slashT < 0 || reversal) && this.spin <= 0) {
         this.slashBuffer = 0;
         this.startSlash();
       }
@@ -850,8 +863,9 @@ export class Player {
         const d = _v.length();
         if (d > 0.7) {
           _v.divideScalar(d);
-          const targetSpd = Math.max(this.vel.length(), this.lungeSpeed);
+          const targetSpd = target.runner ? this.lungeSpeed : Math.max(this.vel.length(), this.lungeSpeed);
           _v2.copy(_v).multiplyScalar(targetSpd);
+          if(target.runner)_v2.add(target.runner.velocity);
           this.vel.lerp(_v2, 1 - Math.exp(-CLOSE.turn * dt));
           this.gasOn = true;
         }
@@ -862,7 +876,7 @@ export class Player {
 
     for (let i = 0; i < 2; i++) this.updateHook(this.hooks[i], dt);
     this.strikeSpeed = Math.max(this.vel.length(), (this.strikeSpeed || 0) - dt * 32);
-    if (inp.actionPressed('reel') && !this.hooked) this.jumpBuffer = 0.12;
+    if (inp.actionPressed('reel') && !this.hooked && !this.hooks.some(h=>h.winch?.signal)) this.jumpBuffer = 0.12;
     const sub = substeps(dt, this.vel.length(), TUNE.radius);
     for (let i = 0; i < sub; i++) {
       this.strikeSpeed = Math.max(this.strikeSpeed, this.vel.length());
@@ -917,7 +931,9 @@ export class Player {
         h.len = h.tip.distanceTo(this.pos);
         _v3.subVectors(tgt, this.pos);
         const al = _v3.length();
-        if (al > 1e-3) {
+        // A braced semaphore line hauls the lever instead of lifting
+        // the operator off the carriage. An airborne shot still swings.
+        if (al > 1e-3 && !(h.winch?.signal && this.grounded && this.platform)) {
           _v3.divideScalar(al);
           const away = this.vel.dot(_v3);
           if (away < 0) this.vel.addScaledVector(_v3, -away * 0.55);
@@ -1302,6 +1318,7 @@ export class Player {
       const dist = _n.length();
       if (dist < 1e-3) continue;
       _n.divideScalar(dist);
+      if (h.winch?.signal && this.platform && this.grounded) { h.len=dist; h.tension=1; continue; }
       if (orbit && i === run.hook) {
         h.len = dist;
         h.swing.reset();
@@ -1364,7 +1381,7 @@ export class Player {
     else if (sp > 64) v.multiplyScalar(1 - Math.min(0.5, (sp - 64) * 0.03 * dt));
     p.addScaledVector(v, dt);
 
-    if (returnForce(p,v,g.arena,dt)) {
+    if (returnForce(p,v,g.engineers.dispatch?.railMode?'rail':g.arena,dt)) {
       if (g.elapsed - (this._oobWarn || -9) > 4) {
         this._oobWarn = g.elapsed;
         g.hud.toast('<span style="font-size:18px">RETURN TO THE COMBAT ZONE!</span>', 1.3);
@@ -1524,14 +1541,15 @@ export class Player {
           this.release(this.hooks[this.run.hook]);
           this.run.end();
         }
-        this.lungeFrom = this.vel.length();
+        this.lungeFrom = this.lock.runner ? this.vel.distanceTo(this.lock.runner.velocity) : this.vel.length();
         this.execTarget = this.lock;
         this.lungeSpeed = lungeSpeed(this.lungeFrom,this.mods.execRangeBonus);
         this.lungeSpeed += CLOSE.impulse;
-        this.execLungeT = clamp(d / this.lungeSpeed + CLOSE.approach, LUNGE.minDuration, LUNGE.duration);
+        this.execLungeT = clamp(d / this.lungeSpeed + CLOSE.approach + (this.lock.runner ? .04 : 0), LUNGE.minDuration, LUNGE.duration);
         _v.divideScalar(d);
         const boostSpd = this.lungeSpeed;
         _v2.copy(_v).multiplyScalar(boostSpd);
+        if(this.lock.runner)_v2.add(this.lock.runner.velocity);
         this.vel.lerp(_v2, 0.77);
         this.strikeSpeed = Math.max(this.strikeSpeed, boostSpd);
       }

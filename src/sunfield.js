@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { AIRYARD, sector } from './field.js';
+import { VIADUCT } from './rail/service.ts';
+import { AIRYARD, RAILWAY, sector } from './field.js';
 import { moorings } from './yardPlan.js';
 
 // The inner 250 m shadow covers moving actors and contact detail. This
@@ -89,6 +90,22 @@ export class Sunfield {
       m.setPosition(AIRYARD.x + x, y, AIRYARD.z + z);
       this.fleet.setMatrixAt(i, m);
     }
+    const { radius: r, height: h, spanCount: n } = VIADUCT;
+    // Cache static bridge shadows in the district pass. The near sun
+    // draws the real arch mesh, complete with all the cut-throughs.
+    this.viaduct = new THREE.InstancedMesh(this.box, this.solid, n * 2);
+    this.scene.add(this.viaduct);
+    const half = Math.PI / n;
+    for (let i = 0; i < n; i++) {
+      const a = i * 2 * half,
+        d = r * Math.cos(half);
+      m.makeRotationY(a).scale(extent.set(2 * r * Math.tan(half), 4, 9.4));
+      m.setPosition(AIRYARD.x + d * Math.sin(a), h - 2.3, AIRYARD.z + d * Math.cos(a));
+      this.viaduct.setMatrixAt(i * 2, m);
+      m.makeRotationY(a).scale(extent.set(5.1, h - 3, 9));
+      m.setPosition(AIRYARD.x + r * Math.sin(a - half), (h - 3) * 0.5, AIRYARD.z + r * Math.cos(a - half));
+      this.viaduct.setMatrixAt(i * 2 + 1, m);
+    }
     this.crowns = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), this.solid, 128);
     this.crowns.frustumCulled = false;
     this.scene.add(this.crowns);
@@ -111,6 +128,7 @@ export class Sunfield {
     this.uniforms.uOutdoor.value = 0;
     this.stones.dispose();
     this.fleet.dispose();
+    this.viaduct.dispose();
     this.crowns.dispose();
     this.crowns.geometry.dispose();
     this.box.dispose();
@@ -157,11 +175,11 @@ export class Sunfield {
       u.uOutdoor.value = 0;
       return false;
     }
-    const zone = sector(g.arena);
+    const zone = sector(g.engineers?.dispatch?.railMode ? 'rail' : g.arena);
     const quality = g.quality;
     const pixels = quality === 2 ? 1536 : 1024;
     u.uOutdoor.value = 1 - 0.53 * w.overcast.value;
-    const deck = g.engineers?.dispatch?.ship.root;
+    const deck = g.engineers?.dispatch?.ship?.root;
     const shadow = u.uPostShadow.value;
     shadow.w = 0;
     if (deck?.visible) {
@@ -185,7 +203,7 @@ export class Sunfield {
       u.uLandDepth.value = depth;
     }
     if (dirty) this.refresh();
-    this.fleet.visible = zone === AIRYARD;
+    this.viaduct.visible = this.fleet.visible = zone === AIRYARD || zone === RAILWAY;
     this.direction.copy(w.sunDir);
     const size = clamp(zone.radius + 166, 424, 558);
     const c = this.camera;

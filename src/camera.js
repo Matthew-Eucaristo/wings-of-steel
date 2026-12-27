@@ -94,7 +94,8 @@ export class CameraRig {
       // attached. The shortest arc prevents a jump at the yaw discontinuity.
       const err=Math.atan2(_v.x,_v.z)-this.yaw;
       const error=Math.atan2(Math.sin(err),Math.cos(err));
-      const lead = p.hooked && range>3 ? clamp((p.vel.z*_v.x-p.vel.x*_v.z)/(range*range),-3.4,3.4) : 0;
+      const drift=focus.runner?.velocity;
+      const lead = p.hooked && range>3 ? clamp(((p.vel.z-(drift?.z||0))*_v.x-(p.vel.x-(drift?.x||0))*_v.z)/(range*range),-3.4,3.4) : 0;
       const slew = this.game.prefs.comfort ? 2.54 : 5.65;
       this.yaw+=clamp(error*(1-Math.exp(-14*dt))+lead*dt, -slew*dt, slew*dt);
       this.pitch=damp(this.pitch,clamp(Math.atan2(_v.y,range),-1.1,1.14),11,dt);

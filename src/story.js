@@ -82,7 +82,7 @@ export class Story {
   begin(mode, withCutscene = false, withTutorial = false) {
     const g = this.game;
     g.audio.init();
-    if(g.engineers.dispatch)g.audio.samples?.airmail?.();
+    g.engineers.dispatch?.preload();
     this.wantTutorial = withTutorial = !!withTutorial && !g.engineers.dispatch;
     $('title').classList.add('hidden');
     $('deploy').classList.add('hidden');

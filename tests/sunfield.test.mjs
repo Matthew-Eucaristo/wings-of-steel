@@ -89,6 +89,13 @@ test('the outer pass ignores camera motion, tracks sun and quality and rebinds a
   root.visible = false;
   assert.equal(field.update(renderer), false);
   assert.equal(field.uniforms.uPostShadow.value.w, 0);
+  assert.equal(field.count, 4);
+  g.engineers.dispatch={railMode:true};
+  assert.ok(field.update(renderer));
+  assert.ok(field.viaduct.visible && field.fleet.visible);
+  assert.equal(field.uniforms.uPostShadow.value.w,0);
+  assert.ok(field.camera.right>500);
+  assert.ok(!field.update(renderer));
   g.started = false;
   g.story = { active: false };
   assert.equal(field.update(renderer), false);
@@ -102,7 +109,7 @@ test('the outer pass ignores camera motion, tracks sun and quality and rebinds a
   world.sun.castShadow = true;
   assert.ok(field.update(renderer));
   assert.ok(field.uniforms.uLandDepth.value.isDepthTexture);
-  assert.equal(field.count, 5);
+  assert.equal(field.count, 6);
   field.release();
 });
 

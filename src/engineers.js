@@ -1,4 +1,5 @@
 import { ui } from './locale/interface.js';
+import { Express } from './rail/express.js';
 import { Dispatch } from './air/dispatch.js';
 import { Pacer } from './entities/pacer.js';
 import { CrownDuel } from './crownDuel.js';
@@ -164,11 +165,9 @@ export class Engineers {
   reset(mode = 'campaign', permanent=false) {
     this.mode = mode;
     this.dispatch?.stop();
-    if (mode==='dispatch') {
-      this.postRunner??=new Dispatch(this.game);
-      this.postRunner.reset();
-    }
-    this.dispatch=mode==='dispatch'?this.postRunner:null;
+    this.dispatch = mode === 'express' ? (this.express ??= new Express(this.game)) :
+      mode === 'dispatch' ? (this.postRunner ??= new Dispatch(this.game)) : null;
+    this.dispatch?.reset();
     if(permanent){
       this.drive??=new Windlasses(this.group);
       this.drive.reset();

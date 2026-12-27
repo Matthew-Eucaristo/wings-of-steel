@@ -119,6 +119,23 @@ export const STORY_CHAPTERS = [
     loreQuote:'“I wrote the addresses on both sides. In case it rains.”',
     loreBody:'The rescue train pulled out of Aster just before noon. No one noticed the mailbag under the bench until Rhea came back to sweep the platform. Now the last of the day’s light is catching on the brass fittings of a little blue post ship. There are three moorings between the Oriel and the mountain pass. Something with wings is circling the first.',
   },
+  {
+    id: 'ch8',
+    num: 'VIII',
+    title: 'The Window Seat',
+    arena: 'airyard',
+    weather: 'dawn',
+    convoy: false,
+    waves: 3,
+    dispatch: 'express',
+    boss: 'armored',
+    subtitle: 'Ride the Valley Line. Cut down the giants racing the train.',
+    unlockReward: {type:'bladeAura',id:'#5ef6ea',label:'Valley Ice Blades'},
+    loreTitle: 'Two Whistles',
+    loreDate: '18th of Autumn, 05:44',
+    loreQuote: '“You can tell it’s her by the way she knocks. Twice, then once more.”',
+    loreBody: 'At dawn Rhea found the same train ticket in her coat for the third time. She kept checking the number. Car six. Seat twelve. Out on the loop the engine was still burning good winter coal, waiting for the signal to take the pass. From the roof of the mail shed she could see a little face at a window. Then she saw what was keeping pace with the train.',
+  },
 ];
 
 export const BOSS_TYPES = ['armored', 'beast', 'warhammer', 'founder'];
@@ -188,6 +205,7 @@ export const WEATHERS = [
 ];
 
 export const UNLOCK_RULES = {
+  'bladeAura:#5ef6ea':{req:'Save the train in Chapter VIII',check:(p)=>p.chaptersCleared.includes('ch8')},
   'rigFinish:brasswing':{req:'Deliver the mail in Chapter VII',check:(p)=>p.chaptersCleared.includes('ch7')},
   'cloak:sunrise': { req: 'Complete Chapter VI', check: (p) => p.chaptersCleared.includes('ch6') },
   'cloak:crimson': { req: 'Complete Chapter I (or 8 total kills)', check: (p) => p.chaptersCleared.includes('ch1') || p.totalKills >= 8 },

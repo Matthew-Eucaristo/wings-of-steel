@@ -52,6 +52,7 @@ const DEATH_TIPS = {
   swat: (k) => `Tap ${k('boost')} + ${k('left')} or ${k('right')} on EVADE to slip past a strike. Rally with ${k('command')} away from a target to treat injuries.`,
   crash: (k) => `Air-brake with ${k('back')} + ${k('boost')} before walls. Tap ${k('reel')} right as you hit a wall to wall-kick away unharmed.`,
   convoy: (k) => `Titans within 20m pin the convoy. Mark the closest one with ${k('command')} — squad and cannons focus it while you go for the nape.`,
+  train:(k)=>`Cut the raised arm or hold ${k('orbit')} and slash the nape. Press ${k('interact')} for the rescue cable.`,
   airship:(k)=>`Watch for the red trace. Cut a wing to interrupt it. Press ${k('interact')} in open sky to catch the hoist.`,
   batteries: (k) => `Land beside a damaged gun to repair it. Press ${k('interact')} to take the controls. Break a Titan’s legs to halt its attack.`,
   district: (k) => `Bring titans down before they wade through the houses. Mark big ones with ${k('command')} for artillery support.`,
@@ -385,10 +386,11 @@ class Game {
         const hint = unlocked ? ch.subtitle : local ? `Tuntaskan Bab ${STORY_CHAPTERS[idx-1].num} dulu` : `Clear Chapter ${STORY_CHAPTERS[idx-1].num} to unlock`;
         const reward = unlocked ? (local?'Hadiah · ':'Reward: ')+ch.unlockReward.label : (local?'TERKUNCI':'LOCKED');
         b.innerHTML = `<span class="ch-num">${prefix} ${ch.num}</span>${rank ? `<span class="ch-rank">${rank}</span>` : ''}<b>${ch.title}</b><small>${hint}</small><div class="ch-rew">${reward}</div>`;
-        if(ch.dispatch)b.querySelector('.ch-num').textContent = local ? 'BAB VII · SERBUAN UDARA' : 'CH. VII · AIR RAID';
+        if(ch.dispatch)b.querySelector('.ch-num').textContent = ch.dispatch==='express' ? (local?'BAB VIII · KERETA':'CH. VIII · RAIL CHASE') : local ? 'BAB VII · SERBUAN UDARA' : 'CH. VII · AIR RAID';
         b.onclick = () => {
           if (!unlocked) return;
-          if(ch.dispatch)this.audio.samples?.airmail();
+          if(ch.dispatch==='express') this.audio.samples?.express();
+          else if(ch.dispatch) this.audio.samples?.airmail();
           this.chapterIdx = idx;
           this.arena = ch.arena;
           this.weather = ch.weather;
@@ -1013,7 +1015,7 @@ class Game {
 
   resetObjective() {
     const chapter=STORY_CHAPTERS[this.chapterIdx];
-    const mission=chapter?.dispatch?'dispatch':chapter?.signals ? 'signals' : chapter?.rescue ? 'rescue' : chapter?.batteries ? 'batteries' : chapter?.convoy ? 'campaign' : 'endless';
+    const mission=chapter?.dispatch==='express'?'express':chapter?.dispatch?'dispatch':chapter?.signals ? 'signals' : chapter?.rescue ? 'rescue' : chapter?.batteries ? 'batteries' : chapter?.convoy ? 'campaign' : 'endless';
     this.engineers.reset(this.mode==='campaign' ? mission : this.mode, this.mode==='campaign' && !!chapter?.winches);
   }
 
@@ -1128,7 +1130,7 @@ class Game {
           hit = true;
           const target = rHit.collider?.owner;
           const post=this.engineers.dispatch;
-          if (post && !b.returned && b.source?.flight && rHit.collider?.platform===post.ship.root) {
+          if (post && !b.returned && b.source?.flight && rHit.collider?.platform===post.ship?.root) {
             post.damage(b.source.isBoss?26:18,b.pos);
           }
           if (b.returned && target?.alive) {
@@ -1802,6 +1804,7 @@ class Game {
       swat: this.net.dueling ? 'Defeated in an aerial duel.' : 'Overwhelmed by Titan strike.',
       convoy: 'The Engineer Convoy was destroyed before sealing the South Gate.',
       batteries: 'Both gun crews were overrun at the South Gate.',
+      train: 'The rescue train was lost on the viaduct.',
       airship: 'The Oriel was shot down over Aster.',
       district: 'Halvard District fell under the Titan assault.',
     }[why] || '';
@@ -1838,7 +1841,9 @@ class Game {
   statsHTML() {
     const s = this.stats, m = Math.floor(s.time / 60), sec = Math.floor(s.time % 60);
     const path = this.engineers.dispatch?.path;
-    const rows = path ? [
+    const rows = this.engineers.dispatch?.railMode ? [
+      ['Titans',this.kills], ['Train',path.integrity+'%'], ['Blows stopped',path.saved],['Signals',path.signals], ['Time',clockTime(s.time)],
+    ] : path ? [
       ['Raiders', this.kills], ['Hull', path.integrity+'%'], ['Shots stopped',path.saved], ['Time', clockTime(s.time)],
     ] : [
       ['Titans',this.kills],['Squad Kills',this.squadKills],['Phase',this.wave],
@@ -1868,7 +1873,7 @@ class Game {
     const next = STORY_CHAPTERS[this.chapterIdx + 1];
     const local = this.prefs.language==='id';
     document.getElementById('wintitle').textContent = local ? `BAB ${ch.num} SELESAI` : `CHAPTER ${ch.num} CLEARED`;
-    document.getElementById('windesc').textContent = local ? outcomes[ch.id] : this.engineers.dispatch ? 'The Oriel reached the pass. Every letter made it home.' : this.engineers.winches ? 'The iron seal is in place. Veya still has thirty names on her list.' : this.chapterIdx===0 ? 'A timber barricade buys the city one night. Three couriers are missing in the market.' : this.engineers.batteries ? 'The road is clear. '+this.engineers.batteries.status : this.engineers.rescue ? 'All three couriers are back at HQ. Their list gives the rescue team a place to start.' : this.engineers.signals ? 'All three beacons are alight. The last thirty refugees made it across.' : `${ch.title} — ${ch.subtitle}`;
+    document.getElementById('windesc').textContent = local ? outcomes[ch.id] : this.engineers.dispatch?.railMode ? 'The train is through the pass. There is still one seat left by the window.' : this.engineers.dispatch ? 'The Oriel reached the pass. Every letter made it home.' : this.engineers.winches ? 'The iron seal is in place. Veya still has thirty names on her list.' : this.chapterIdx===0 ? 'A timber barricade buys the city one night. Three couriers are missing in the market.' : this.engineers.batteries ? 'The road is clear. '+this.engineers.batteries.status : this.engineers.rescue ? 'All three couriers are back at HQ. Their list gives the rescue team a place to start.' : this.engineers.signals ? 'All three beacons are alight. The last thirty refugees made it across.' : `${ch.title} — ${ch.subtitle}`;
     document.getElementById('winreward').textContent = firstClear ? (local ? 'HADIAH BARU · ' : 'REWARD UNLOCKED · ')+chapter(ch,this.prefs.language).unlockReward.label : '';
     document.getElementById('nextch').classList.toggle('hidden', !next);
     document.getElementById('nextch').textContent = next ? (local ? 'LANJUT · BAB ' : 'NEXT: CH. ')+next.num+' '+chapter(next,this.prefs.language).title.toUpperCase() : '';
