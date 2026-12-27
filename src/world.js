@@ -1,3 +1,4 @@
+import { Curfew } from './city/curfew.js';
 import { SouthGate } from './city/southGate.js';
 import { Spires } from './bell/district.js';
 import { frost } from './bell/winter.js';
@@ -356,6 +357,7 @@ export class World {
     this.shelter.probes.lighting(this);
     this.windows.value=this.gameRef?.quality!==0&&this.gameRef?.prefs.rooms!==false;
     const eye = this.gameRef?.cam?.camera.position ?? center;
+    this.curfew.view(eye);
     if (this.gameRef) {
       if (this.airyard?.group.visible) this.airyard.update(this.time,this.gameRef.quality);
       const camera = this.gameRef.cam.camera;
@@ -759,14 +761,14 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
       const s = 10, h = 42;
       stones.push(place(boxGeo(s, h, s, 8, 8, stoneC), 0, h / 2, 0, 0));
       stones.push(place(boxGeo(s + 1.4, 1.2, s + 1.4, 8, 8, stoneC), 0, h + 0.6, 0, 0));
-      for (const [ox, oz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) stones.push(place(boxGeo(1.4, 7, 1.4, 8, 8, stoneC), (ox * s) / 2, h + 4.7, (oz * s) / 2, 0));
+      // Belfry posts and their caps are part of landmarks().
       stones.push(place(boxGeo(s, 1, s, 8, 8, stoneC), 0, h + 8.6, 0, 0));
       roofs.push(place(pyramidGeo(s / 2 + 0.6, 20, new THREE.Color('#4f5a66')), 0, h + 9, 0, 0));
       this.col.add(new Convex(new THREE.Vector3(0, h / 2, 0), 0, boxPlanes(s / 2, h / 2, s / 2), h, { surface: 'stone' }));
-      this.col.add(new Convex(new THREE.Vector3(0, h + 4.6, 0), 0, boxPlanes(s / 2 + 0.7, 4.6, s / 2 + 0.7), 10, { surface: 'stone' }));
       this.col.add(new Convex(new THREE.Vector3(0, h + 9, 0), 0, pyramidPlanes(s / 2 + 0.6, 20), 24, { surface: 'roof' }));
       this.obstacles.push({ x: 0, z: 0, r: 7, h: h + 29 });
       landmarks(this, this.standards);
+      this.curfew = new Curfew(this);
     }
 
     {
@@ -1226,6 +1228,7 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
   }
 
   resetDestruction(damage = null) {
+    this.curfew.reset();
     const dirtySecs = new Set();
     let changed = this.ramparts.reset(damage);
     if (this.market.reset(damage)) changed = true;
@@ -1517,6 +1520,7 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
     this.time += dt;
     this.uniformsTime.value = this.time;
     this.advanceWeather(dt);
+    this.curfew.update(dt);
     if (this.windmill) this.windmill.rotation.z += dt * 0.4;
     for (const d of this.depots) {
       d.ring.scale.setScalar(1 + Math.sin(this.time * 3) * 0.05);

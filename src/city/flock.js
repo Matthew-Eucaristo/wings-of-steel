@@ -49,19 +49,41 @@ function geometry(wing) {
     }
     face(0x737885, [0.092, 0.042, 0.103], [0.135, 0.037, -0.119], [0.195, 0.061, -0.033]);
   } else {
-    function volume(cx, cy, cz, w, h, d, col) {
-      const a = [cx, cy, cz + d],
-        b = [cx, cy, cz - d],
-        l = [cx - w, cy, cz],
-        r = [cx + w, cy, cz],
-        up = [cx, cy + h, cz],
-        down = [cx, cy - h, cz];
-      fan(col, up, a, l, b, r, a);
-      fan(col, down, a, r, b, l, a);
+    function volume(cx, cy, cz, w, h, d, col, sides = 8, tilt = 0) {
+      const rings = [];
+      const sin = Math.sin(tilt),
+        cos = Math.cos(tilt);
+      for (let i = 0; i < 6; i++) {
+        const lat = (i / 5 - 0.5) * Math.PI,
+          r = Math.cos(lat),
+          y = h * Math.sin(lat),
+          path = [];
+        for (let j = 0; j < sides; j++) {
+          const az = (2 * Math.PI * j) / sides,
+            z = d * r * Math.cos(az);
+          path.push([cx + w * r * Math.sin(az), cy + y * cos - z * sin, cz + y * sin + z * cos]);
+        }
+        rings.push(path);
+      }
+      for (let i = 0; i < 5; i++)
+        for (let j = 0; j < sides; j++) {
+          const k = (j + 1) % sides,
+            lo = rings[i],
+            hi = rings[i + 1];
+          if (i) face(col, lo[j], lo[k], hi[j]);
+          if (i < 4) face(col, hi[j], lo[k], hi[k]);
+        }
     }
-    volume(0, 0, 0, 0.091, 0.099, 0.231, 0xa8b1bb);
-    volume(0, 0.059, 0.137, 0.058, 0.072, 0.084, 0x455563);
-    volume(0, 0.056, 0.204, 0.025, 0.022, 0.057, 0xc77f4e);
+    volume(0, 0, 0, 0.084, 0.093, 0.213, 0xb9bdc5, 10, -0.161);
+    volume(0, 0.046, 0.113, 0.071, 0.104, 0.087, 0x476863, 9, -0.215);
+    volume(0, 0.111, 0.157, 0.064, 0.064, 0.078, 0x49576b, 9);
+    volume(0, 0.105, 0.235, 0.019, 0.013, 0.057, 0xb79462, 6, 0.095);
+    for (const s of [-1, 1]) {
+      volume(0.058 * s, 0.126, 0.181, 0.011, 0.013, 0.015, 0xe9a43c, 6);
+      volume(0.065 * s, 0.126, 0.181, 0.007, 0.008, 0.01, 0x1b1717, 6);
+      volume(0.037 * s, -0.089, -0.029, 0.011, 0.033, 0.012, 0xaf664a, 5, -0.41);
+      volume(0.037 * s, -0.116, -0.019, 0.026, 0.007, 0.046, 0xb06d49, 5);
+    }
     fan(0x3d4856, [0, 0.018, -0.06], [-0.086, -0.034, -0.29], [0, -0.027, -0.336], [0.086, -0.034, -0.29]);
   }
   const g = new BufferGeometry();
@@ -84,11 +106,14 @@ export class Flock extends Group {
     this.birds = Array.from({ length: count }, (_, i) => {
       const ledge = i % 4;
       const a = (ledge * Math.PI) / 2;
-      const u = (Math.floor(i / 4) - 4) * 0.9;
+      const u = (Math.floor(i / 4) - 4) * 0.88;
+      const low = ledge === 2;
+      const z = low ? 5.422 : 5.862;
+      const edge = low ? 43.64 + Math.round(Math.abs(u) / 1.29) * 0.27 : 50.135;
       return {
-        x: Math.sin(a) * 5.83 + Math.cos(a) * u,
-        y: ledge === 2 ? 43.43 : 50.28,
-        z: Math.cos(a) * 5.83 - Math.sin(a) * u,
+        x: Math.sin(a) * z + Math.cos(a) * u,
+        y: edge,
+        z: Math.cos(a) * z - Math.sin(a) * u,
         yaw: a + (r() - 0.5) * 1.41,
         delay: 0.37 + r() * 0.78,
         speed: 6.6 + 6.7 * r(),
@@ -120,11 +145,11 @@ export class Flock extends Group {
         d = b.speed * (dt - lift / 7);
       const a = b.yaw + b.arc * dt * 0.25;
       const beat = b.rate * dt + b.phase;
-      const flap = lift * (0.15 + Math.sin(beat) * 0.95) + (1 - lift) * 1.33;
+      const flap = lift * (0.15 + Math.sin(beat) * 0.95) + (1 - lift) * 0.045;
       actor.scale.setScalar(b.size);
       actor.position.set(
         b.x + d * Math.sin(a),
-        b.y + 0.11 + dt * b.ascent + lift * (1.66 + Math.sin(beat + 0.4) * 0.037),
+        b.y + 0.122 * b.size + dt * b.ascent + lift * (1.66 + Math.sin(beat + 0.4) * 0.037),
         b.z + d * Math.cos(a),
       );
       actor.rotation.set(
@@ -136,10 +161,17 @@ export class Flock extends Group {
       actor.updateMatrix();
       body.setMatrixAt(i, actor.matrix);
       side.copy(actor.quaternion);
+      // Fold the primaries along the tail when the birds are perched.
+      const fold = (1 - lift) * 1.408;
+      actor.rotateY(fold);
+      actor.rotateX((1 - lift) * 0.68);
       actor.quaternion.multiply(stroke.setFromAxisAngle(axis, flap));
       actor.updateMatrix();
       right.setMatrixAt(i, actor.matrix);
-      actor.quaternion.copy(side).multiply(stroke.setFromAxisAngle(axis, -flap));
+      actor.quaternion.copy(side);
+      actor.rotateY(-fold);
+      actor.rotateX((1 - lift) * 0.68);
+      actor.quaternion.multiply(stroke.setFromAxisAngle(axis, -flap));
       actor.updateMatrix();
       left.setMatrixAt(i, actor.matrix);
     });

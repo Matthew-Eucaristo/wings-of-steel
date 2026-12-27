@@ -1,3 +1,4 @@
+import { dialFrame, timepiece } from './city/horology.js';
 import { belfry } from './city/belfry.js';
 import { markPart } from './city/ornament.js';
 import * as THREE from 'three';
@@ -221,29 +222,6 @@ function paintClock(c) {
     }
     c.rotate(TAU / 60);
   }
-  for (const [angle, length, width] of [
-    [-0.98, 264, 25],
-    [1.02, 404, 14],
-  ]) {
-    c.save();
-    c.rotate(angle);
-    c.strokeStyle = '#191915';
-    c.lineWidth = 9;
-    c.fillStyle = '#ffe39f';
-    c.beginPath();
-    c.moveTo(0, -length);
-    c.lineTo(width * 1.7, -length + 65);
-    c.lineTo(width * 0.7, -length + 70);
-    c.lineTo(width, 86);
-    c.lineTo(0, 138);
-    c.lineTo(-width, 86);
-    c.lineTo(-width * 0.7, -length + 70);
-    c.lineTo(-width * 1.7, -length + 65);
-    c.closePath();
-    c.stroke();
-    c.fill();
-    c.restore();
-  }
   ring(35, 26, gold);
 }
 
@@ -306,7 +284,9 @@ export function landmarks(world, standards) {
     cloth = [];
   const disc = new THREE.CircleGeometry(3.56, 64);
   world.belfry = belfry(Masonry);
-  world.scene.add(world.belfry.yoke);
+  world.towerClock = timepiece(Masonry);
+  dialFrame(a);
+  world.scene.add(world.belfry.yoke, world.towerClock.mesh);
   a.box(0, 48.9, 0, 9.8, 1.19, 1.3, beam);
   a.box(0, 71.46, 0, 0.27, 4.99, 0.27, brass);
   a.piece(new THREE.SphereGeometry(0.53, 12, 10), 0, 71.6, 0, 1, 1, 1, brass);
@@ -331,7 +311,6 @@ export function landmarks(world, standards) {
     a.basis(0, 0, angle);
     a.box(4.82, 21.5, 4.82, 1.17, 42, 1.17, stone);
     a.box(4.82, 3.5, 4.82, 1.64, 7, 1.64, stone);
-    a.box(4.82, 46.52, 4.82, 1.76, 5.7, 1.76, stone);
     a.box(4.82, 52, 4.82, 1.73, 2.76, 1.73, stone);
     a.piece(new THREE.ConeGeometry(1.32, 5, 8), 4.82, 55.8, 4.82, 1, 1, 1, iron);
     a.box(4.82, 58.6, 4.82, 0.18, 1.9, 0.18, brass);

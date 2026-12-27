@@ -245,6 +245,7 @@ export class Titan {
 
   hit(part, dmg, point, dir, side = 0, opts = {}) {
     if (!this.alive) return { result: 'none' };
+    this.game.world?.curfew?.release(this);
     this.hitFlash = 1;
     // Let the blade connect before the upper body pitches away.
     this.recoil = part === 'nape' ? 0 : 1;
@@ -449,7 +450,8 @@ export class Titan {
     const isCrawler = this.type === 'crawler';
 
     const convoyPos = g.engineers?.getThreatAttractor(pos, this.type);
-    const chasePos = convoyPos || p.pos;
+    const lure = g.world.curfew?.listeners.get(this);
+    const chasePos = lure || convoyPos || p.pos;
     const chasingPlayer = chasePos === p.pos;
     const toT = _v2.subVectors(chasePos, pos);
     const distH = Math.hypot(toT.x, toT.z);
@@ -678,7 +680,8 @@ export class Titan {
         let hookedIn = false;
         for (let k = 0; k < 2; k++) if (p.hooks[k].state === 'attached' && p.hooks[k].owner === this) hookedIn = true;
         this.hookedT = hookedIn ? (this.hookedT || 0) + dt : 0;
-        const tokenFree = g.activeAttackers() < 2;
+        if (lure && distH < 4) targetSpeed = 0;
+        const tokenFree = !lure && g.activeAttackers() < 2;
         if (this.hookedT > 2.2 && clearStrike(g.world.col, this, p) && tokenFree && this.armCut[0] + this.armCut[1] < 2.4 && !attackCommitted && playerDistH < reach * 1.6) {
           this.hookedT = 0;
           const local = this.root.worldToLocal(_v.copy(p.pos));

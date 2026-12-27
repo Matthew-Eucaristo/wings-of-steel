@@ -542,6 +542,40 @@ const gateFlow = sceneBreak.every(r => r.ok && r.struck >= 4.4 && r.struck <= 4.
 failed ||= !gateFlow;
 console.log(`${gateFlow ? 'PASS' : 'FAIL'} south gate contact, skips and hand-off ${JSON.stringify(sceneBreak)}`);
 
+const toll = await run(`(() => {
+ const g=game,p=g.player,w=g.world,c=w.curfew;
+ const prior=[g.mode,g.arena,g.cam.fp,g.prefs.language];
+ g.mode='endless';g.arena='town';g.prefs.language='id';g.startSession(false);g.locked=true;g.syncPause();g.cam.fp=false;g.waveT=500;
+ const advance=n=>{for(let i=0;i<n;i++){g.step(1/60);g.input.endFrame()}};
+ const list=[['normal',21,36],['sprinter',-7,75],['armored',88,76],['normal',33,281]].map(([type,x,z],i)=>{
+   const t=new g.TitanClass(g,p.pos.clone().set(x,0,z),{type,seed:2028+i,instant:true});
+   t.heading=t.root.rotation.y=0;t.setState('chase');g.titans.push(t);return t;
+ });
+ p.pos.set(0,45.54,-24);p.vel.set(0,0,0);g.cam.yaw=g.cam.pitch=0;
+ g.cam.target.copy(p.pos);g.cam.computeAxes();advance(2);
+ const h=p.hooks[0],cam=g.cam.camera;
+ cam.lookAt(c.origin);cam.updateMatrixWorld();p.updateAim();p.computeCandidate(0);g.hud.update(.01);
+ const ready=p.aim?.collider?.curfew && p.cand[0].collider?.curfew && g.hud.el.pinpoint.textContent==='PANCING RAKSASA';
+ p.fire(h);for(let i=0;i<26&&h.state==='fly';i++)p.updateHook(h,1/60);
+ const hit=h.state==='attached'&&h.curfew&&Math.abs(h.tip.z)<1.5;
+ const pulled=c.listeners.size===2&&c.listeners.has(list[0])&&c.listeners.has(list[1])&&!c.strike(h.tip);
+ advance(12);
+ g.atlas.show(true);g.atlas.markAt(...g.atlas.proj.toMap(c.origin));
+ const marked=g.atlas.target===c.origin;
+ const hands=w.towerClock.mesh.instanceMatrix;
+ const t=c.elapsed,rev=hands.version;advance(30);
+ const paused=g.atlas.open&&c.elapsed===t&&rev===hands.version;
+ g.atlas.hide(false);g.locked=true;g.syncPause();advance(1);
+ const resumed=c.elapsed>t&&hands.version>rev;
+ g.returnToMenu();
+ const reset=!c.remaining&&!c.listeners.size&&!w.belfry.clapper.rotation.x&&!g.atlas.target;
+ [g.mode,g.arena,g.cam.fp,g.prefs.language]=prior;
+ return {ready:!!ready,hit,pulled,marked,paused,resumed,reset};
+})()`);
+const pealOK=Object.values(toll).every(Boolean);
+failed ||= !pealOK;
+console.log((pealOK?'PASS':'FAIL')+' clocktower hook, aggro and pause',JSON.stringify(toll));
+
 const tutorial = await run(`(() => {
   const g=game, i=g.input, p=g.player;
   const before=[g.playerClass,g.arena,g.cam.fp,g.prefs.fieldTutorial,g.prefs.language,g.prefs.binds.orbit];

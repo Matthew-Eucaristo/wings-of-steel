@@ -83,7 +83,7 @@ export function firePistolShot(player: any) {
 
   const cam = g.cam.camera;
   cam.getWorldDirection(_dir);
-  if (!player.precision && player.lock?.alive && player.pos.distanceTo(player.lock.nape.c) < 88) {
+  if (!player.precision && !player.aim?.collider?.curfew && player.lock?.alive && player.pos.distanceTo(player.lock.nape.c) < 88) {
     _v.subVectors(player.lock.nape.c, cam.position).normalize();
     if (_v.dot(_dir) > 0.9) _dir.lerp(_v, 0.55).normalize();
   }
@@ -132,6 +132,8 @@ export function firePistolShot(player: any) {
       player.exitStrike(t, run.side, player.speed, run.sweet, run.sweet);
     }
     g.onStrike(t, r.result, r.armorDmg || r.dealt || baseDmg, hit.point.clone(), 'pistol');
+  } else if (hit?.collider?.curfew) {
+    if (!g.world.curfew.strike(hit.point)) g.vfx.sparks(hit.point, 8);
   } else if (hit?.collider?.crystal) {
     g.shifters.forge.fracture(hit.collider.crystal,hit.point);
   } else if (hit?.collider?.house) {

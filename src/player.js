@@ -100,6 +100,7 @@ class Hook {
     this.joint = null;
     this.owner = null;
     this.house = this.winch = this.eye = null;
+    this.curfew = false;
     this.len = 0;
     this.t = 0;
     this.tension = 0;
@@ -326,6 +327,14 @@ export class Player {
       }
     }
 
+    if (this.aim?.collider?.curfew && !this.run.target) {
+      out.ok = true;
+      out.collider = this.aim.collider;
+      out.surface = this.aim.surface;
+      out.point.copy(this.aim.point);
+      return;
+    }
+
     if (this.lock && !this.precision) {
       const aimAtStatic = this.aim && !this.aim.collider?.owner && this.aim.surface !== 'ground' && this.aim.t < 95;
       _v3.subVectors(this.lock.nape.c, cam.camera.position);
@@ -492,6 +501,7 @@ export class Player {
     h.target.copy(targetPt);
     h.winch=cand.winch || pairSource?.winch || null;
     h.eye=cand.eye || null;
+    h.curfew = pairSource?.curfew ?? !!col?.curfew;
     h.joint = pairSource?.joint || null;
     h.owner = pairSource?.owner || lockOwn || null;
     h.house = pairSource?.house || col?.house || blockAt(col, targetPt);
@@ -554,6 +564,7 @@ export class Player {
     h.joint = null;
     h.owner = null;
     h.house = h.winch = h.eye = null;
+    h.curfew = false;
     h.tension = 0;
     this.game.audio.hookRetract(h.side);
   }
@@ -1007,7 +1018,7 @@ export class Player {
     this.model.triggerSpearAnim();
 
     const direct = this.aim?.collider?.owner;
-    const lockTarget = this.precision ? null : direct?.alive ? direct : this.lock?.alive ? this.lock : null;
+    const lockTarget = this.precision || this.aim?.collider?.curfew ? null : direct?.alive ? direct : this.lock?.alive ? this.lock : null;
     const aimPoint = lockTarget?.nape.c || this.aim?.point;
     const origin = _v4.copy(this.pos);
     origin.y -= 0.15;
@@ -1094,6 +1105,7 @@ export class Player {
             g.vfx.sparks(s.pos, 14);
             g.hud.pop(s.pos, 'LATCHED', 'small');
           } else {
+            if (hit.collider?.curfew) g.world.curfew.strike(hit.point);
             g.scene.remove(s.mesh); g.explode(s.pos,'spear',hit.normal,s.vel); this.spearShots.splice(i, 1); continue;
           }
         } else s.pos.addScaledVector(_v, len);

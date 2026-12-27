@@ -21,6 +21,10 @@ Aktifkan **Prolog** di Bab I. Setelah lonceng berbunyi, perhatikan gerobak biru 
 
 Tekan **Spasi**, **Enter**, tombol **View** pada stik, atau klik untuk melewati prolog. Jika **Latihan Awal** aktif, kamu masuk ke lapangan latihan Rhea. Jika latihan dimatikan, kamu langsung memegang kendali di atap.
 
+**Manfaatkan lonceng Halvard.** Tekan **Tab** saat bertempur di kota, lalu tandai ikon lonceng di tengah peta. Lingkaran putus-putus menunjukkan jangkauannya sejauh 235 m. Bidik perunggu di atas jam sampai muncul **PANCING RAKSASA**, lalu tembak atau gunakan satu kait. Lingkaran emas di radar menandai raksasa yang berbalik ke arah menara. Terbanglah melewati celah di samping lonceng untuk menyergap dari belakang.
+
+Efeknya bertahan hingga 7 detik dan berakhir lebih awal jika kamu mendekat atau raksasa terkena serangan. Bos dan raksasa yang sudah mulai menyerang mengabaikannya. Tunggu 22 detik sejak bunyi terakhir untuk mengulanginya.
+
 ### Tingkat kesulitan kampanye
 
 Kamera awal mengikuti pengintai dari belakang. Tekan **V** untuk melihat dari matanya. Pilih kesulitan di layar kampanye sebelum berangkat. Pengaturan ini tersimpan dan tidak mengubah latihan, arena tanpa akhir, atau mode multipemain.

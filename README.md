@@ -12,6 +12,8 @@ Use a recent desktop browser with hardware acceleration. Click **Play → Story 
 
 In Chapter I, enable **Intro Cutscene** to see the South Gate fall. Follow the blue steam cart with the gold wings. Its engineers step aboard when the convoy accelerates, then fan out to work at the gate. Press **Space**, **Enter**, click, or press **View** on the controller to skip the prologue.
 
+Open **Tab** in Halvard and mark the bell at the centre of the map. Its dashed circle shows the 235 m sound radius. Hook or shoot the bronze bell to draw nearby giants for up to 7 seconds. Gold rings identify the distracted targets. Attack from behind, or slip between a pillar and the casting to cross the market. Bosses ignore the call. Allow 22 seconds between peals.
+
 The main menu opens while the district is being built. You can choose a chapter, configure graphics or read the archive straight away. Deploy displays the chapter painting until the opening shot has been submitted. **Esc** or **B** on a controller cancels deployment. Switching tabs during this transition also returns to the menu.
 
 1. Aim high and hold **Q** or **E** to grapple. Hold both for twin anchors. **Space** pulls the winches and **Shift** adds thrust. Release both hooks on the rising arc.

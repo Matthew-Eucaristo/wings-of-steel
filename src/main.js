@@ -1253,6 +1253,7 @@ class Game {
     this.input.pulse('latch');
     const flesh = !!h.owner && !h.owner.bell;
     this.audio.hookHit(h.tip, flesh);
+    if (h.curfew) this.world.curfew.strike(h.tip);
     if (flesh) this.vfx.bloodSpray(h.tip, _v.set(0, 1, 0), 6, 0.5);
     else { this.vfx.sparks(h.tip, 7); this.vfx.dust(h.tip, 1, 3); }
     this.cam.shake(flesh ? 0.06 : 0.045);

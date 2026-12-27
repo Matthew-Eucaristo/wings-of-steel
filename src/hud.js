@@ -660,6 +660,7 @@ export class HUD {
       }
     }
 
+    g.world.curfew.draw(ctx,toR);
     for (let i = 0; i < g.titans.length; i++) {
       const t = g.titans[i];
       if (!t.alive) continue;
@@ -945,7 +946,9 @@ export class HUD {
     const aim = p.aim;
     const manual = p.precision && !mountedCannon && !p.dead;
     const part = manual ? aim?.collider : p.nearPart;
-    const zone = !p.dead && !p.run.target && !mountedCannon ? bodyLabel(part) : '';
+    const zone = !p.dead && !p.run.target && !mountedCannon
+      ? aim?.collider?.curfew ? g.world.curfew.hint : bodyLabel(part)
+      : '';
     const aimed = manual && !p.run.target;
     e.cross.classList.toggle('precision', aimed);
     e.pinpoint.classList.toggle('hidden', !zone && !aimed);

@@ -1,3 +1,4 @@
+import { CALL } from './city/curfew.js';
 import { place } from './locale/archive.js';
 import { ui } from './locale/interface.js';
 // Cartography is rebuilt from the current collision world only on opening
@@ -56,6 +57,13 @@ function fixes(g) {
       if (post.hp && post !== g.engineers.batteries.priority)
         points.push({ pos: post.pos, name: post.name + ' gun', color: gold });
     }
+  if (sector(g.arena) === CITY && g.world.curfew.enabled)
+    points.push({
+      pos: g.world.curfew.origin,
+      name: g.prefs.language === 'id' ? 'Lonceng Halvard' : 'Halvard Bell',
+      color: '#e5b980',
+      curfew: true,
+    });
   const bell = g.engineers.dispatch;
   if (bell?.bellMode) {
     for (const b of bell.signals.posts)
@@ -243,8 +251,9 @@ export class Atlas {
       this.clearPin();
       return;
     }
-    this.pin.classList.toggle('hidden', d < 6);
-    if (d < 6) return;
+    const hide = d < 6 || (this.fix.curfew && player.aim?.collider?.curfew);
+    this.pin.classList.toggle('hidden', !!hide);
+    if (hide) return;
     const dy = this.target.y - player.pos.y;
     v.copy(this.target).project(cam.camera);
     let x = v.x,
@@ -473,9 +482,34 @@ export class Atlas {
         circle(...toMap(peer.pos), 6, g.net.dueling ? danger : ally, '#061622', 2);
     for (const f of this.fixes) {
       const [x, y] = toMap(f.pos);
+      if (f.curfew) {
+        const ready = !g.world.curfew.remaining;
+        const color = ready ? gold : '#a9a499';
+        ctx.save();
+        if (this.fix?.curfew || g.world.curfew.listeners.size) {
+          ctx.setLineDash([7, 5]);
+          circle(x, y, CALL.range * scale, '#ffcf6814', color + 'b5', 2);
+          ctx.setLineDash([]);
+        }
+        circle(x, y, 14, '#182028', color, 2);
+        ctx.translate(x, y);
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(-8, 5);
+        ctx.quadraticCurveTo(-6, 3, -6, -1);
+        ctx.bezierCurveTo(-6, -12, 6, -12, 6, -1);
+        ctx.quadraticCurveTo(6, 3, 8, 5);
+        ctx.closePath();
+        ctx.fill();
+        circle(0, 7, 2, color);
+        circle(0, -8, 2, color);
+        ctx.restore();
+        continue;
+      }
       if (f.shelter) continue;
       if (f.color === danger) {
         circle(x, y, 6, danger, '#311615', 2);
+        if (g.world.curfew.listeners.has(f.enemy)) circle(x, y, 10, null, gold, 2);
         continue;
       }
       if (g.mode === 'training' && f.color === gold) {
@@ -525,9 +559,17 @@ export class Atlas {
           ? 'KODE ' + g.world.airyard.seed + '  /  JEDA'
           : 'SEED ' + g.world.airyard.seed + '  /  PAUSED'
         : ui(g, 'FIELD SURVEY  /  PAUSED');
-    el('atlas-legend').textContent = el('obj').textContent;
+    el('atlas-legend').textContent = this.fix?.curfew
+      ? id
+        ? 'Kait atau tembak lonceng untuk memancing raksasa hingga ' + CALL.duration + ' detik. Bos kebal.'
+        : 'Hook or shoot the bell to draw giants for up to ' + CALL.duration + ' seconds. Bosses resist.'
+      : el('obj').textContent;
     el('atlas-status').textContent = this.target
-      ? ui(g, this.label) + ' · ' + Math.round(this.target.distanceTo(g.player.pos)) + ' m'
+      ? ui(g, this.label) +
+        ' · ' +
+        Math.round(this.target.distanceTo(g.player.pos)) +
+        ' m' +
+        (this.fix?.curfew && g.world.curfew.remaining ? ' · ' + Math.ceil(g.world.curfew.remaining) + ' s' : '')
       : pad
         ? id
           ? 'Geser stik kanan dan tekan X.'
