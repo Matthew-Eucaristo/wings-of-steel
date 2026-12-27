@@ -1,9 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { protectCamera } from '../src/physics/cameraClearance.js';
+import { followHarness, protectCamera } from '../src/physics/cameraClearance.js';
 import { CollisionWorld, Convex, boxPlanes } from '../src/collision.js';
 import { flyThrough } from '../src/physics/orbit.ts';
+
+test('chase camera snaps on transfer and keeps frame-independent damping in flight', () => {
+  const harness = new Vector3(3, 22, 322);
+  for (const hz of [24, 30, 60, 144, 240]) {
+    const target = new Vector3(-3, 23, 65);
+    followHarness(target, harness, 1 / hz);
+    assert.deepEqual(target, harness);
+    target.z -= 5;
+    for (let i = 0; i < hz / 6; i++) followHarness(target, harness, 1 / hz);
+    assert.ok(Math.abs(harness.z - target.z - 5 * Math.exp(-4)) < 1e-9);
+  }
+});
 
 test('camera travel rejects eaves above a legal body position without moving the player', () => {
   const col = new CollisionWorld();

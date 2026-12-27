@@ -1147,6 +1147,7 @@ const gates = await run(`(()=>{
  let minY=Infinity,track=false;
  const tick=(frames)=>{for(let i=0;i<frames;i++){g.step(1/60);I.endFrame();if(track)minY=Math.min(minY,p.pos.y)}};
  const e=g.engineers,d=e.winches;
+ const fp=g.cam.fp;g.cam.fp=false;
  g.wave=5;e.convoyPos.z=e.convoyTargetZ;tick(160);
  const blocked= !g.won && e.sealProgress===.24&&!d.ready;
  const activate=post=>{
@@ -1162,8 +1163,9 @@ const gates = await run(`(()=>{
  p.pos.set(3,22,322);p.vel.set(0,0,0);
  track=true;
  const first=activate(d.posts[0]);
-
+ g.cam.fp=true;
  const second=activate(d.posts[1]);
+ g.cam.fp=fp;
 
  track=false;
  tick(248);

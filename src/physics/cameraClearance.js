@@ -8,6 +8,14 @@ const nearby = [],
   hit = createRayHit();
 const fixed = { dynamics: false };
 
+// Ordinary swings use a damped chase arm. A respawn, hoist or checkpoint
+// can jump districts within a tick. Interpolating those discontinuities both
+// sweeps the camera through buildings and aims the next cable from the old site.
+export function followHarness(target, harness, seconds) {
+  if (target.distanceToSquared(harness) > 18 * 18) return target.copy(harness);
+  return target.lerp(harness, 1 - Math.exp(-24 * seconds));
+}
+
 // The physics capsule already guarantees clearance at the upper chest.
 // Trace from that point even when camera smoothing lags behind a sharp turn.
 // Correct for the view frustum and the overhang of decorative eave boards.

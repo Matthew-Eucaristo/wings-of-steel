@@ -1,4 +1,4 @@
-import { protectCamera } from "./physics/cameraClearance.js";
+import { followHarness, protectCamera } from "./physics/cameraClearance.js";
 import * as THREE from 'three';
 import { clamp, damp, lerp } from './util.js';
 import { createRayHit } from './collision.js';
@@ -107,7 +107,7 @@ export class CameraRig {
     const tgt = _t.copy(p.pos); tgt.y += 0.55;
     if (p.grabbedBy) { p.grabbedBy.head.getWorldPosition(_v); tgt.lerp(_v, 0.4); }
     if (!this.game.started) tgt.y += 2.2;
-    this.target.lerp(tgt, 1 - Math.exp(-24 * rdt));
+    followHarness(this.target, tgt, rdt);
     let wantDist = clamp(4.2 + sp * 0.04, 4.2, 6.0);
     if (p.grabbedBy) wantDist = 6 + p.grabbedBy.height * 0.9;
     if (p.dead) wantDist = 10;
