@@ -102,6 +102,29 @@ export const fieldShader = transport + /* glsl */ `
 export const compositeShader = transport + /* glsl */ `
   uniform sampler2D tDiffuse,tAmbient,tField;
   uniform bool reduced;
+  uniform float focus;
+
+  // Far-field circle of confusion, in physical pixels. Only the close
+  // dialogue shots set a focus distance. The same depth image rejects
+  // samples from the actor and letter, keeping the outline free of halos.
+  vec3 defocus(vec3 color, float z){
+    float coc = max(0.,1.-focus/z);
+    if(coc<=.16)return color;
+    vec2 size=vec2(textureSize(tDiffuse,0));
+    vec2 extent=clamp((coc-.13)*size.y*.0128,.5,12.)/size;
+    vec2 direction=vec2(1.,0.);
+    mat2 spin=mat2(-.737369,.67549,-.67549,-.737369);
+    float weight=1.;
+    for(int i=0;i<26;i++){
+      direction=spin*direction;
+      vec2 uv=vUv+direction*extent*sqrt((float(i)+.61)/26.);
+      float sampleDepth=-viewPos(uv).z;
+      float mask=smoothstep(.145,.48,1.-focus/sampleDepth);
+      color+=clamp(texture2D(tDiffuse,uv).rgb,vec3(0.),vec3(9.))*mask;
+      weight+=mask;
+    }
+    return color/weight;
+  }
 
   vec4 upsample(vec3 p, vec3 n, float jitter) {
     ivec2 size=textureSize(tField,0);
@@ -215,7 +238,8 @@ export const compositeShader = transport + /* glsl */ `
       float ao=texture2D(tAmbient,vUv).r;
       if(ao>=0. && ao<=1.) c *= mix(1.,ao,.8*ambient*(1.-smoothstep(70.,180.,-p.z)));
     }
-    if(volume && -p.z>94. && -p.z<3000.)
+    if(focus>0.)c=defocus(c,-p.z);
+    else if(volume && -p.z>94. && -p.z<3000.)
       c=mix(c,distanceBlur(c,-p.z),smoothstep(94.,280.,-p.z));
     c = c*local.r + fogTint*(1.-local.r) + sunTint*local.g;
     gl_FragColor = vec4(c,1.);

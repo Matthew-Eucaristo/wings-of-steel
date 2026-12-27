@@ -1604,6 +1604,48 @@ const langOK=Object.values(interfaceCheck).every(Boolean);
 failed ||= !langOK;
 console.log((langOK?'PASS':'FAIL')+' switch interface language',JSON.stringify(interfaceCheck));
 
+// The cinematics share their actors between sessions. Exercise a real render
+// before, during and after a dialogue close-up, including a skip and a motion
+// override. Focus must never survive the transition back to flight.
+const filmFocus = await run(`(()=>{
+  const g=game, I=g.input;
+  const old=[g.mode,g.arena,g.weather,g.chapterIdx,g.maxWave,g.prefs.cinemaFocus,g.prefs.comfort,g.quality];
+  const sample=()=>{
+    g.step(1/60); I.endFrame();g.post.render(g.elapsed);
+    return g.post.air.uniforms.focus.value;
+  };
+  try {
+    g.mode='campaign';g.arena='airyard';g.weather='dawn';g.chapterIdx=7;g.maxWave=3;
+    g.prefs.cinemaFocus=true;g.prefs.comfort=false;
+    g.setQuality(2,false);
+    g.startSession(true,false);I.clear();g.locked=true;g.syncPause();
+    const wide=sample()===0;
+    const a=g.story.letters.pilot.actor;
+    const frame=a.mouthMesh.geometry.attributes.position;
+    const previous=frame.version;
+    g.story.t=10.55;
+    const close=sample();
+    const face=a.gloves.length===2 && a.eyes.x>0 && frame.version>previous;
+    g.prefs.comfort=true;
+    const steady=sample()===0;
+    g.prefs.comfort=false;g.prefs.cinemaFocus=false;
+    const off=sample()===0;
+    g.prefs.cinemaFocus=true;
+    const restored=sample()>.5;
+    I.keys.add('Space');I.edge.add('Space');
+    const reset=sample()===0 && !g.story.active && g.started;
+    return {wide,focus:close>.5 && close<3,face,steady,off,restored,reset};
+  } finally {
+    I.clear();g.returnToMenu();
+    const q=old.pop();
+    [g.mode,g.arena,g.weather,g.chapterIdx,g.maxWave,g.prefs.cinemaFocus,g.prefs.comfort]=old;
+    g.setQuality(q,false);
+  }
+})()`);
+const focusOK = Object.values(filmFocus).every(Boolean);
+failed ||= !focusOK;
+console.log((focusOK?'PASS':'FAIL')+' dialogue focus, hands and skip', JSON.stringify(filmFocus));
+
 const spires = await run(`(() => {
  const g=game,p=g.player,a=g.shifters,I=g.input,B=g.prefs.binds,old=[g.mode,g.arena,g.exercise,g.weather,p.hookMode];
  const step=(n)=>{for(let j=0;j<n;j++){g.step(1/60);I.endFrame()}};

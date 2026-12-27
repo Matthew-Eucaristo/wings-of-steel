@@ -90,10 +90,19 @@ export function aviator(a) {
   }
   mk(head, new T.BoxGeometry(0.028, 0.012, 0.011), steel, 0, 0.171, 0.113);
   mk(head, new T.BoxGeometry(0.011, 0.014, 0.012), brass, 0, 0.171, 0.114);
-  // The pupils look from the page to the horizon. Only rotate the group
-  // by a few degrees to keep the whites seated against the cheek.
-  return (t, read, smile) => {
+  // Eye darts lead the turn of the head. Close the lids on each shift
+  // between the letter, the listener, and the horizon.
+  return (t, read, smile, open, alert = 0) => {
     const glint = Math.sin(t * 2.5) * 0.045;
+    const shift = Math.tanh(5.4 * Math.sin(t * 2.11));
+    const blink = Math.pow(Math.max(0, Math.cos(1.87 * t - 0.82)), 225);
+    a.eyes.set(
+      -1.17 * read + shift * 0.73 + alert * 2.65,
+      0.4 - 3.8 * read + 2.81 * alert,
+      (1 - 0.21 * smile - 0.085 * read + 0.079 * alert) * (1 - blink),
+      smile * 0.7,
+    );
+    a.say(open, 0.84 * smile - 0.28 * alert, 0.24 + 0.24 * Math.cos(t * 19.14));
     hair.forEach(
       (lock, i) =>
         (lock.rotation.x = -0.019 + 0.076 * Math.sin(t * 6 + i * 1.48) + 0.027 * Math.cos(11 * t + i * 0.71)),
@@ -102,12 +111,8 @@ export function aviator(a) {
       const side = i ? 1 : -1;
       a.brows[i].rotation.z = side * (0.095 - 0.268 * read - 0.11 * smile);
       a.brows[i].position.y = 0.117 + 0.003 * read + 0.0035 * smile + glint * 0.016;
-      a.lids[i].rotation.set(
-        0.16 * read,
-        side * (0.39 - 0.058 * read) + glint,
-        side * (0.09 + 0.042 * smile),
-        'YXZ',
-      );
+      a.brows[i].position.y += 0.003 * open + 0.003 * alert;
+      a.brows[i].rotation.z += side * 0.13 * alert;
     }
   };
 }

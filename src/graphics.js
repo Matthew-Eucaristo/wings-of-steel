@@ -10,6 +10,7 @@ export const defaults = {
   mist: true,
   shadows: true,
   bloom: true,
+  cinemaFocus: true,
   grain: true,
   motion: !matchMedia('(prefers-reduced-motion: reduce)').matches,
   comfort: matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -75,6 +76,7 @@ const options = [
   ['motion', 'Speed blur & lens effects'],
   ['reflections', 'Screen-space reflections'],
   ['comfort', 'Steady camera · fixed FOV'],
+  ['cinemaFocus', 'Cutscene depth of field'],
   ['grain', 'Film grain'],
   ['foliage', 'Grass & particles'],
 ];
@@ -103,21 +105,24 @@ export function bindGraphics(game, save) {
   });
   const sync = () => {
     for (const { id, input, label, row, values } of inputs) {
-      row.firstChild.data = ui(game,label);
-      if (values) values.forEach(([,title],index)=>input.options[index].text = ui(game,title));
+      row.firstChild.data = ui(game, label);
+      if (values) values.forEach(([, title], index) => (input.options[index].text = ui(game, title)));
       if (values) input.value = prefs[id];
       else input.checked = prefs[id];
       input.disabled =
         (id === 'targetFPS' && !prefs.dynamicScale) ||
+        (id === 'cinemaFocus' && (prefs.comfort || prefs.quality === 0)) ||
         (prefs.quality === 0 &&
           ['ao', 'airDetail', 'mist', 'reflections', 'rooms', 'indirect', 'shadows', 'bloom'].includes(id));
     }
-    document.getElementById('quality-note').textContent = ui(game,
+    document.getElementById('quality-note').textContent = ui(
+      game,
       prefs.quality === 0
         ? 'Low disables shadows, bloom, AO, reflections and fog. SMAA falls back to FXAA.'
         : prefs.dynamicScale
           ? 'Resolution adapts to the target FPS and your display during combat.'
-          : 'Fixed resolution. Render scale is limited by your preset and display.');
+          : 'Fixed resolution. Render scale is limited by your preset and display.',
+    );
   };
   return sync;
 }

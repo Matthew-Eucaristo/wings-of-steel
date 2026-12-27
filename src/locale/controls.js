@@ -65,6 +65,7 @@ export const controls = {
   'Indirect light · probe grid': 'Cahaya tak langsung',
   'Window interiors': 'Interior jendela',
   'Volumetric fog': 'Kabut volumetrik',
+  'Cutscene depth of field': 'Fokus sinematik',
   'Fog & SSAO detail': 'Detail kabut dan SSAO',
   Balanced: 'Seimbang',
   Native: 'Penuh',

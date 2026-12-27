@@ -1,3 +1,4 @@
+import { glove } from '../air/gloves.js';
 // Keep rigid panels in joint space. A joint index and a surface description
 // travel with each vertex so one draw can shade cloth, leather and brass.
 import * as T from 'three';
@@ -348,7 +349,8 @@ export function ridingCoat(m, mk, M) {
       loop.rotation.y = s * (z > 0 ? 0.6 : -0.6);
     }
     // Hip pouch, overlapping flap, clasp and a shallow crease.
-    mk(new T.BoxGeometry(0.07, 0.088, 0.055), m.skirtMat, hips, s * 0.124, -0.015, 0.133).rotation.y = s * 0.38;
+    mk(new T.BoxGeometry(0.07, 0.088, 0.055), m.skirtMat, hips, s * 0.124, -0.015, 0.133).rotation.y =
+      s * 0.38;
     mk(new T.BoxGeometry(0.075, 0.036, 0.06), M.strap, hips, s * 0.124, 0.009, 0.137).rotation.y = s * 0.38;
     mk(new T.BoxGeometry(0.016, 0.024, 0.009), trim, hips, s * 0.134, -0.001, 0.166).rotation.y = s * 0.38;
     mk(
@@ -431,17 +433,20 @@ export function sleeve(m, mk, M, sh, el, hand, s) {
     el,
   );
   mk(band(0.048, 0.055, 0.045), M.strap, el, 0, -0.228);
-  mk(new T.SphereGeometry(0.039, 10, 8), M.strap, hand, 0, -0.021, 0).scale.set(0.89, 1.31, 1.11);
-  mk(new T.SphereGeometry(0.03, 8, 6), M.strap, hand, -s * 0.023, -0.014, 0.021).scale.set(0.57, 1.08, 0.61);
-  mk(new T.BoxGeometry(0.028, 0.057, 0.055), m.sheathMat, hand, s * 0.021, -0.013, 0.003);
-  if (m.lightweight) return;
-  for (let i = 0; i < 4; i++) {
-    mk(new T.SphereGeometry(0.013, 7, 5), m.bootsMat, hand, -s * 0.009, 0.009 - i * 0.018, 0.032).scale.set(
-      2.2,
-      0.91,
-      1.13,
-    );
-    mk(new T.BoxGeometry(0.021, 0.011, 0.026), m.metalMat, hand, s * 0.028, 0.009 - i * 0.017, 0.021);
+  if (m.performer) glove(m, mk, M, hand, s);
+  else {
+    mk(new T.SphereGeometry(0.039, 10, 8), M.strap, hand, 0, -0.021, 0).scale.set(0.89, 1.31, 1.11);
+    mk(new T.SphereGeometry(0.03, 8, 6), M.strap, hand, -s * 0.023, -0.014, 0.021).scale.set(0.57, 1.08, 0.61);
+    mk(new T.BoxGeometry(0.028, 0.057, 0.055), m.sheathMat, hand, s * 0.021, -0.013, 0.003);
+    if (m.lightweight) return;
+    for (let i = 0; i < 4; i++) {
+      mk(new T.SphereGeometry(0.013, 7, 5), m.bootsMat, hand, -s * 0.009, 0.009 - i * 0.018, 0.032).scale.set(
+        2.2,
+        0.91,
+        1.13,
+      );
+      mk(new T.BoxGeometry(0.021, 0.011, 0.026), m.metalMat, hand, s * 0.028, 0.009 - i * 0.017, 0.021);
+    }
   }
   for (const y of [-0.139, -0.152]) mk(band(0.073, 0.007, 0.073), M.strap, sh, 0, y);
   mk(new T.BoxGeometry(0.021, 0.034, 0.012), m.trimMat, sh, 0, -0.146, 0.069);

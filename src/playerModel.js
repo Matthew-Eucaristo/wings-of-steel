@@ -1,3 +1,4 @@
+import { fitAccessories } from './entities/accessories.js';
 import { StrikeIK } from './combat/contact.ts';
 import { assembleUniform, recolorUniform, ridingBoot, ridingCoat, sleeve } from './entities/tailor.js';
 import { advanceStep, stepState } from './entities/stride.js';
@@ -135,30 +136,13 @@ export const DEFAULT_APPEARANCE = {
   crest: 'survey',
 };
 
-export function headLatheGeo() {
-  const pts = [
-    new THREE.Vector2(0.001, -0.008),
-    new THREE.Vector2(0.036, 0.002),
-    new THREE.Vector2(0.068, 0.025),
-    new THREE.Vector2(0.088, 0.062),
-    new THREE.Vector2(0.095, 0.105),
-    new THREE.Vector2(0.094, 0.145),
-    new THREE.Vector2(0.076, 0.18),
-    new THREE.Vector2(0.044, 0.2),
-    new THREE.Vector2(0.001, 0.208),
-  ];
-  return new THREE.LatheGeometry(pts, 20);
-}
-
+const _browShadow = new THREE.Color(0x4f372f);
 let BASE_MATS = null;
 function getBaseMats() {
   if (BASE_MATS) return BASE_MATS;
   BASE_MATS = {
     strap: new THREE.MeshStandardMaterial({ color: '#281b12', roughness: 0.56 }),
     darkMetal: new THREE.MeshStandardMaterial({ color: '#2b3036', roughness: 0.34, metalness: 0.86 }),
-    sparkle: new THREE.MeshBasicMaterial({ color: '#fffffa', toneMapped: false }),
-    eyeWhite: new THREE.MeshStandardMaterial({ color: '#f7f5f0', roughness: 0.16 }),
-    pupil: new THREE.MeshStandardMaterial({ color: '#0d1014', roughness: 0.1 }),
     spear: new THREE.MeshStandardMaterial({ color: '#34302c', emissive: '#ff5a28', emissiveIntensity: 1.35, roughness: 0.42, metalness: 0.65 }),
     glass: new THREE.MeshStandardMaterial({ color: '#3e627a', roughness: 0.12, metalness: 0.85, transparent: true, opacity: 0.82 }),
     scar: new THREE.MeshStandardMaterial({ color: '#9e4a42', roughness: 0.78 }),
@@ -172,6 +156,7 @@ export class PlayerModel {
   constructor(scene, appearance = {}, opts = {}) {
     this.scene = scene;
     this.lightweight = !!opts.lightweight;
+    this.performer = !!opts.performer;
     const M = getBaseMats();
 
     this.skinMat = new THREE.MeshStandardMaterial({ color: '#e4bca0', roughness: 0.56 });
@@ -230,42 +215,9 @@ export class PlayerModel {
     collarAndMantle(this,spine,neck,mk,M);
     const head = G(neck, 0, 0.095, 0.006);
     this.head = head;
-    const headMesh = mk(headLatheGeo(), this.skinMat, head, 0, 0, 0);
-    headMesh.scale.set(0.95, 1.0, 1.02);
-    portrait(this,head,mk,G,M);
+    portrait(this,head,mk,M);
 
-    this.accGroups = {};
-    const gScar = G(head);
-    const sc1 = mk(new THREE.BoxGeometry(0.005, 0.042, 0.005), M.scar, gScar, 0.044, 0.068, 0.085);
-    sc1.rotation.z = -0.38;
-    this.accGroups.scar = gScar;
-
-    const gGog = G(head);
-    mk(new THREE.CylinderGeometry(0.098, 0.098, 0.022, 18, 1, true), M.strap, gGog, 0, 0.144, -0.002).scale.set(0.95, 1, 1.0);
-    for (const sx of [-1, 1]) {
-      const rim = mk(new THREE.TorusGeometry(0.026, 0.0055, 8, 16), this.trimMat, gGog, sx * 0.035, 0.146, 0.113);
-      rim.rotation.y = sx * 0.18;
-      const lens = mk(new THREE.CircleGeometry(0.023, 14), M.glass, gGog, sx * 0.035, 0.146, 0.114);
-      lens.rotation.y = sx * 0.18;
-    }
-    this.accGroups.goggles = gGog;
-
-    const gPatch = G(head);
-    const patch = mk(new THREE.SphereGeometry(0.022, 10, 8), M.strap, gPatch, -0.037, 0.094, 0.095);
-    patch.scale.set(1.27, 0.94, 0.52);patch.rotation.y=-.39;
-    const pStrap = mk(new THREE.TorusGeometry(0.096, 0.004, 6, 20), M.strap, gPatch, 0, 0.106, 0);
-    pStrap.rotation.set(Math.PI / 2 + 0.16, 0.18, 0);
-    this.accGroups.eyepatch = gPatch;
-
-    const gMask = G(head);
-    const mask = mk(new THREE.CylinderGeometry(0.078, 0.066, 0.06, 14, 1, false, -Math.PI * 0.52, Math.PI * 1.04), M.strap, gMask, 0, 0.044, 0.018);
-    mask.scale.set(1.06, 1, 1.06);
-    this.accGroups.mask = gMask;
-
-    const gVisor = G(head);
-    const vis = mk(new THREE.CylinderGeometry(0.102, 0.1, 0.036, 18, 1, true, -Math.PI * 0.42, Math.PI * 0.84), M.glass, gVisor, 0, 0.096, 0.004);
-    vis.scale.set(0.96, 1, 1.02);
-    this.accGroups.visor = gVisor;
+    fitAccessories(this,head,G,mk,M);
 
     this.hairGroups = {};
     crown(this,head,mk);
@@ -289,12 +241,12 @@ export class PlayerModel {
     }
     this.hairGroups.scout = gScout;
 
-    const gLevi = G(head);
+    const curtain = G(head);
     for (const sx of [-1, 1]) {
-      addStrand(gLevi, sx * 0.042, 0.17, 0.072, -0.22, sx * 0.28, sx * 0.28, 0.048, 0.078, 0.022);
-      addStrand(gLevi, sx * 0.078, 0.146, 0.042, -0.08, sx * 0.55, sx * 0.1, 0.032, 0.09, 0.018);
+      addStrand(curtain, sx * 0.042, 0.17, 0.072, -0.22, sx * 0.28, sx * 0.28, 0.048, 0.078, 0.022);
+      addStrand(curtain, sx * 0.078, 0.146, 0.042, -0.08, sx * 0.55, sx * 0.1, 0.032, 0.09, 0.018);
     }
-    this.hairGroups.levi = gLevi;
+    this.hairGroups.levi = curtain;
 
     const gPony = G(head);
     addStrand(gPony, -0.022, 0.17, 0.074, -0.22, -0.12, -0.15, 0.044, 0.066, 0.018);
@@ -302,8 +254,10 @@ export class PlayerModel {
     const tailPivot = G(gPony, 0, 0.14, -0.102);
     this.ponytailPivot = tailPivot;
     mk(new THREE.TorusGeometry(0.026, 0.008, 6, 12), this.scarfMat, tailPivot, 0, 0, 0);
-    const tMesh = mk(new THREE.ConeGeometry(0.042, 0.26, 7), this.hairMat, tailPivot, 0, -0.11, -0.045);
-    tMesh.rotation.x = -2.55;
+    for (let j = 0; j < 7; j++) {
+      const a = j*2.399;
+      addStrand(tailPivot,.017*Math.sin(a),-.018,.016*Math.cos(a),.24+.28*Math.cos(a),.19*Math.sin(a),.22*Math.sin(a),.048,.256+.064*Math.sin(a),.047,.7*Math.sin(a),j%3===0);
+    }
     this.hairGroups.ponytail = gPony;
 
     const gBun = G(head);
@@ -321,10 +275,10 @@ export class PlayerModel {
     this.hairGroups.long = gLong;
 
     const gSpiky = G(head);
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2;
-      const m = mk(new THREE.ConeGeometry(0.03, 0.08, 5), this.hairMat, gSpiky, Math.sin(a) * 0.055, 0.19, Math.cos(a) * 0.055 - 0.01);
-      m.rotation.set(Math.cos(a) * 0.55, 0, -Math.sin(a) * 0.55);
+    for (let i=0; i<19; i++) {
+      const a=i*2.399, band=(i+.24)/19;
+      const x=Math.sin(a)*.088*band, z=Math.cos(a)*.076*band;
+      addStrand(gSpiky,x,.197-.045*band,z-.012,Math.PI+.49+Math.cos(a)*.58,.22*Math.sin(a),.49*Math.sin(a),.053,.098+.021*Math.sin(a),.046,.64,i%4===0);
     }
     this.hairGroups.spiky = gSpiky;
 
@@ -333,8 +287,8 @@ export class PlayerModel {
     this.hairGroups.undercut = gUnder;
 
     const gGar = G(head);
-    const band = mk(new THREE.CylinderGeometry(0.102, 0.102, 0.026, 18, 1, true), this.scarfMat, gGar, 0, 0.14, 0.002);
-    band.scale.set(0.94, 1, 1.02);
+    const band = mk(new THREE.CylinderGeometry(0.111, 0.113, 0.024, 32, 1, true), this.scarfMat, gGar, 0, 0.144, -0.009);
+    band.scale.set(1., 1, 1.15);
     addStrand(gGar, 0, 0.172, 0.07, -0.22, 0, 0, 0.05, 0.052, 0.018);
     addStrand(gGar, -0.02, 0.132, -0.105, 0.28, 0, -0.14, 0.022, 0.14, 0.008);
     this.hairGroups.garrison = gGar;
@@ -379,7 +333,7 @@ export class PlayerModel {
     const independent = new Set([this.head, ...this.blades, ...this.firearms, ...this.spearMeshes]);
     this.uniform = assembleUniform(this, independent);
     this.applyAppearance({ ...DEFAULT_APPEARANCE, ...appearance });
-    const keep = new Set([...this.lids, ...this.brows, this.mouthMesh, ...this.bladeSteel, ...this.firearms, ...this.spearMeshes]);
+    const keep = new Set([...this.brows, this.mouthMesh, ...this.bladeSteel, ...this.firearms, ...this.spearMeshes]);
     mergeStaticMeshes(root, keep, !this.lightweight);
     // Track only live, model-owned geometry after combining the accessories.
     const live = new Set([this.capeGeo]);
@@ -411,7 +365,8 @@ export class PlayerModel {
     this.irisMat.color.set(A.eyeColor);
     this.hairMat.color.set(A.hairColor);
     this.sheenMat.color.copy(this.hairMat.color).lerp(new THREE.Color(0xbe9b84), .033);
-    this.browMat.color.copy(this.hairMat.color).multiplyScalar(.54);
+    this.browMat.color.copy(this.hairMat.color).multiplyScalar(.57);
+    if (this.browMat.color.g > .119) this.browMat.color.lerp(_browShadow, .83);
     this.scarfMat.color.set(A.scarfColor);
     this.jacketMat.color.set(A.jacketColor);
     this.bladeMat.emissive.set(A.bladeAura);
@@ -436,7 +391,7 @@ export class PlayerModel {
       this.brows[i].rotation.z = sx * exprAngle;
       this.brows[i].position.y = A.expression === 'fierce' ? 0.1135 : 0.117;
     }
-    this.mouthMesh.scale.set(A.expression === 'confident' ? 1.18 : A.expression === 'fierce' ? 1.1 : 0.92, A.expression === 'fierce' ? 1.45 : 1.0, 1);
+    this.say(0, { confident:.5, fierce:-.4, focused:-.1 }[A.expression] || 0);
 
     for (const [k, grp] of Object.entries(this.hairGroups)) grp.visible = k === A.hairStyle;
     for (const [k, grp] of Object.entries(this.accGroups)) grp.visible = k === A.accessory;
@@ -510,7 +465,7 @@ export class PlayerModel {
       if (this.blinkT < -0.13) this.blinkT = 2.6 + Math.random() * 3.4;
       else opening = 1 - .96 * Math.sin((-this.blinkT / 0.13) * Math.PI);
     }
-    for (let i = 0; i < 2; i++) this.lids[i].scale.y = opening;
+    this.eyes.z = opening;
 
     const D = (o, prop, v, k = 14) => { o[prop] = damp(o[prop], v, k, dt); };
 

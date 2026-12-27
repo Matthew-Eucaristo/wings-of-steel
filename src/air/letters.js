@@ -109,19 +109,23 @@ export function stationery(open) {
 export class Letters {
   constructor(g) {
     this.g = g;
-    this.actor = new PlayerModel(g.scene, {
-      hairStyle: 'bun',
-      hairColor: '#cfd6de',
-      scarfColor: '#d8a848',
-      skinTone: '#e4bca0',
-      jacketColor: '#596570',
-      eyeColor: '#4c7e58',
-      rigFinish: 'brasswing',
-      capeStyle: 'royal',
-      expression: 'confident',
-      accessory: 'none',
-      pantsTheme: 'charcoal',
-    });
+    this.actor = new PlayerModel(
+      g.scene,
+      {
+        hairStyle: 'bun',
+        hairColor: '#cfd6de',
+        scarfColor: '#d8a848',
+        skinTone: '#e4bca0',
+        jacketColor: '#596570',
+        eyeColor: '#4c7e58',
+        rigFinish: 'brasswing',
+        capeStyle: 'royal',
+        expression: 'confident',
+        accessory: 'none',
+        pantsTheme: 'charcoal',
+      },
+      { performer: true },
+    );
     this.costume = aviator(this.actor);
     this.actor.setVisible(false);
     this.rest = { showcase: true, vel: v(0.5, 0, -3.2), blade: 0, spears: 0 };
@@ -134,10 +138,6 @@ export class Letters {
     this.note.add(cover);
     this.note.visible = false;
     this.actor.root.add(this.note);
-    this.lip = new T.Mesh(new T.SphereGeometry(0.014, 12, 7), new T.MeshBasicMaterial({ color: '#50232c' }));
-    this.lip.position.copy(this.actor.mouthMesh.position);
-    this.lip.position.z += 0.0006;
-    this.actor.mouthMesh.parent.add(this.lip);
   }
   begin(end) {
     const g = this.g,
@@ -187,15 +187,7 @@ export class Letters {
     a.head.rotation.x = 0.37 * this.gaze - 0.089 + 0.022 * Math.cos(t * 2.71);
     a.head.rotation.z = 0.061 * Math.sin(0.88 * t) + 0.048 * (1 - this.gaze);
     const smile = read ? smootherstep(t, 9, 12.2) : 0;
-    this.costume(t, this.gaze, smile);
-    a.mouthMesh.scale.set(0.78 + 0.18 * smile + 0.19 * this.open, 1 + 0.8 * this.open + 1.8 * smile, 1);
-    a.mouthMesh.rotation.x = 0.17 * smile;
-    this.lip.scale.set(0.67 + 0.25 * this.open, 0.065 + 0.39 * this.open, 0.083);
-    this.lip.visible = this.open > 0.12;
-    const blink =
-      (1 - Math.pow(Math.max(0, Math.cos(1.87 * t - 0.82)), 260) * 0.94) *
-      (1 - 0.22 * smile - 0.11 * this.gaze);
-    for (const eye of a.lids) eye.scale.y = blink;
+    this.costume(t, this.gaze, smile, this.open);
     const lifted = read ? smootherstep(t, -0.14, 1.6) - 0.68 * smootherstep(t, 9.34, 11.24) : 0;
     for (let i = 0; i < 2; i++) {
       const side = i ? 1 : -1;
@@ -208,6 +200,7 @@ export class Letters {
       );
       a.el[i].rotation.set(read ? -1.35 : -0.34 - 0.18 * this.gaze, side * 0.09, 0.02 * side);
       a.hand[i].rotation.set(-0.16, 0.18 * side, 0.04);
+      a.gloves[i](0, read ? 1 : 0, t);
     }
     a.root.updateMatrixWorld(true);
     if (read) {
@@ -230,6 +223,7 @@ export class Letters {
       cam.lookAt(aim.set(u, h, w).add(ship));
       g.cam.fovOverride = fov;
     };
+    this.focus = 0;
     if (!this.end) {
       if (t < 4.23) {
         const a = smootherstep(t, 0, 4.23);
@@ -251,9 +245,12 @@ export class Letters {
       target.y -= 0.046;
       cam.lookAt(target);
       g.cam.fovOverride = 42;
+      this.focus = cam.position.distanceTo(target);
     } else {
       const a = smootherstep(t, 10.23, 14.84);
       shot(1.16 + 0.34 * a, 17.24 + 0.063 * a, -4.09 - 0.21 * a, 1.68, 17.067, -4.97, 42 + 0.96 * a);
     }
+    if (!this.focus && (this.end || t >= this.cuts[0]))
+      this.focus = cam.position.distanceTo(this.actor.head.getWorldPosition(aim)) - 0.06;
   }
 }

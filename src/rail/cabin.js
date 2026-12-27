@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { headLatheGeo } from '../playerModel.js';
+import { front } from '../entities/face.js';
 import { portrait, crown, lockOfHair } from '../entities/portrait.js';
 import { stationery } from '../air/letters.js';
 import { mergeStaticMeshes } from '../util.js';
@@ -172,7 +172,6 @@ function passenger(root) {
   box(body, scarf, -0.089, 0.289, 0.144, 0.092, 0.217, 0.052, 0.023).rotation.z = -0.17;
   const head = group(body, 0, 0.432, 0.027);
   head.scale.setScalar(1.31);
-  put(headLatheGeo(), skin, head).scale.set(0.954, 1.04, 1.03);
   const kid = {
     skinMat: skin,
     trimMat: trim,
@@ -181,15 +180,8 @@ function passenger(root) {
     hairMat: hair,
     sheenMat: silk,
   };
-  portrait(kid, head, put, group, {
-    eyeWhite: mat('#fff7df', 0.26),
-    lips: mat('#a34538'),
-    sparkle: new T.MeshBasicMaterial({ color: 0xfffceb }),
-    pupil: mat('#1c1320', 0.24),
-  });
+  portrait(kid, head, put, { lips: mat('#a34538') });
   crown(kid, head, put);
-  kid.mouthMesh.scale.set(1.02, 2.14, 1);
-  kid.mouthMesh.position.z += 0.0029;
   for (let i = -3; i <= 3; i++) {
     const lock = put(
       lockOfHair(0.044, 0.065, 0.018, i * 0.43),
@@ -216,7 +208,7 @@ function passenger(root) {
         freckles,
         side * (0.042 + j * 0.006),
         0.068 + Math.sin(j) * 0.004,
-        0.077 - 0.004 * j,
+        front(42 + j * 6, 68 + Math.sin(j) * 4) * 0.001,
         0.0014,
         0.0014,
         0.0022,
@@ -266,7 +258,8 @@ function passenger(root) {
     );
     rib.rotation.y = a;
   }
-  for (const s of [-1, 1]) oval(head, trim, s * 0.012, 0.177, 0.121, 0.018, 0.006, 0.005).rotation.z = s * 0.52;
+  for (const s of [-1, 1])
+    oval(head, trim, s * 0.012, 0.177, 0.121, 0.018, 0.006, 0.005).rotation.z = s * 0.52;
   mergeStaticMeshes(girl, new Set([kid.mouthMesh, ...kid.brows]), false);
   return (t) => {
     const stand = smootherstep(t, 0.14, 1.42),
@@ -287,9 +280,10 @@ function passenger(root) {
       wrist.rotation.z = amt * dance * 0.45;
       shin.rotation.x = -0.041 - 0.36 * Math.sin(3 * t + Math.PI * i);
       kid.brows[i].rotation.z = side * (0.11 - 0.25 * stand);
-      kid.lids[i].scale.y =
-        (1 - 0.123 * stand) * (1 - 0.94 * Math.pow(Math.max(0, Math.cos(t * 2.1 - 0.51)), 151));
     }
+    const blink = Math.pow(Math.max(0, Math.cos(t * 2.1 - 0.51)), 151);
+    kid.eyes.set(0.7 * breath, -2.4 + 5 * stand, (1 - 0.13 * stand) * (1 - blink), stand);
+    kid.say(0.13 * wave, 0.15 + 0.82 * stand);
   };
 }
 export class Cabin {

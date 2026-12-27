@@ -14,6 +14,7 @@ export class AtmospherePass extends ShaderPass {
         tDepth: { value: null },
         tField: { value: null },
         reduced: { value: false },
+        focus: { value: 0 },
         tSun: { value: null },
         tAmbient: { value: null },
         reflections: { value: false },
@@ -73,6 +74,11 @@ export class AtmospherePass extends ShaderPass {
     const u = this.uniforms,
       w = this.world;
     const shadow = w.sun.shadow;
+    const game = w.gameRef;
+    u.focus.value =
+      game?.prefs.cinemaFocus && !game.prefs.comfort && game.story?.phase === 'post'
+        ? game.story.letters?.focus || 0
+        : 0;
     u.tDepth.value = read.depthTexture;
     u.reflections.value = !!this.reflections && (w.wet.value > 0 || this.camera.position.z > 365);
     if (u.horizonAO.value) {
