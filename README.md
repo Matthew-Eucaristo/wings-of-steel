@@ -10,6 +10,8 @@ Swing above a walled city on two steel cables, defend a mail ship, fight a runni
 
 Use a recent desktop browser with hardware acceleration. Click **Play → Story Campaign → VIII · The Window Seat → Deploy** for the train mission. Select **IX · The Ninth Bell** for the clockwork siege. Chapters I, VII, VIII and IX are available on a new save. Start with Chapter I and the field tutorial to learn the harness.
 
+In Chapter I, enable **Intro Cutscene** to see the South Gate fall. Follow the blue steam cart with the gold wings. Its engineers step aboard when the convoy accelerates, then fan out to work at the gate. Press **Space**, **Enter**, click, or press **View** on the controller to skip the prologue.
+
 The main menu opens while the district is being built. You can choose a chapter, configure graphics or read the archive straight away. Deploy displays the chapter painting until the opening shot has been submitted. **Esc** or **B** on a controller cancels deployment. Switching tabs during this transition also returns to the menu.
 
 1. Aim high and hold **Q** or **E** to grapple. Hold both for twin anchors. **Space** pulls the winches and **Shift** adds thrust. Release both hooks on the rising arc.

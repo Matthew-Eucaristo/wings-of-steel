@@ -70,7 +70,8 @@ function card(button, art) {
 }
 
 function ready(g, ch) {
-  if (ch.dispatch === 'bell') g.audio.samples?.carillon();
+  if (ch === STORY_CHAPTERS[0]) g.audio.samples?.southGate();
+  else if (ch.dispatch === 'bell') g.audio.samples?.carillon();
   else if (ch.dispatch === 'express') g.audio.samples?.express();
   else if (ch.dispatch) g.audio.samples?.airmail();
 }

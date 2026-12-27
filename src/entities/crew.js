@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { RigidMesh } from './distance.js';
 import { damp } from '../util.js';
+import { solveLeg } from './gait.js';
 
 const navy = 0x202a35,
   brass = 0xc69848,
@@ -137,7 +138,7 @@ export function engineer(index, gunner = false) {
       [0.026, 0.06, 0.06, color],
     ]);
     rig.limb(hand, 0.092, 0.049, 0.045, leather);
-    if (i === 1 && !gunner) {
+    if (i === index % 2 && !gunner) {
       const shaft = pivot(hand, 0, -0.046, 0);
       shaft.rotation.x = 1.23;
       rig.rings(
@@ -209,6 +210,8 @@ export function engineer(index, gunner = false) {
     work: 0,
     crouch: 0,
     run: 0,
+    ride: 0,
+    stride: [{}, {}],
     gunner,
     index,
   };
@@ -216,41 +219,114 @@ export function engineer(index, gunner = false) {
   return actor;
 }
 
-export function animateEngineer(actor, dt, t, phase, pinned, atGate, recoil = 0) {
+// A short stance under a 1.43 m step leaves a flight phase on each stride.
+// On the return arc, the boot matches road speed at takeoff and landing.
+const pace = 1.43;
+export const convoyPhase = (distance) => (distance * Math.PI) / pace;
+export function bootPath(out, phase) {
+  const contact = 0.35;
+  const f = (((phase / Math.PI) % 2) + 2) % 2;
+  const u = Math.max(0, f - contact) / (2 - contact);
+  const arc = Math.sin(u * Math.PI);
+  out.reach = pace * (contact * 0.5 - f + 2 * u * u * (3 - 2 * u));
+  out.lift = 0.235 * arc * arc + 0.185 * arc;
+  out.pitch = arc * (0.341 + 0.77 * Math.cos(Math.PI * u));
+  return out;
+}
+export function animateEngineer(actor, dt, t, phase, pinned, atGate, recoil = 0, boarding = false) {
   const { index: i, gunner, root, head, chest, hips, arms, forearms, knees, feet, legs } = actor;
-  const run = (actor.run = damp(actor.run, Number(!gunner && !pinned && !atGate), 13, dt));
+  const ride = (actor.ride = damp(actor.ride, Number(boarding && !pinned && !atGate && !gunner), 11, dt));
+  const run = (actor.run = damp(actor.run, Number(!gunner && !pinned && !atGate && !boarding), 13, dt));
   const duck = (actor.crouch = damp(actor.crouch, gunner ? 0.24 + recoil : Number(pinned), 12, dt));
   const work = (actor.work = damp(actor.work, Number(atGate && !pinned && !gunner), 7, dt));
   const beat = phase + i * 1.6;
-  const swing = Math.sin(beat),
+  const swing = Math.sin(beat - 0.55),
     effort = 0.5 + 0.5 * Math.sin(beat * 1.36);
   const inhale = Math.sin(t * 3.2 + i * 2.1);
-  hips.position.y = 0.86 - run * (0.022 + 0.05 * (1 - Math.abs(swing))) - 0.217 * duck - 0.062 * work;
-  chest.rotation.x = 0.05 + run * 0.36 + duck * 0.58 + work * (0.12 + 0.32 * effort) + inhale * 0.018;
-  chest.rotation.y = -swing * run * 0.18 + work * 0.26;
+  const bounce = Math.cos(beat - 0.55);
+  hips.position.y =
+    0.848 -
+    run * (0.069 + 0.048 * bounce * bounce) -
+    0.215 * duck -
+    0.062 * work -
+    ride * (0.103 + 0.031 * inhale);
+  chest.rotation.x =
+    0.057 + run * 0.3 + duck * 0.58 + work * (0.12 + 0.32 * effort) + inhale * 0.018 + ride * 0.18;
+  chest.rotation.y = swing * run * 0.163 + work * 0.26;
+  chest.rotation.z = -Math.sign(actor.ox || 0) * ride * 0.091;
   head.rotation.x = -chest.rotation.x * 0.72 + 0.073 * inhale + 0.16 * duck;
   head.rotation.y = Math.sin(t * 1.37 + i) * 0.19;
   for (let j = 0; j < 2; j++) {
     const side = j ? 1 : -1;
-    const push = side * swing;
-    const curl = Math.max(0, Math.sin(beat + j * Math.PI - 0.64));
-    legs[j].rotation.x = -0.048 - run * (push * 0.78 + 0.21) - duck * 0.81 - work * (0.25 + 0.21 * side);
-    knees[j].rotation.x = 0.1 + run * curl * 1.27 + duck * 1.42 + 0.48 * work;
-    feet[j].rotation.x = -0.04 - 0.31 * curl * run - 0.57 * duck - work * 0.24;
+    const leg = bootPath(actor.stride[j], beat + j * Math.PI);
+    const reach = leg.reach * run + side * (0.13 * duck + 0.158 * work + 0.086 * ride);
+    solveLeg(leg, hips.position.y - 0.075 - leg.lift * run, reach, leg.pitch * run, 0.395, 0.386);
+    legs[j].rotation.x = leg.thigh;
+    knees[j].rotation.x = leg.knee;
+    feet[j].rotation.x = leg.ankle;
+    const rail = Number(side === -Math.sign(actor.ox)) * ride;
+    arms[j].rotation.y = forearms[j].rotation.y = forearms[j].rotation.z = 0;
     arms[j].rotation.x =
       0.04 +
-      run * (push * 0.76 + 0.15) -
+      run * (side * swing * 0.87 + 0.07) -
       duck * 1.49 -
-      work * (j ? 2.8 - 1.72 * effort : 1.43) -
-      (gunner ? 0.96 : 0);
-    arms[j].rotation.z = side * (0.13 + 0.23 * duck + 0.24 * work);
-    forearms[j].rotation.x = -0.38 - run * 0.66 - duck * 1.32 - work * 0.3 - (gunner ? 0.69 : 0);
+      work * (j === i % 2 ? 2.8 - 1.72 * effort : 1.43) -
+      (gunner ? 0.96 : 0) -
+      rail * 1.52;
+    arms[j].rotation.z = side * (0.13 + 0.23 * duck + 0.24 * work + 0.59 * rail);
+    forearms[j].rotation.x = -0.38 - run * 0.66 - duck * 1.32 - work * 0.3 - (gunner ? 0.69 : 0) - rail * 0.38;
   }
   if (!gunner) {
     const station = actor.oz < 0 ? 2.9 : 5.2;
-    root.position.set(actor.ox * (1 + work * 0.33), 0, actor.oz + work * (station - actor.oz));
-    root.rotation.y = work * Math.sign(actor.ox) * -0.44 + duck * Math.sign(actor.ox) * 0.59;
+    root.position.set(
+      actor.ox * (1 + work * 0.33) + (Math.sign(actor.ox) * 2.31 - actor.ox) * ride,
+      0.615 * ride + 1.12 * ride * (1 - ride),
+      actor.oz + work * (station - actor.oz) + (Math.sign(actor.oz) * 0.803 - actor.oz) * ride,
+    );
+    root.rotation.y =
+      work * Math.sign(actor.ox) * -0.44 +
+      duck * Math.sign(actor.ox) * 0.59 -
+      ride * Math.sign(actor.ox) * 0.29;
+    if (ride > 0.15) holdRail(actor);
   }
+}
+
+const rail = new T.Vector3(),
+  pole = new T.Vector3(),
+  target = new T.Vector3();
+const lower = new T.Vector3(),
+  down = new T.Vector3(0, -1, 0);
+const joint = new T.Quaternion(),
+  forearm = new T.Quaternion();
+
+// Solve in chest space. Fingers wrap a fixed point on the coach even
+// while its occupant leans into the wind and the suspension bounces.
+function holdRail(actor) {
+  const side = Math.sign(actor.ox),
+    j = side === 1 ? 0 : 1;
+  const upper = actor.arms[j],
+    elbow = actor.forearms[j];
+  rail.set(side * 1.987, 1.927, Math.sign(actor.oz) * 0.84 + 0.36);
+  if (actor.root.parent) actor.root.parent.localToWorld(rail);
+  actor.chest.worldToLocal(rail);
+  target.subVectors(rail, upper.position);
+  const w = T.MathUtils.smoothstep(actor.ride, 0.43, 0.97);
+  const a = 0.268,
+    b = 0.237 + 0.046;
+  const d = T.MathUtils.clamp(target.length(), a - b + 0.001, a + b - 0.001);
+  target.normalize();
+  const chord = (d * d + a * a - b * b) / (2 * d);
+  pole.set(side * 0.32, -1, -0.16);
+  pole
+    .addScaledVector(target, -target.dot(pole))
+    .setLength(Math.sqrt(Math.max(0, a * a - chord * chord)))
+    .addScaledVector(target, chord);
+  lower.copy(target).multiplyScalar(d).sub(pole).normalize();
+  joint.setFromUnitVectors(down, pole.normalize());
+  lower.applyQuaternion(forearm.copy(joint).invert());
+  forearm.setFromUnitVectors(down, lower);
+  upper.quaternion.slerp(joint, w);
+  elbow.quaternion.slerp(forearm, w);
 }
 
 export function reinforceWagon(wagon, wheels) {

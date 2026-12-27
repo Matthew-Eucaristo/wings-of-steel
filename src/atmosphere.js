@@ -76,8 +76,8 @@ export class AtmospherePass extends ShaderPass {
     const shadow = w.sun.shadow;
     const game = w.gameRef;
     u.focus.value =
-      game?.prefs.cinemaFocus && !game.prefs.comfort && game.story?.phase === 'post'
-        ? game.story.letters?.focus || 0
+      game?.prefs.cinemaFocus && !game.prefs.comfort
+        ? game.story?.breachScene?.focus || game.story?.letters?.focus || 0
         : 0;
     u.tDepth.value = read.depthTexture;
     u.reflections.value = !!this.reflections && (w.wet.value > 0 || w.winter?.value > 0 || this.camera.position.z > 365);

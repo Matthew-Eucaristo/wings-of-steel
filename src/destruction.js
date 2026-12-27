@@ -471,7 +471,7 @@ export function stepDebris(body, dt, collision) {
   const x = Math.abs(support.x),
     y = Math.abs(support.y),
     z = Math.abs(support.z);
-  const floor = Math.max(0.09, 0.435 * (x * size.x + y * size.y + z * size.z));
+  const floor = Math.max(0.09, (body.contactScale ?? 0.435) * (x * size.x + y * size.y + z * size.z));
   if (p.y <= floor) {
     p.y = floor;
     const speed = -v.y;

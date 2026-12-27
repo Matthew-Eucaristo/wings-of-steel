@@ -1,3 +1,4 @@
+import { belfry } from './city/belfry.js';
 import { markPart } from './city/ornament.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -304,22 +305,8 @@ export function landmarks(world, standards) {
     faces = [],
     cloth = [];
   const disc = new THREE.CircleGeometry(3.56, 64);
-  const bell = new THREE.LatheGeometry(
-    [
-      [0.17, 0],
-      [2.08, 0],
-      [2.12, 0.12],
-      [1.78, 0.45],
-      [1.41, 0.95],
-      [1.26, 2.41],
-      [1, 2.8],
-      [0.26, 2.94],
-      [0.22, 3.62],
-    ].map((v) => new THREE.Vector2(...v)),
-    24,
-  );
-  a.piece(bell, 0, 44.7, 0, 1, 1, 1, brass);
-  a.piece(new THREE.SphereGeometry(0.38, 12, 8), 0, 44.46, 0, 1, 1, 1, iron);
+  world.belfry = belfry(Masonry);
+  world.scene.add(world.belfry.yoke);
   a.box(0, 48.9, 0, 9.8, 1.19, 1.3, beam);
   a.box(0, 71.46, 0, 0.27, 4.99, 0.27, brass);
   a.piece(new THREE.SphereGeometry(0.53, 12, 10), 0, 71.6, 0, 1, 1, 1, brass);
@@ -423,10 +410,10 @@ export function landmarks(world, standards) {
 
 // Distinctive silhouette for the south entrance and artillery bastions.
 // Reuse the standard fabric shader on the permanent towers. The inset gate
-// and its radial frame disappear with the stone plug at the moment of impact.
+// and its radial frame become separate fragments when the wall falls.
 export function gateway(world) {
   const fort = new Masonry();
-  const door = new Masonry(0, 380, Math.PI);
+  const door = world.breachPlug;
   const rust = 0x9f3927,
     arch = 0xac9471;
   for (const s of [-1, 1]) {
@@ -509,8 +496,5 @@ export function gateway(world) {
   const mesh = new THREE.Mesh(fort.geometry(), mat);
   mesh.receiveShadow = mesh.castShadow = true;
   world.scene.add(mesh);
-  const gate = new THREE.Mesh(door.geometry(), mat);
-  gate.position.copy(world.breachPlug.position).multiplyScalar(-1);
-  gate.castShadow = gate.receiveShadow = true;
-  world.breachPlug.add(gate);
+  door.finish();
 }

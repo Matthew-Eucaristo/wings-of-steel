@@ -45,7 +45,7 @@ export class ShaderPrimer {
       flat(pass.material, pass === passes[passes.length - 1]);
     }
     const seen = new Set();
-    scene.traverseVisible((o) => {
+    const visit = (o) => {
       if ((!o.isMesh && !o.isPoints && !o.isSprite && !o.isLine) || !o.material || o.material.visible === false)
         return;
       // Parent meshes with children can recursively compile an entire
@@ -67,7 +67,9 @@ export class ShaderPrimer {
       const leaf = Object.create(o);
       leaf.children = [];
       this.add(leaf, scene, cam.camera, this.target);
-    });
+    };
+    scene.traverseVisible(visit);
+    this.g.story?.breachScene?.prewarm(visit);
   }
   step(loading = false) {
     if (this.done || document.hidden || this.g.contextLost) return;

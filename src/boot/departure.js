@@ -118,7 +118,10 @@ export class Departure {
         this.release();
         g.syncPause();
         g.clock.getDelta();
-        if (this.bell) g.audio.samples?.play('bell', null, this.bell);
+        if (this.bell) {
+          const source = g.audio.samples?.play('bell', null, this.bell);
+          if (g.story.breachScene) g.story.breachScene.bell = source;
+        }
         if (this.lineCue) {
           g.audio.dialogue.cancel();
           g.audio.dialogue.say(...this.lineCue);

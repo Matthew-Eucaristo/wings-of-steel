@@ -39,6 +39,12 @@ Pilihan ini adalah titik awal untuk pengujian. Kemampuan GPU, driver, beban CPU 
 - **Peta dan fisika.** Kode Aster menghasilkan susunan bengkel yang dapat diulang. Posisi atap, titik kait, karakter dan gerbong menggunakan koordinat yang sama. Bagian tembok tertentu dapat pecah, tetapi objek latar, lereng jauh dan viaduk kereta tetap utuh.
 - **Audio.** Musik pengejaran, sulih suara dan suara roda kereta dimuat saat dibutuhkan. Takarir punya jam sendiri. Jika audio terlambat dimuat, kalimat dimulai dari posisi waktu yang sesuai. File HTML mandiri menyertakan aset di dalamnya.
 
+## Gerbang selatan dan konvoi
+
+- [Prolog Bab I](../src/campaign/breach.js) menguji lintasan tangan raksasa di antara dua bingkai. Titik perpotongan dengan batas gerbang menentukan lokasi awal keruntuhan. Batu pecah menyebar dari titik itu. Pintu dan penyangga di bawahnya menyusul sesuai jarak. Musik, suara dan takarir berjalan mengikuti waktu adegan.
+- [Gerbang](../src/city/southGate.js) terdiri dari 273 blok batu dan 292 bagian pintu serta ornamen. Dua kelompok instans dipakai untuk gerbang utuh maupun saat runtuh. Simulasi puing memakai langkah tetap 1/120 detik dan memperhitungkan permukaan tanah serta bangunan yang masih berdiri. Puing visual tidak menghalangi pemain. Tembok yang diperbaiki memakai bentuk tabrakan tersendiri.
+- [Teknisi](../src/entities/crew.js) menggunakan jarak tempuh untuk mengatur langkah kaki. Dua ruas lengan mengikuti pegangan gerobak ketika kru naik. Saat prolog berakhir, bentuk gerbang, lonceng, gerobak, kamera dan partikel diatur ulang agar percobaan berikutnya bersih. [Uji gerbang](../tests/southGate.test.mjs) membandingkan semua matriks pada 24, 30, 60 dan 144 Hz. [Uji konvoi](../tests/convoy.test.mjs) memeriksa posisi kaki dan tangan di dunia 3D.
+
 ## Menilai waktu muat
 
 Menu dan dunia punya waktu siap yang berbeda. Di panel Performance pada DevTools, periksa penanda `halvard-menu` saat kontrol menu terpasang dan `halvard-ready` ketika konstruksi dunia selesai. Keduanya mengukur pekerjaan aplikasi. Waktu tampilan pertama dan latensi interaksi perlu diperiksa tersendiri. Driver masih bisa berhenti sejenak untuk menyiapkan WebGL, menautkan shader atau mengunggah geometri pertama.

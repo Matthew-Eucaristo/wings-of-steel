@@ -508,6 +508,40 @@ failed ||= !flowOk;
 console.log(`${flowOk ? 'PASS' : 'FAIL'} story flow           ${JSON.stringify({ introLums, ...flow.afterIntro, skip: flow.afterSkip })}`);
 for (const p of flow.phases) console.log(`     t=${p.t} cap="${p.cap}" fade=${p.fade} lum=${p.lum}`);
 
+const sceneBreak = await run(`(() => {
+  const g=game,w=g.world;
+  const gate=w.breachPlug,rows=[];
+const prior=[g.mode,g.chapterIdx,g.arena,g.cam.fp,g.prefs.comfort];
+for (const [hz,cut] of [[30,4.69],[60,7.97],[144,14.62],[24,10],[60,12.981]]){
+ g.returnToMenu();g.mode='campaign';g.chapterIdx=0;g.arena='town';g.cam.fp=hz===24;g.prefs.comfort=hz===30;g.startSession(true,false);g.locked=true;g.syncPause();
+ const s=g.story,actor=s.breachScene;
+ const rig=gate.parts.map(b=>b.m.matrix.clone());
+ let struck=0,seen=0,crew=false,wings=0,gap=0,angle=0,r=0;
+ const cam=g.cam.camera;
+ const pos=cam.position.clone(),q=cam.quaternion.clone();
+ while(s.active && s.t<cut && r++<hz*15){
+   pos.copy(cam.position);q.copy(cam.quaternion);
+   g.step(1/hz);g.input.endFrame();
+   if(gate.active)struck=actor.contactTime;
+   seen=Math.max(seen,actor.attackers.filter(c=>c.root.visible).length);
+   if(g.engineers.wagon.position.z<51)crew=true;
+   if(s.t>12.98)wings=Math.max(wings,g.squad.members.filter(m=>m.model.root.visible).length);
+   if(!s.active){gap=cam.position.distanceTo(pos);angle=q.angleTo(cam.quaternion)}
+ }
+ if(s.active){g.input.edge.add('Space');g.step(1/hz);g.input.endFrame()}
+ const ok=g.started&&!s.active&&s.phase==='play'&&!gate.visible&&!gate.active&&!g.cam.override&&!actor.colossus&&!actor.attackers.length&&!s.breachScene&&!w.flock.visible&&!w.belfry.yoke.rotation.x&&g.engineers.convoyRing.visible&&g.engineers.wagon.position.distanceTo(g.engineers.convoyPos)===0&&g.engineers.wheels.every(m=>m.rotation.x===0)&&gate.parts.every((b,i)=>rig[i].equals(b.m.matrix))&&g.titans.length===0;
+ rows.push({hz,cut,t:s.t,ok,struck,seen,crew,wings,gap,angle});
+}
+g.returnToMenu();
+[g.mode,g.chapterIdx,g.arena,g.cam.fp,g.prefs.comfort]=prior;
+return rows
+})()`);
+const gateFlow = sceneBreak.every(r => r.ok && r.struck >= 4.4 && r.struck <= 4.55 &&
+  (r.cut < 7 || r.seen === 3) && (r.cut < 9 || r.crew) && (r.cut < 12.95 || r.wings === 3) &&
+  (r.cut < 14.4 || (r.gap < .08 && r.angle < .01)));
+failed ||= !gateFlow;
+console.log(`${gateFlow ? 'PASS' : 'FAIL'} south gate contact, skips and hand-off ${JSON.stringify(sceneBreak)}`);
+
 const tutorial = await run(`(() => {
   const g=game, i=g.input, p=g.player;
   const before=[g.playerClass,g.arena,g.cam.fp,g.prefs.fieldTutorial,g.prefs.language,g.prefs.binds.orbit];

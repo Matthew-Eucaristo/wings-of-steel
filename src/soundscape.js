@@ -37,6 +37,11 @@ export class Soundscape {
   }
   // Stream chapter-specific audio on selection. A silent or offline
   // audio context never holds up play or the timeline of the subtitles.
+  southGate() {
+    if (this.gateLoading) return;
+    this.gateLoading = true;
+    this.load('south').catch(() => console.warn('Unavailable game audio: south'));
+  }
   airmail() {
     if (this.postLoading) return;
     this.postLoading = true;

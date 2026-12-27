@@ -2,23 +2,17 @@ import { chapter } from './locale/archive.js';
 import { ui } from './locale/interface.js';
 import { objective } from './locale/mission.js';
 import { subtitle, chapterTitle } from './dialogue.js';
-import { setGape } from './entities/visage.js';
+import { Breach, CUTS, END_T } from './campaign/breach.js';
 import { briefing } from './briefing.js';
 import { Crossing } from './entities/crossing.js';
 import { FieldSchool } from './fieldSchool.js';
 import { STORY_CHAPTERS } from './progression.js';
 import { WALL_R } from './world.js';
-import * as THREE from 'three';
-import { Titan } from './titan.js';
-import { clamp, lerp, savePrefs } from './util.js';
+import { clamp, savePrefs } from './util.js';
 
 const $ = (id) => document.getElementById(id);
-const V = (a) => new THREE.Vector3(...a);
 const ease = (t) => t * t * (3 - 2 * t);
-const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
 
-const BREACH_T = 4.6, END_T = 14.4;
-const CUTS = [3.7, 8.2, 11.4];
 const CAPS = [
   [0.3, 3.55, 'HALVARD DISTRICT', 'home'],
   [4.96, 7.86, 'THE SOUTH GATE', 'gate'],
@@ -50,26 +44,19 @@ export class Story {
   reset(phase = 'title') {
     const g = this.game;
     this.game.audio.dialogue.cancel();
-    this.removeColossus();
+    this.breachScene?.stop();
+    this.breachScene=null;
     this.letters?.stop();
     this.letters=null;
     this.brief?.dispose();
     this.brief=null;
-    if (this.introTitans) {
-      for (const ti of this.introTitans) {
-        const i = g.titans.indexOf(ti);
-        if (i >= 0) g.titans.splice(i, 1);
-        ti.dispose();
-      }
-      this.introTitans = [];
-    }
     this.school = null;
     if(this.crossing)this.crossing.group.visible=false;
     this.phase = phase;
-    this.t = 0; this.breached = false; this.colGone = false; this.cap = null;
+    this.t = 0; this.cap = null;
     this.endYaw = undefined;
     g.cam.override = null; g.cam.fovOverride = null;
-    g.world.breachPlug.visible = phase === 'title';
+    g.world.breachPlug.reset(phase === 'title');
     this.el.bars.classList.remove('on');
     this.el.skip.classList.add('hidden');
     this.el.cap.classList.remove('show');
@@ -256,101 +243,31 @@ export class Story {
   ring(gain) {
     const g = this.game;
     if (g.departure) g.departure.bell = gain;
-    else g.audio.samples?.play('bell', null, gain);
+    else return g.audio.samples?.play('bell', null, gain);
   }
 
   startIntro() {
     const g = this.game;
-    this.ring(2.4);
-    this.phase = 'intro'; this.t = 0; this.breached = false; this.introTitans = [];
-    this.game.audio.dialogue.cancel();
-    this.removeColossus(); this.colGone = false;
-    g.world.breachPlug.visible = true;
-    g.squad.reset(true);
+    this.phase = 'intro'; this.t = 0;
+    g.audio.dialogue.cancel();
+    this.breachScene = new Breach(g);
+    this.breachScene.bell = this.ring(2.4);
     this.el.bars.classList.add('on'); this.el.skip.classList.remove('hidden');
     this.endYaw = Math.atan2(-g.player.pos.x, WALL_R - g.player.pos.z);
     g.cam.yaw = this.endYaw;
     g.cam.computeAxes();
-    g.cam.override = (cam) => this.shot(cam);
-  }
-
-  shot(cam) {
-    const g = this.game, t = this.t, p = g.player;
-    const seg = (t0, t1) => ease(clamp((t - t0) / (t1 - t0), 0, 1));
-    let fov = 54;
-    if (t < CUTS[0]) {
-      const k = seg(0, CUTS[0]);
-      // Let the bell and the pennants carry the opening line before revealing the district.
-      cam.position.lerpVectors(V([13, 37, -14]), V([37, 52, -43]), k);
-      cam.lookAt(-2 - 13*k, 36 - 6*k, 2 + 16*k);
-      fov = 52 + k*4;
-    } else if (t < CUTS[1]) {
-      const k = seg(CUTS[0], CUTS[1]);
-      cam.position.lerpVectors(V([-14, 9.5, 269]), V([-9, 11, 294]), k);
-      cam.lookAt(_a.set(-3, lerp(37, 50, k), 395));
-      fov = 58;
-    } else if (t < CUTS[2]) {
-      const k = seg(CUTS[1], CUTS[2]);
-      const ti = this.introTitans[0];
-      cam.position.lerpVectors(V([13, 3.7, 312]), V([3.2, 4.2, 324]), k);
-      if (ti) ti.head.getWorldPosition(_a); else _a.set(0, 12, 355);
-      _a.y -= 2.7;
-      cam.lookAt(_a);
-      fov = 48;
-    } else {
-      const k = seg(CUTS[2], END_T - 0.15);
-      const f = _b.set(Math.sin(this.endYaw), 0, Math.cos(this.endYaw));
-      const r = _c.set(-f.z, 0, f.x);
-      cam.position.copy(p.pos)
-        .addScaledVector(f, lerp(-3.4, -1.3, k))
-        .addScaledVector(r, lerp(.94, .48, k));
-      cam.position.y += lerp(.01, .69, k);
-      _a.copy(p.pos).addScaledVector(f, lerp(.58, 12, k*k)).addScaledVector(r,.81);
-      _a.y += lerp(.41, 2.25, k);
-      cam.lookAt(_a);
-      fov = lerp(45, g.cam.baseFov, k*k);
-    }
-    g.cam.fovOverride = fov;
-  }
-
-  spawnColossus() {
-    const c = new Titan(this.game, new THREE.Vector3(0, 0, WALL_R + 24), { height: 90, passive: true, tone: '#7d4438', seed: 88109, instant: true });
-    c.heading = c.wanderH = Math.PI; c.root.rotation.y = Math.PI;
-    c.setState('wander'); c.body.position.y = 0;
-    this.colossus = c;
-  }
-
-  removeColossus() {
-    if (this.colossus) { this.colossus.dispose(); this.colossus = null; }
-  }
-
-  breach() {
-    const g = this.game, v = g.vfx;
-    this.breached = true;
-    g.world.breachPlug.visible = false;
-    for (let i = 0; i < 14; i++) v.dust(_a.set((Math.random() - 0.5) * 34, Math.random() * 48, 378 + Math.random() * 10), 8.5, 14);
-    for (let i = 0; i < 5; i++) v.sparks(_a.set((Math.random() - 0.5) * 28, 10 + Math.random() * 38, 376), 16);
-    g.world.spawnBreachDebris?.();
-    g.flash = 0.38; g.cam.shake(1.0);
-    g.audio.thunder(); g.audio.fall(_a.set(0, 0, 370), 20);
-    g.audio.roar(_a.set(0, 10, 360), 15, 1.25, 0.45);
-    const spots = [[0, 358, 14], [-13, 350, 11], [11, 346, 12.5]];
-    for (const [x, z, h] of spots) {
-      const ti = new Titan(g, new THREE.Vector3(x, 0, z), { height: h, passive: true });
-      ti.heading = Math.PI + (Math.random() - 0.5) * 0.4; ti.wanderH = ti.heading;
-      g.titans.push(ti); this.introTitans.push(ti);
-    }
+    g.cam.override = (cam) => this.breachScene.shot(cam);
   }
 
   endIntro() {
     const g = this.game;
-    this.game.audio.dialogue.cancel();
-    this.removeColossus();
-    for (const ti of this.introTitans) { const i = g.titans.indexOf(ti); if (i >= 0) g.titans.splice(i, 1); ti.dispose(); }
-    this.introTitans = [];
-    g.world.breachPlug.visible = false;
+    g.audio.dialogue.cancel();
+    const keepFormation = !this.wantTutorial && this.t >= END_T;
+    this.breachScene.stop(keepFormation);
+    this.breachScene = null;
     g.cam.override = null; g.cam.fovOverride = null;
-    g.cam.yaw = this.endYaw ?? 0; g.cam.pitch = -0.04; g.cam.target.copy(g.player.pos);
+    g.cam.yaw = this.endYaw ?? 0; g.cam.pitch = -0.04;
+    g.cam.target.copy(g.player.pos); g.cam.target.y += .55; g.cam.dist = 4.2;
     this.cap = null;
     this.el.bars.classList.remove('on');
     this.el.skip.classList.add('hidden');
@@ -360,7 +277,7 @@ export class Story {
     g.beginPlay(this.wantTutorial);
     if (this.wantTutorial) this.startTutorial();
     else {
-      this.toPlay(false);
+      this.toPlay(false, null, keepFormation);
       g.hud.radio('CAPT. RENO: Breach confirmed at South Gate! Wingmen airborne — escort the Convoy!');
     }
   }
@@ -424,11 +341,11 @@ export class Story {
     else $('obj').textContent = entry.subtitle;
   }
 
-  toPlay(quick,mark = null) {
+  toPlay(quick,mark = null, keepFormation = false) {
     const g = this.game;
     this.phase = 'play';
     this.el.tut.classList.add('hidden');
-    g.squad.reset(g.mode !== 'training' && g.mode !== 'network' && !g.engineers.dispatch);
+    if (!keepFormation) g.squad.reset(g.mode !== 'training' && g.mode !== 'network' && !g.engineers.dispatch);
     g.waveT = quick ? 1.5 : 2.8;
     if (g.mode === 'network') return;
     if(g.engineers.dispatch){ g.engineers.dispatch.begin(mark?.phase); return }
@@ -492,34 +409,7 @@ export class Story {
     if (this.phase === 'intro') {
       this.t += rdt;
       const t = this.t;
-      if (!this.breached && t >= BREACH_T) this.breach();
-      if (!this.colossus && !this.colGone && t >= CUTS[0] && t < CUTS[1]) this.spawnColossus();
-      const c = this.colossus;
-      if (c) {
-        c.heading = c.wanderH = Math.PI;
-        // Anticipate the impact, follow through into the opening, recover.
-        // Animate directly so navigation cannot steer the actor off its mark.
-        const wind = ease(clamp((t-CUTS[0])/.56,0,1));
-        const hit = ease(clamp((t-BREACH_T+.37)/.41,0,1));
-        const recoil = ease(clamp((t-BREACH_T-.18)/1.68,0,1));
-        const reach = hit*(1-recoil);
-        c.root.position.z = WALL_R + 24 - reach*5;
-        c.aimArm(1,_a.set(lerp(-22,-4,hit), 77+wind*14-hit*47, 399 - hit*32), 1-.87*recoil, true);
-        c.aimArm(0,_a.set(24,56,380), .63 - recoil*.54,true);
-        c.animate(rdt, -.12*wind+.51*hit-.32*recoil);
-        c.head.rotation.x += .17-.33*reach;
-        c.head.rotation.y = -.1+.23*reach;
-        setGape(c, Math.sin(recoil * Math.PI));
-        c.updateHitboxes();
-        if (this.breached && Math.random() < rdt * 24) {
-          c.head.getWorldPosition(_a);
-          g.vfx.steam(_a.add(_b.set((Math.random() - 0.5) * 14, (Math.random() - 0.3) * 10, (Math.random() - 0.5) * 8)), 8.5, 2.8);
-        }
-        if (t >= CUTS[1]) { this.removeColossus(); this.colGone = true; }
-      }
-      if (this.breached && t < CUTS[2] && Math.random() < rdt * 32) {
-        g.vfx.steam(_a.set((Math.random() - 0.5) * 32, Math.random() * 44, 372 + Math.random() * 12), 6.5, 2.8);
-      }
+      this.breachScene.update(t, rdt);
       this.captions(CUTS,CAPS);
       const skip = t > 0.5 && (inp.pressed('Space') || inp.pressed('Enter') || inp.mouse.lPressed);
       if (t >= END_T || skip) this.endIntro();

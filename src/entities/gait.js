@@ -27,10 +27,22 @@ export function strideFor(type) {
   }
 }
 
-export function solveLeg(out, drop, reach, pitch) {
-  const r = clamp(Math.hypot(drop, reach), upper - lower + 0.001, upper + lower - 0.001);
-  const angle = Math.acos(clamp((r * r - upper * upper - lower * lower) / (2 * upper * lower), -1, 1));
-  out.thigh = -Math.atan2(reach, drop) - Math.atan2(lower * Math.sin(angle), upper + lower * Math.cos(angle));
+export function solveLeg(out, drop, reach, pitch, upperLength = upper, lowerLength = lower) {
+  const r = clamp(
+    Math.hypot(drop, reach),
+    Math.abs(upperLength - lowerLength) + 0.001,
+    upperLength + lowerLength - 0.001,
+  );
+  const angle = Math.acos(
+    clamp(
+      (r * r - upperLength * upperLength - lowerLength * lowerLength) / (2 * upperLength * lowerLength),
+      -1,
+      1,
+    ),
+  );
+  out.thigh =
+    -Math.atan2(reach, drop) -
+    Math.atan2(lowerLength * Math.sin(angle), upperLength + lowerLength * Math.cos(angle));
   out.knee = angle;
   out.ankle = pitch - out.thigh - out.knee;
   return out;

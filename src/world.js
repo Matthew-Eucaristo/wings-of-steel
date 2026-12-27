@@ -1,3 +1,4 @@
+import { SouthGate } from './city/southGate.js';
 import { Spires } from './bell/district.js';
 import { frost } from './bell/winter.js';
 import { rewindBuilding } from './campaign/terrain.js';
@@ -553,10 +554,7 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
 
     const gw = 2 * R * Math.sin(GAP_HALF) + 4;
     const stoneColor = new THREE.Color(0xffffff);
-    this.breachPlug = new THREE.Mesh(boxGeo(gw, H, T, 8, 8, stoneColor), mat);
-    this.breachPlug.position.set(0, H / 2, R + T / 2);
-    this.breachPlug.visible = false;
-    this.breachPlug.castShadow = this.breachPlug.receiveShadow = true;
+    this.breachPlug = new SouthGate(gw, H, T, R, mat);
     this.scene.add(this.breachPlug);
 
     this.sealGroup = new THREE.Group();
@@ -1062,28 +1060,6 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
     dressChunk(c,house);
     this.chunks.push(c);
     return c;
-  }
-
-  spawnBreachDebris() {
-    for (let i = 0; i < 18; i++) {
-      const sx = 1.6 + Math.random() * 2.6;
-      const sy = 1.2 + Math.random() * 2.0;
-      const sz = 1.4 + Math.random() * 2.4;
-      this.spawnChunk(
-        (Math.random() - 0.5) * 28,
-        8 + Math.random() * 34,
-        WALL_R - 2 + Math.random() * 10,
-        sx, sy, sz,
-        (Math.random() - 0.5) * 18,
-        4 + Math.random() * 12,
-        -(12 + Math.random() * 22),
-        (Math.random() - 0.5) * 3.5,
-        (Math.random() - 0.5) * 3.5,
-        (Math.random() - 0.5) * 3.5,
-        'stone',
-        Math.random() * 6,
-      );
-    }
   }
 
   damageHouse(h, impactPos, impulseDir, amount = 50) {

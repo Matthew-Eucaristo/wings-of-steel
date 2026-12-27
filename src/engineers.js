@@ -8,7 +8,8 @@ import { NapeRun } from './napeRun.js';
 import { Windlasses } from './winches.js';
 import { artillery } from './entities/ordnance.js';
 import { batteryAim, canEngage } from './combat/artillery.ts';
-import { engineer, animateEngineer, reinforceWagon } from './entities/crew.js';
+import { steamCart } from './entities/steamCart.js';
+import { engineer, animateEngineer, reinforceWagon, convoyPhase } from './entities/crew.js';
 import * as THREE from 'three';
 import { RescueTeam, BatteryDefense } from './operations.js';
 import { SignalTowers } from './signals.js';
@@ -24,8 +25,6 @@ function getEngMats() {
   if (ENG_MATS) return ENG_MATS;
   ENG_MATS = {
     iron: new THREE.MeshStandardMaterial({ color: '#34383d', roughness: 0.4, metalness: 0.82 }),
-    wood: new THREE.MeshStandardMaterial({ color: '#5e4228', roughness: 0.88 }),
-    charge: new THREE.MeshStandardMaterial({ color: '#a84224', emissive: '#ff7a30', emissiveIntensity: 0.35, roughness: 0.6 }),
     beacon: new THREE.MeshBasicMaterial({ color: '#ffd97a', transparent: true, opacity: 0.65, side: THREE.DoubleSide, depthWrite: false }),
     ringGoal: new THREE.MeshBasicMaterial({ color: '#ffbd44', toneMapped:false }),
     ringIdle: new THREE.MeshBasicMaterial({ color: '#5be4ff', transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false }),
@@ -51,22 +50,7 @@ export class Engineers {
     const M = getEngMats();
     const wagon = new THREE.Group();
     this.wagon = wagon;
-    const bed = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.9, 5.4), M.wood);
-    bed.position.y = 1.15;
-    bed.castShadow = bed.receiveShadow = true;
-    wagon.add(bed);
-    const shieldL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.6, 5.2), M.iron);
-    shieldL.position.set(-1.75, 1.72, 0);
-    const shieldR = shieldL.clone();
-    shieldR.position.x = 1.75;
-    wagon.add(shieldL, shieldR);
-    for (let i = 0; i < 4; i++) {
-      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 1.35, 10), M.charge);
-      barrel.rotation.z = Math.PI / 2;
-      barrel.position.set(0, 1.95 + (i > 1 ? 0.72 : 0), -1.1 + (i % 2) * 1.8);
-      barrel.castShadow = true;
-      wagon.add(barrel);
-    }
+    wagon.add(steamCart());
     this.wheels = [];
     const wheelGeo = new THREE.CylinderGeometry(0.68, 0.68, 0.24, 14);
     wheelGeo.rotateZ(Math.PI / 2);
@@ -208,7 +192,7 @@ export class Engineers {
     this.alarmCD = 0;
     this.walkT = this.steamT = 0;
     for (const fig of this.squad) {
-      fig.work=fig.crouch=fig.run=0;
+      fig.ride=fig.work=fig.crouch=fig.run=0;
       animateEngineer(fig,0,0,0,false,false);
     }
     for(const w of this.wheels)w.rotation.x=0;
@@ -440,6 +424,7 @@ export class Engineers {
       const d = t.root.position.distanceTo(this.convoyPos);
       if (d < 20) threatCount++;
     }
+    let boarding = false;
     const wasPinned = this.pinned;
     this.pinned = threatCount > 0;
     if (this.pinned && !wasPinned) g.audio.alarm();
@@ -461,7 +446,9 @@ export class Engineers {
       this.convoyHP = Math.min(100, this.convoyHP + 2.2 * dt);
       if (!this.atGate) {
         const moveSpd = (clear ? 17 : 6.2) * boost;
-        this.convoyPos.z = Math.min(this.convoyTargetZ, this.convoyPos.z + moveSpd * dt);
+        const distance = Math.min(this.convoyTargetZ - this.convoyPos.z, moveSpd * dt);
+        this.convoyPos.z += distance;
+        boarding = moveSpd > 8.5;
         if (this.atGate) {
           if(this.winches && !this.winches.ready)g.hud.radio('DAX · We need both wheels wound. Hook and reel the gold rings above the gate!');
           else {
@@ -469,13 +456,13 @@ export class Engineers {
             document.getElementById('obj').textContent = ui(g,'Protect the gate. Stay within 32 m to speed up repairs.');
           }
         }
-        this.walkT += dt * Math.min(17,moveSpd*2.2);
+        this.walkT += convoyPhase(Math.min(distance, 8.5 * dt));
         this.steamT=(this.steamT||0)-dt;
         if (this.steamT<=0 && p.pos.distanceToSquared(this.convoyPos)<180*180) {
           this.steamT=.21;
           g.vfx.steam(_v.copy(this.convoyPos).add(_v2.set(0,3.75,-2.3)),.72,2);
         }
-        for (const w of this.wheels) w.rotation.x += dt * moveSpd / .68;
+        for (const w of this.wheels) w.rotation.x += distance / .68;
       } else {
         this.walkT += dt * 5 * boost;
         const waveCap = clear ? 1 : Math.min(.94, g.wave / g.maxWave);
@@ -494,7 +481,7 @@ export class Engineers {
     this.convoyRing.material.color.setHex(this.pinned ? 0xff4d3a : this.moraleT > 0 ? 0x6dffb3 : 0xffd97a);
     for (let i = 0; i < this.squad.length; i++) {
       const f = this.squad[i];
-      animateEngineer(f,dt,g.elapsed,this.walkT,this.pinned,this.atGate);
+      animateEngineer(f,dt,g.elapsed,this.walkT,this.pinned,this.atGate,0,boarding);
     }
 
     if (p.pos.distanceTo(this.convoyPos) < 9.5 && !p.dead) {

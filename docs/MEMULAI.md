@@ -15,6 +15,12 @@ Sambil distrik disiapkan, kamu bisa memilih misi, membuka kronik atau mengubah p
 
 ![Panel Operasi menampilkan Bukit Lonceng, tingkat kesulitan dan pilihan kelas](operasi.jpg)
 
+### Dari menara ke gerbang selatan
+
+Aktifkan **Prolog** di Bab I. Setelah lonceng berbunyi, perhatikan gerobak biru dengan sayap emas di kedua sisi. Itulah konvoi yang perlu kamu kawal. Teknisi naik ke pijakan saat gerobak melaju kencang. Ketika gerobak berhenti di gerbang, mereka turun dan menyebar untuk memperbaiki tembok. Lindungi mereka sampai meterai terpasang.
+
+Tekan **Spasi**, **Enter**, tombol **View** pada stik, atau klik untuk melewati prolog. Jika **Latihan Awal** aktif, kamu masuk ke lapangan latihan Rhea. Jika latihan dimatikan, kamu langsung memegang kendali di atap.
+
 ### Tingkat kesulitan kampanye
 
 Kamera awal mengikuti pengintai dari belakang. Tekan **V** untuk melihat dari matanya. Pilih kesulitan di layar kampanye sebelum berangkat. Pengaturan ini tersimpan dan tidak mengubah latihan, arena tanpa akhir, atau mode multipemain.
