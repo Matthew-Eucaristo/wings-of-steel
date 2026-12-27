@@ -17,6 +17,7 @@ export class Soundscape {
       'command',
       'veya',
       'operations',
+      'flight',
       'coach',
       'bell',
       'hook',

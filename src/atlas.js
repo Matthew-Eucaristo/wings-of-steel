@@ -82,6 +82,8 @@ function fixes(g) {
         points.push({ pos: post.point, name: post.name, color: gold });
     points.push({ pos: g.engineers.convoyPos, name: 'Engineer convoy', color: gold });
   }
+  for (const m of g.squad.members)
+    if (m.downed) points.unshift({pos:m.pos,patient:m,color:ally,name:m.name});
   const goal = objective(g);
   if (goal) points.unshift({ pos: goal[0], name: goal[1], color: gold, mission: true });
   for (const t of g.titans)
@@ -230,7 +232,7 @@ export class Atlas {
   update() {
     if (!this.target) return;
     const { player, cam } = this.g;
-    if (this.fix.enemy && !this.fix.enemy.alive) {
+    if ((this.fix.enemy && !this.fix.enemy.alive)||(this.fix.patient&&!this.fix.patient.downed)) {
       this.clearPin();
       return;
     }
@@ -247,11 +249,11 @@ export class Atlas {
       [this.target, this.label] = goal;
     }
     const d = this.target.distanceTo(player.pos);
-    if ((d < 6 && !this.fix.mission && !this.fix.enemy) || player.dead) {
+    if ((d < 6 && !this.fix.mission && !this.fix.enemy && !this.fix.patient) || player.dead) {
       this.clearPin();
       return;
     }
-    const hide = d < 6 || (this.fix.curfew && player.aim?.collider?.curfew);
+    const hide = !!this.fix.patient || d < 6 || (this.fix.curfew && player.aim?.collider?.curfew);
     this.pin.classList.toggle('hidden', !!hide);
     if (hide) return;
     const dy = this.target.y - player.pos.y;
@@ -504,6 +506,13 @@ export class Atlas {
         circle(0, 7, 2, color);
         circle(0, -8, 2, color);
         ctx.restore();
+        continue;
+      }
+      if(f.patient){
+        circle(x,y,10,'#172033',gold,2);
+        line(x-5,y,x+5,y,gold,3);
+        line(x,y-5,x,y+5,gold,3);
+        text(x,y-17,f.patient.name.split(' ').pop(),cream,'bold 17px Rajdhani');
         continue;
       }
       if (f.shelter) continue;

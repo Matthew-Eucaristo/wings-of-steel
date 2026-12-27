@@ -310,15 +310,28 @@ export class Breach {
         spears: 1,
         blade: 100,
       });
-      m.anchor.copy(g.player.pos).add(a.set(25 * side, 15, 61));
+      // Fire at a solid eave or tower and carry that actual anchor into play.
+      // The rising angle changes rapidly during launch, so a nearer roof can
+      // mask the first pick. Release it as soon as the line is obstructed.
+      if (!m.flight.live(g.world.col, m)) {
+        m.flight.pick(g.world.col, m, a.copy(g.player.pos).add(b.set(25 * side, 15, 61)), null);
+      }
+      if (!m.hasAnchor) {
+        m.cable.hide();
+        continue;
+      }
+      m.flight.drawn = Math.min(1, m.flight.drawn + (dt * 185) / Math.max(4, m.pos.distanceTo(m.anchor)));
       const from = m.model.gearPos(side, b);
       const points = m.cablePts;
       for (let i = 0; i < points.length; i++) {
         const u = i / (points.length - 1);
-        points[i].lerpVectors(from, m.anchor, u);
-        points[i].y -= Math.sin(u * Math.PI) * 0.48;
+        points[i].lerpVectors(from, m.anchor, u * m.flight.drawn);
       }
-      m.cable.set(points, g.cam.camera.position, 0.042, 0.94);
+      const u = m.cable.mat.uniforms;
+      u.uTravel.value = m.anchor.distanceTo(from);
+      u.uTaut.value = m.flight.drawn;
+      u.uPhase.value = (time * 1.8) % 1;
+      m.cable.set(points, g.cam.camera.position, 0.049, 0.94);
       if (this.fxRandom() < dt * 36) g.vfx.gas(from, a.copy(m.vel).normalize(), 0.75);
     }
   }

@@ -39,6 +39,12 @@ Pilihan ini adalah titik awal untuk pengujian. Kemampuan GPU, driver, beban CPU 
 - **Peta dan fisika.** Kode Aster menghasilkan susunan bengkel yang dapat diulang. Posisi atap, titik kait, karakter dan gerbong menggunakan koordinat yang sama. Bagian tembok tertentu dapat pecah, tetapi objek latar, lereng jauh dan viaduk kereta tetap utuh.
 - **Audio.** Musik pengejaran, sulih suara dan suara roda kereta dimuat saat dibutuhkan. Takarir punya jam sendiri. Jika audio terlambat dimuat, kalimat dimulai dari posisi waktu yang sesuai. File HTML mandiri menyertakan aset di dalamnya.
 
+## Regu udara
+
+[Pengendali lintasan](../src/physics/wingman.ts) memeriksa permukaan yang terlihat, memilih lintasan di atas atap atau di samping batang, lalu menguji dua bola tubuh setiap 42 cm atau kurang. Posisi kait ikut bergerak bersama lawan. Kabel dilepas saat tumpuan hancur atau ada penghalang di antara pilot dan kait. [Serangan regu](../src/combat/formation.js) memakai sendi yang dituju serta waktu kontak pukulan lawan.
+
+[Kabel darurat](../src/combat/squadRescue.ts) memakai satu pemeriksaan jarak, arah dan penghalang untuk tombol interaksi serta petunjuk HUD. [Tes regu](../tests/formation.test.mjs) mencakup pendaratan di atap pada 24–240 Hz, benturan saat menukik, bantuan di balik tembok dan pergantian sasaran.
+
 ## Gerbang selatan dan konvoi
 
 - Benteng Halvard memiliki 160 [ruas tembok](../src/ramparts.js). Tiga batu pelindung pada setiap ruas berbagi indeks spasial dengan temboknya. Pemain bisa mengait tiap batu, mendarat di atasnya atau terbang melalui celah. Saat penyangga pecah, kabel terlepas dan ornamen di atasnya ikut hilang. [Pos jaga](../src/city/watch.js) yang berdiri di atas fondasi terpisah tetap utuh. Model jauh memakai bentuk datar yang mempertahankan posisi lampu dan ambang jendela.

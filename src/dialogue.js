@@ -286,8 +286,22 @@ const toll = {
   answerBack: [78.77, 83.18, 'Someone knocked back. And then someone else.', 'Ada yang membalas. Lalu terdengar balasan lain.'],
   hundred: [83.95, 89.27, 'My little girl counted all the way to a hundred.', 'Putriku terus menghitung sampai seratus.'],
 };
+const flight = {
+  lineGone: [0.05, 2.82, 'I’m hit! My line’s gone!', 'Kena! Kabelku putus!'],
+  miraDown: [2.89, 6.03, 'Mira’s down! Find the gold flare!', 'Mira jatuh! Cari suar emas!'],
+  renoDown: [6.1, 8.84, 'Reno’s down! Go!', 'Reno jatuh! Cepat!'],
+  daxUp: [8.91, 11.75, 'That was close. Thanks for the lift.', 'Nyaris saja. Terima kasih sudah menjemputku.'],
+  gunLine: [11.82, 14.74, 'Mark’s clear. Guns are ready.', 'Sasaran terlihat. Meriam siap.'],
+  markLine: [14.81, 17.66, 'I see your flare. Moving in.', 'Suarmu terlihat. Aku mendekat.'],
+  helpLine: [17.73, 20.44, 'Hang on! I’ll cut you loose!', 'Bertahan! Kupotong tangannya!'],
+  legLine: [20.51, 23.35, 'Mira’s got the leg. Take the neck!', 'Mira melumpuhkan kakinya. Tebas tengkuknya!'],
+  armLine: [23.42, 26.14, 'He’s winding up. I’ll take the arm!', 'Dia mau melempar. Kutangani lengannya!'],
+  cartLine: [26.21, 29.02, 'I’ve got the wagon. You go ahead.', 'Aku jaga gerobak. Kau duluan.'],
+  pealLine: [29.09, 31.97, 'That bell! They can hear it!', 'Lonceng itu! Mereka bisa mendengarnya!'],
+  daxHome: [32.04, 34.63, 'Still here, Captain. Still here.', 'Aku masih di sini, Kapten. Masih di sini.'],
+};
 export const lines = new Map();
-for (const [track, entries] of Object.entries({ command, operations, veya, coach, airmail, express, toll })) {
+for (const [track, entries] of Object.entries({ command, operations, veya, coach, airmail, express, toll, flight })) {
   for (const [key, [start, end, en, id]] of Object.entries(entries)) {
     lines.set(key, { track, start, duration: end - start, en, id });
   }
@@ -306,6 +320,7 @@ export function voiceName(key, language) {
     case 'airmail':
     case 'coach':
       return 'RHEA';
+    case 'flight':
     case 'operations':
       return 'DAX';
     case 'veya':

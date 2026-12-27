@@ -140,6 +140,7 @@ export class Curfew {
       this.listeners.set(t, new Vector3(12 * Math.sin(a), 0, 12 * Math.cos(a)));
       t.chase.due = 0;
     }
+    if (this.listeners.size) g.squad?.report?.('pealLine');
     this.sound = g.audio.samples?.play('bell', point, 2.25, 0.94);
     g.vfx.sparks(point, 18, light);
     g.vfx.impactRing(this.origin, up, 14, light, 0.71);

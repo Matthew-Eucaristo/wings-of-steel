@@ -53,6 +53,19 @@ Begitu kamu berada di belakang leher dan cincin berubah emas, klik kiri **sekali
 
 Kalau kait tak menancap, cari sudut bebas. Atap dan dinding bisa menutupi peluncur di pinggang meski kamera sudah melihat sasaran. Coba lompat atau kaitkan kabel ke bangunan yang lebih tinggi.
 
+### Terbang bersama regu
+
+Reno mengitari kepala lawan, Mira menebas pergelangan kaki, dan Dax mengawal gerobak serta menyasar lengan pelempar batu. Saat raksasa menangkapmu, mereka mengincar tangan yang mencengkerammu. Tetap berjuang untuk melepaskan diri. Regu butuh waktu untuk mendekat.
+
+Arahkan kamera ke raksasa dan tekan **T** atau **D-pad kanan** untuk mengerahkan regu. Meriam yang punya jalur tembak ikut membantu. Untuk memanggil pasokan, lihat ke langit kosong sampai muncul **REGU & BEKAL**, lalu berikan perintah yang sama.
+
+Saat anggota regu jatuh, cari suar emas atau tanda tambah pada radar. Kamu punya 32 detik untuk menolongnya. Buka **Tab** dan pilih tanda tambah jika ingin mengikuti posisinya. Ada dua cara menolong.
+
+- Dekati hingga 54 m, bidik rekan sampai tulisan **TARIK** muncul, lalu tekan **B** atau **R3** satu kali. Pertahankan jalur tanpa penghalang dan jangan menjauh lebih dari 68 m selama tarikan.
+- Dekati hingga 8,5 m dan bertahan di dekatnya. Tekan tombol yang sama untuk mempercepat pertolongan. Di dekat meriam, pertolongan mendapat prioritas selama petunjuk **BANTU** atau **TARIK** terlihat.
+
+Rekan yang kamu selamatkan kembali dengan 85 HP. Jika waktunya habis, petugas medis mengirimnya dari titik awal dengan 55 HP.
+
 ### Mengawal kereta
 
 1. Mulai dari atap gerbong. Kalahkan pengejar di sisi kanan. Tekan **B** saat di udara untuk kembali ke kereta. Tekan lagi untuk melepaskan kabel penyelamat.

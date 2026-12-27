@@ -1011,6 +1011,73 @@ const survivalOk=Object.values(survival).every(Boolean);
 failed ||= !survivalOk;
 console.log(`${survivalOk?'PASS':'FAIL'} injuries + evasion   ${JSON.stringify(survival)}`);
 
+const squadRescue = await run(`(async () => {
+  const g=window.game,w=g.world,p=g.player,s=g.squad,i=g.input;
+  const {damageSquadMember}=await import('/src/combat/squadRescue.ts');
+  const tick=(n=1)=>{for(let j=0;j<n;j++){g.step(1/60);i.endFrame()}};
+  const scene=()=>{
+   g.arena='town';g.playerClass='balanced';__fresh('endless',false);g.waveT=200;
+   i.clear();p.pos.set(0,.92,288);p.vel.set(0,0,0);g.cam.yaw=0;g.cam.pitch=0;s.reset(true);
+  };
+  scene();
+  const m=s.members[1],V=p.pos.constructor;
+  tick(24);
+  m.pos.set(-4,6,328);m.vel.set(0,0,0);
+  damageSquadMember(g,m,110);
+  tick(56);
+  const drop=m.downed && m.landed && m.pos.y>.9 && m.kneel>.99 && m.reviveProg===0;
+  const el=document.getElementById('lifeline');
+  const prompted=!el.hidden&&el.classList.contains('ready')&&el.textContent.toUpperCase().includes('MIRA')&&s.casualty()===m;
+  g.atlas.show(false);
+  const pin=g.atlas.fixes.find(f=>f.patient===m);
+  if(pin)g.atlas.select(pin);
+  g.atlas.hide(false);g.locked=true;g.syncPause();
+  i.edge.add(g.prefs.binds.interact);tick(21);
+  const rope=m.cable.geo.drawRange.count>0&&m.tether&&m.cablePts[0].distanceTo(p.pos)<2&&!g.cannon.mounted;
+  tick(112);
+  const saved=!m.downed&&m.hp>=84&&!m.tether&&el.hidden&&!g.atlas.target;
+  scene();
+  p.pos.copy(g.engineers.cannons[0].pos).add(new V(0,.93,0));
+  tick(1);
+  m.pos.copy(p.pos).add(new V(1,0,1));m.vel.set(0,0,0);
+  damageSquadMember(g,m,110);i.edge.add(g.prefs.binds.interact);tick();
+  const nearGun=m.tether&&!g.cannon.mounted;
+  tick(44);i.edge.add(g.prefs.binds.interact);tick();
+  const used=!!g.cannon.mounted&&!m.downed;
+  scene();
+  const t=__titan('normal',300,14);
+  s.members.forEach((b,j)=>{b.pos.set(j*2-2,15,270);b.attackCD=4});
+  t.grabSide=1;t.setState('grab');p.grab(t);
+  i.edge.add(g.prefs.binds.command);tick();
+  const called=s.focusTarget===t;
+  let frames=1;
+  while(p.grabbedBy&&frames<240){tick();frames++}
+  const freed=!p.dead&&t.armCut[1]>1&&!p.grabbedBy;
+  scene();
+  const enemy=__titan('normal',320,15);enemy.passive=true;
+  s.members[1].attackCD=0;s.members[1].pos.set(3,5,304);
+  let checks=0,blocked=0,walls=0,ankle=false,entry=false;
+  const temp=new V(),n=new V(),near=[];
+  for(let k=0;k<227;k++){
+   tick();ankle||=enemy.legCut>0;entry||=m.contact.weight>.1;
+   for(const b of s.members){
+     w.col.nearby(b.pos,near);if(near.some(c=>c.sphere(b.pos,.24,n)>.25))walls++;
+     if(!b.hasAnchor)continue;
+     checks++;
+     const d=temp.subVectors(b.anchor,b.pos).length();
+     if(w.col.raycast(b.pos,temp.normalize(),d-.16,{dynamics:false}))blocked++;
+   }
+  }
+  scene();
+  const cleared=s.members.every(m=>!m.tether&&!m.hasAnchor&&!m.downed&&m.hp===100);
+  g.returnToMenu();
+  return {drop,prompted,pin:!!pin,rope,saved,nearGun,used,called,freed,ankle,entry,cleared,checks,frames,walls,blocked}
+})()`);
+const squadOk=squadRescue.checks>100 && !squadRescue.blocked && !squadRescue.walls && squadRescue.frames<240 &&
+  Object.entries(squadRescue).every(([k,v])=>typeof v!=='boolean'||v);
+failed ||= !squadOk;
+console.log(`${squadOk?'PASS':'FAIL'} rescue line and escort ${JSON.stringify(squadRescue)}`);
+
 const operations = await run(`(() => {
   const g=window.game,p=g.player;
   const go=(idx,arena)=>{

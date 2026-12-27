@@ -1,3 +1,4 @@
+import {showLifeline} from './combat/lifelineHud.js';
 import {buttonName, fieldKey} from './input/prompts.js';
 import { FrameStats } from './frameBudget.js';
 import { SLING } from './physics/slingshot.ts';
@@ -110,6 +111,7 @@ export class HUD {
       threats: $('threats'),
       counter: $('counter'),
       dmgdir: $('dmgdir'),
+      lifeline: $('lifeline'),
       objm: $('objm'),
       objtxt: $('objtxt'),
       lineCue: $('line-cue'),
@@ -508,6 +510,7 @@ export class HUD {
     e.counter.classList.add('hidden');
     for (const t of this.threatEls) t.style.display = 'none';
     e.objm.classList.add('hidden');
+    e.lifeline.hidden=true;
     e.bossbar.classList.add('hidden');
     for (const m of this.marks) m.style.display = 'none';
   }
@@ -655,8 +658,9 @@ export class HUD {
         const m = sq.members[i];
         if (!m.model.root.visible) continue;
         const [sx, sy] = toR(m.pos.x, m.pos.z);
-        ctx.fillStyle = '#70d6ff';
-        ctx.beginPath(); ctx.arc(sx, sy, 2.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = m.downed?'#ffbf50':'#70d6ff';
+        if(m.downed){ctx.fillRect(sx-4,sy-1.25,8,2.5);ctx.fillRect(sx-1.25,sy-4,2.5,8);}
+        else{ctx.beginPath();ctx.arc(sx, sy, 2.2, 0, Math.PI * 2);ctx.fill();}
       }
     }
 
@@ -763,12 +767,11 @@ export class HUD {
     this.setText(e.spearcount, 'spcnt', `${p.spears}/${maxSp}`);
     const shot = p.armedSpear;
     const activeShot = !!shot && !p.grabbedBy && !p.dead && !g.cannon.mounted;
-    const nearCannon = !activeShot && !!g.cannon?.nearCannon;
+    const nearCannon = !activeShot && !!g.cannon?.nearCannon && !sq?.casualty();
     const mountedCannon = !activeShot && !!g.cannon?.mounted;
-    const downedMate = !activeShot && !mountedCannon && sq?.members?.find((m) => m.downed);
     e.spearMini.classList.toggle('active', activeShot);
     e.spearMini.classList.toggle('hidden',!!eng?.trial?.bladesOnly || !!g.story.school);
-    e.spearAlert.classList.toggle('hidden', !activeShot && !nearCannon && !mountedCannon && !downedMate);
+    e.spearAlert.classList.toggle('hidden', !activeShot && !nearCannon && !mountedCannon);
     if (activeShot) {
       this.setText(e.spearKeyAlert, 'spkey', buttonName(g,'spear'));
       this.setText(e.spearhint, 'sphint', shot.fuse > 0 ? `DETONATE  ·  ${shot.fuse.toFixed(2)}s` : 'AIRBURST  ·  DETONATE');
@@ -780,10 +783,8 @@ export class HUD {
     } else if (nearCannon) {
       this.setText(e.spearKeyAlert, 'spkey', buttonName(g,'interact'));
       this.setText(e.spearhint, 'sphint', 'MAN GARRISON CANNON');
-    } else if (downedMate) {
-      this.setText(e.spearKeyAlert, 'spkey', buttonName(g,'interact'));
-      this.setText(e.spearhint, 'sphint', `REVIVE ${downedMate.name.toUpperCase()}`);
     }
+    showLifeline(g,e.lifeline,!eng.dispatch&&!eng.trial&&!g.net.active);
 
     const trial = eng?.trial;
     const retryKey = trial && (g.input.usingPad?'R3':formatKey(b.retryTrial));
@@ -822,7 +823,7 @@ export class HUD {
       this.setText(e.trialRetry,'trialRetry',`[${retryKey}]  Restart   ·   Gold ${trial.route.gold}s`);
     } else if (sq && !eng.dispatch) {
       const cd = sq.cmdCD;
-      const hasTgt = !!(p.lock || p.aim?.collider?.owner?.alive);
+      const hasTgt = cd<=0 && !!sq.orderTarget();
       e.flareRow.classList.toggle('cd', cd > 0);
       e.flareRow.classList.toggle('attack', cd <= 0 && hasTgt);
       this.setText(
@@ -839,6 +840,13 @@ export class HUD {
         const rowEl = e.sqRows[i];
         if (m && rowEl) {
           this.setText(rowEl, 'sq' + i, m.status);
+          const chip=rowEl.parentNode;
+          const hp=Math.ceil(m.hp);
+          if(chip.dataset.hp!==String(hp)){
+            chip.dataset.hp=String(hp);
+            chip.style.setProperty('--hp',hp+'%');
+          }
+          chip.classList.toggle('down',m.downed);
           rowEl.classList.toggle('atk', m.status === 'FOCUS FIRE' || m.status === 'ENGAGING' || m.status === 'RESCUING' || m.status === 'FLANKING');
         }
       }

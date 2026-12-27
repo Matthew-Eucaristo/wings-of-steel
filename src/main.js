@@ -1817,7 +1817,7 @@ class Game {
     if (inp.actionPressed('help')) document.getElementById('help').classList.toggle('hidden');
     if (inp.actionPressed('interact') && !this.story.school && this.started && !this.player.dead) {
       if (this.engineers.dispatch) this.engineers.dispatch.grab();
-      else this.cannon.toggleMount();
+      else if (this.cannon.mounted || !this.squad.tryLifeline()) this.cannon.toggleMount();
     }
     if (inp.actionPressed('viewToggle') && this.started) {
       this.cam.fp = !this.cam.fp;

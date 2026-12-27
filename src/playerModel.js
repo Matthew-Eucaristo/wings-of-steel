@@ -607,6 +607,24 @@ export class PlayerModel {
     D(this.head.rotation, 'x', -this.spine.rotation.x * 0.6);
     D(this.pelvis.rotation,'y',steps.arms * run * -.092 + idle*.093,16);
     this.pelvis.position.y=st.showcase ? .024 : lerp(.02, steps.offset, footBlend);
+    if(st.kneel){
+      const q=st.kneel;
+      const pose=(node,axis,to)=>{node.rotation[axis]=lerp(node.rotation[axis],to,q)};
+      this.pelvis.position.y-=.352*q;
+      pose(this.spine,'x',.41);
+      pose(this.spine,'z',-.12);
+      pose(this.head,'x',.17+Math.sin(this.animTime*2.6)*.065);
+      pose(this.th[0],'x',-.32);
+      pose(this.kn[0],'x',1.74);
+      pose(this.foot[0],'x',-.14);
+      pose(this.th[1],'x',-1.32);
+      pose(this.kn[1],'x',1.42);
+      pose(this.foot[1],'x',-.1);
+      pose(this.sh[0],'x',-.44);
+      pose(this.el[0],'x',-1.64);
+      pose(this.sh[1],'x',-.71);
+      pose(this.el[1],'x',-.35);
+    }
     r.updateMatrixWorld(true);
     if (st.contact?.weight && !st.fp) this.cutIK.solve(this,st.contact);
     if (st.camera && this.lightweight) {
