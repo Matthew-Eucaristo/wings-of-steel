@@ -1345,6 +1345,7 @@ export class Player {
         this.vault.lip=eye.goal.y-6;
         this.vault.edge=eye.goal.dot(eye.normal)+8.65;
         this.vault.lift=this.vault.lip-p.y;
+        steerVault(p,v,this.vault,dt,TUNE.gravity);
         this.grounded=false;
         this.jumpBuffer=this.wallT=0;
         this.climbing=true;

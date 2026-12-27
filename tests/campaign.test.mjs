@@ -228,3 +228,18 @@ test('a cable kick clears the cornice using velocity without relocating the pilo
   assert.ok(velocity.y > 17 && velocity.z < 0);
   assert.deepEqual(pilot, v(0, 54, 9));
 });
+
+test('twin hooks on perpendicular faces release a corner before the two taut lines can jam', () => {
+  const roof = v(98, 70, 648);
+  const pilot = v(89.62, 60.19, 640.24);
+  const speed = v(2, 0, 1);
+  const pegs = eyelets(roof);
+  const west = pegs.find((eye) => eye.normal.x === -1 && eye.point.z < 648);
+  const south = pegs.find((eye) => eye.normal.z === -1 && eye.point.x < 98);
+  for (const eye of [west, south]) {
+    const vel = speed.clone();
+    assert.ok(climbVelocity(eye, pilot, vel, 27));
+    assert.ok(vel.y > 17);
+    assert.deepEqual(pilot, v(89.62, 60.19, 640.24));
+  }
+});

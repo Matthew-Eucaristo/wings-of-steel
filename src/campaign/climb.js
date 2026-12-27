@@ -90,7 +90,10 @@ export function climbVelocity(eye, p, v, gravity) {
   const lateral = delta.dot(n);
   const dy = lip - p.y;
   if (lateral < 4 || dy > 14 || p.distanceToSquared(eye.point) > 19 * 19 || dy < -0.3) return false;
-  if (lateral < 8.55) {
+  // When both hooks land on adjacent faces the two taut lines can pin
+  // the belt at the corner, about 8.4 m from the tower axis. Let the foot
+  // plant on the wall and slide clear of the trim after releasing the lines.
+  if (lateral < 7.35) {
     const off = Math.min(15, (8.8 - lateral) * 7);
     v.addScaledVector(n, Math.max(0, off - v.dot(n)));
     if (dy < 5 && dy > 2.4) v.y = Math.min(v.y, (dy - 2.4) * 6);
