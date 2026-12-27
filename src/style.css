@@ -701,3 +701,8 @@ body:has(#win:not(.hidden)) #subtitles:not([hidden]){z-index:27;bottom:4vh}
 #objm #line-cue{color:#ffdb89;background:#101623df;border-bottom:1px solid #ebb66f90;padding:4px 8px;white-space:nowrap;font:700 13px/1.2 var(--label);letter-spacing:1px}
 .cand.iron i{border-radius:100%;border-color:#ffc24c;border-width:2px;box-shadow:0 0 9px #f4b449ab}
 .cand.iron span{font-size:12px;color:#ffe592}
+
+@media (min-width:725px) and (max-width:1250px) {
+  .pause-btns:has(#pcheckpoint:not(.hidden)){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:min(94vw,760px)}
+  .pause-btns:has(#pcheckpoint:not(.hidden)) button{padding-inline:10px}
+}

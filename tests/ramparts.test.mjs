@@ -125,3 +125,33 @@ test('the closing gate blocks only the finished courses and reopens on reset', (
   setSealHeight(gate, 0);
   assert.equal(check(4), null);
 });
+
+import { terrainState } from '../src/campaign/terrain.js';
+
+test('rewinding a siege restores a ledge and its shot collision without a second collapse', () => {
+  const { parts, col, dropped, fragments } = fort();
+  const world = { houses: [], market: { stalls: [] }, ramparts: parts };
+  const pier = parts.piers[27],
+    neighbour = parts.piers[28];
+  const step = (pier, i, damage) => parts.strike(pier.blocks[i], point(pier.yaw, i * 14.5 + 4), damage);
+  step(pier, 2, 390);
+  step(pier, 1, 20);
+  step(neighbour, 0, 400);
+  const mark = terrainState(world);
+  step(pier, 0, 380);
+  const count = [dropped.length, fragments.length];
+  assert.equal(parts.reset(mark), true);
+  col.build();
+  assert.equal(pier.standing, 2);
+  assert.equal(pier.blocks[1].hp, pier.blocks[1].maxHp - 20);
+  assert.equal(ray(col, pier.yaw, 36), null);
+  assert.equal(ray(col, pier.yaw, 17).collider, pier.collider);
+  assert.equal(ray(col, neighbour.yaw, 4), null);
+  assert.equal(parts.reset(mark), false);
+  assert.deepEqual([dropped.length, fragments.length], count);
+  assert.equal(parts.reset(), true);
+  col.build();
+  assert.equal(ray(col, pier.yaw, 44).collider, pier.collider);
+  assert.equal(ray(col, neighbour.yaw, 4).collider, neighbour.collider);
+  assert.equal(col.statics.length, parts.piers.length);
+});

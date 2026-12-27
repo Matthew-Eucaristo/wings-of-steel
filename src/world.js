@@ -1,3 +1,4 @@
+import { rewindBuilding } from './campaign/terrain.js';
 import { overlook } from './campaign/perch.js';
 import { StreetVisibility } from './city/visibility.js';
 import { Lanterns } from './city/lanterns.js';
@@ -1195,19 +1196,13 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
     return n;
   }
 
-  resetDestruction() {
+  resetDestruction(damage = null) {
     const dirtySecs = new Set();
-    let changed = this.ramparts.reset();
-    if (this.market.reset()) changed = true;
+    let changed = this.ramparts.reset(damage);
+    if (this.market.reset(damage)) changed = true;
     for (const h of this.houses) {
-      h.hp = h.maxHp;
-      h.damaged = false;
-      if (!h.dead) continue;
-      h.dead = false;
-      this.shelter.invalidate(h);
+      if (!rewindBuilding(h, this, damage)) continue;
       this.loadingLight.invalidate(h);
-      if (h.ob) h.ob.dead = false;
-      for (const c of h.cols) this.col.add(c);
       dirtySecs.add(h.sec);
       changed = true;
     }

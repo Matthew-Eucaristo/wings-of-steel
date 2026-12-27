@@ -24,6 +24,12 @@ Jika tabung terakhir hampir kosong, mendaratlah di tanah atau atap. Lepaskan kai
 
 Saat mendaki menara di Bab VI, arahkan kamera ke cincin kuningan di bawah tepi atap. Tahan **W + Q + Spasi** untuk naik dan menendang dinding hingga melewati bibir menara. Kamu juga bisa memakai kait kanan.
 
+### Mengulang satu fase
+
+Mulai fase kedua, tekan **Esc → Ulangi Fase** atau gunakan tombol yang sama jika kalah. Kamu kembali dengan kesehatan penuh, perlengkapan dan peningkatan yang dimiliki pada awal fase. Waktu percobaan sebelumnya tetap dihitung. Kondisi tembok, kendaraan, meriam, dan misi ikut kembali ke awal fase. Untuk mengulang dari awal, pilih **Ulangi Bab**.
+
+Titik ulang hanya berlaku di misi yang sedang berjalan. Keluar ke menu utama atau memuat ulang halaman menutup misi. Hadiah dan peringkat bab yang sudah tuntas tersimpan di browser.
+
 ### Tebasan pertama
 
 Arahkan kamera ke raksasa. Tahan **Z** atau tombol tengah mouse untuk menembakkan kait ke bagian atas punggungnya. Pilih sisi dengan **A** atau **D**. Pakai **Spasi** jika ingin lintasan lebih rapat.

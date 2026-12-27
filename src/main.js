@@ -1,3 +1,4 @@
+import { checkpoint, available, showCheckpoint, regroup, claimKills } from './campaign/checkpoint.js';
 import { objective } from './locale/mission.js';
 import { chapter, place, sky, outcomes, falls, tactics } from './locale/archive.js';
 import { Interface, clientLanguage, ui, toggle } from './locale/interface.js';
@@ -506,6 +507,7 @@ class Game {
     this.bindStorybookUI();
     this.bindMultiplayerUI();
     document.getElementById('cont').onclick = () => {
+      showCheckpoint(this, null);
       this.mode = 'endless';
       this.endless = true;
       this.won = false;
@@ -536,6 +538,14 @@ class Game {
     };
     document.getElementById('again').onclick = () => { this.restart(); lock(); };
     document.getElementById('winmenu').onclick = () => this.returnToMenu();
+    for (const button of document.querySelectorAll('[data-checkpoint]')) {
+      button.onclick = (e) => {
+        e.stopPropagation();
+        if (!available(this) || button.closest('.hidden')) return;
+        this.restart(this.checkpoint);
+        lock();
+      };
+    }
     document.getElementById('retry').onclick = () => { this.restart(); lock(); };
     document.getElementById('deadmenu').onclick = () => this.returnToMenu();
     document.getElementById('resume').onclick = (e) => { e.stopPropagation(); lock(); };
@@ -839,6 +849,7 @@ class Game {
       this.prefs.language = language;
       this.locale.apply();
       if(this.started)this.story.refreshText();
+      showCheckpoint(this, this.checkpoint);
       this.updateBestBanner();
       this.hud.syncBindHints();
       this.drill.probe();
@@ -1202,7 +1213,9 @@ class Game {
     }
   }
 
-  clearTransientState() {
+  clearTransientState(damage = null) {
+    showCheckpoint(this, null);
+    this.countedKills = 0;
     this.engineers.dispatch?.stop();
     this.replay?.reset();
     if (this.deathTimer) { clearTimeout(this.deathTimer); this.deathTimer = null; }
@@ -1237,7 +1250,7 @@ class Game {
     this.vfx.clear();
     this.atlas?.reset();
     this._thunderTimer=0;
-    this.world.resetDestruction();
+    this.world.resetDestruction(damage);
     this.world.prepareArena(this.arena,this.mode==='training'?RACE_SEED:this.yardSeed);
     this.player.reset();
     if (this.mode === 'campaign' && STORY_CHAPTERS[this.chapterIdx]?.convoy && !['title','tut'].includes(this.story.phase)) {
@@ -1274,7 +1287,11 @@ class Game {
     this.syncPause();
   }
 
-  restart() {
+  restart(mark = null) {
+    if (mark && (mark !== this.checkpoint || !available(this))) return;
+    const elapsed = this.stats.time, restarts = this.stats.restarts || 0;
+    if (mark && !this.player.dead) this.recordScore();
+
     this.staticFrame = false;
     this.hud.stats.reset();
     this.frameBudget.reset();
@@ -1289,18 +1306,21 @@ class Game {
     document.getElementById('win').classList.add('hidden');
     document.getElementById('dead').classList.add('hidden');
     this.story.reset('play');
-    this.clearTransientState();
+    this.clearTransientState(mark?.damage);
     this.resetObjective();
-    this.squad.reset(this.mode !== 'training' && !this.net.active && !this.engineers.dispatch);
-    this.waveT = 1.6;
-    this.story.toPlay(true);
+    if (mark) regroup(this, mark, elapsed, restarts);
+    this.story.toPlay(true, mark);
+    if (mark && !this.engineers.dispatch) {
+      this.spawnWave(mark.plan);
+      this.waveT = 4.8;
+    }
     this.hud.show(true);
     if (this.net.active) {
       this.net.start();
       this.syncPause();
       return;
     }
-    if (this.engineers.trial?.bladesOnly || this.engineers.dispatch) {
+    if (mark || this.engineers.trial?.bladesOnly || this.engineers.dispatch) {
       this.syncPause();
       return;
     }
@@ -1400,8 +1420,9 @@ class Game {
     return open(new THREE.Vector3(rand(-140, 140), 0, -260));
   }
 
-  spawnWave() {
+  spawnWave(replayPlan = null) {
     if(this.engineers.dispatch){
+      showCheckpoint(this,checkpoint(this));
       this.engineers.dispatch.launch(this.wave+1);
       return;
     }
@@ -1409,6 +1430,10 @@ class Game {
       this.spawnTrainingTargets();
       return;
     }
+    const plan = replayPlan ? { ...replayPlan, types: replayPlan.types.slice() }
+      : buildWavePlan(this.mode, this.chapterIdx, this.wave + 1, this.maxWave, Math.random, this.campaignRules);
+    if (this.mode === 'campaign' && !replayPlan) showCheckpoint(this, checkpoint(this,plan));
+    this.wavePlan = plan;
     this.wave++;
     if(this.engineers.rescue){
       const run=this.engineers.rescue;
@@ -1422,7 +1447,6 @@ class Game {
       document.getElementById('obj').textContent = objective(this,relay);
       this.hud.radio(this.prefs.language==='id'?'VEYA · Terbang di atas menara '+ui(this,relay.name)+'. Kilatan cahayanya melumpuhkan musuh dalam radius 92 m dan mengisi perlengkapanmu.':'VEYA · Fly over the '+relay.name+' tower. The flash stuns enemies within 92 m and refills your gear.');
     }
-    const plan = (this.wavePlan = buildWavePlan(this.mode, this.chapterIdx, this.wave, this.maxWave, Math.random, this.campaignRules));
     this.spawnQueue = plan.boss ? [plan.boss, ...plan.types] : plan.types.slice();
     this.spawnBurst = 0;
     this.spawnGroupT = 0;
@@ -1812,14 +1836,15 @@ class Game {
   recordScore(rank = '') {
     let changed = false;
     const pr = this.prefs.progress;
-    if (this.kills > 0) { pr.totalKills += this.kills; changed = true; }
+    const fresh = claimKills(this);
+    if (fresh) { pr.totalKills += fresh; changed = true; }
     if (this.stats.bestCombo > (pr.bestStreak || 0)) { pr.bestStreak = this.stats.bestCombo; changed = true; }
     if (this.stats.maxSpeed > (pr.peakSpeed || 0)) { pr.peakSpeed = Math.round(this.stats.maxSpeed); changed = true; }
     if (this.kills > (this.prefs.bestKills || 0)) { this.prefs.bestKills = this.kills; changed = true; }
     if (this.wave > (this.prefs.bestWave || 0)) { this.prefs.bestWave = this.wave; changed = true; }
     const rankOrder = { '': 0, C: 1, B: 2, A: 3, S: 4 };
     if ((rankOrder[rank] || 0) > (rankOrder[this.prefs.bestRank] || 0)) { this.prefs.bestRank = rank; pr.bestRank = rank; changed = true; }
-    if (changed) savePrefs(this.prefs);
+    if (changed || this.won) savePrefs(this.prefs);
   }
 
   onPlayerDeath(why, customTitle = 'KILLED IN ACTION') {
@@ -1878,12 +1903,14 @@ class Game {
       ...(s.bestAir ? [['Air Chain',s.bestAir+'×']] : []),
       ['Time',m+':'+String(sec).padStart(2,'0')],
     ];
+    if(s.restarts) rows.push(['Regroups',s.restarts]);
     return rows.map(([key,value])=>`<span>${ui(this,key)} <b>${value}</b></span>`).join('');
   }
 
   victory() {
     if(!this.engineers.signals && !this.engineers.dispatch)this.audio.dialogue.say('clear', true);
     this.won = true;
+    showCheckpoint(this,null);
     if (this.engineers.mode === 'campaign') {
       this.engineers.sealProgress = 1;
       this.world.setSealProgress(1);

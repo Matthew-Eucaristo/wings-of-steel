@@ -1,3 +1,4 @@
+import { rewindBuilding } from '../campaign/terrain.js';
 import * as T from 'three';
 import { Masonry } from '../district.js';
 import { mulberry32 } from '../util.js';
@@ -348,16 +349,9 @@ export class Market {
         }
     }
   }
-  reset() {
+  reset(damage = null) {
     let changed = false;
-    for (const h of this.stalls) {
-      h.hp = h.maxHp;
-      if (!h.dead) continue;
-      h.dead = false;
-      changed = true;
-      for (const c of h.cols) this.world.col.add(c);
-      this.world.shelter.invalidate(h);
-    }
+    for (const h of this.stalls) if (rewindBuilding(h, this.world, damage)) changed = true;
     return changed;
   }
 }

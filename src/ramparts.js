@@ -278,25 +278,31 @@ export class Ramparts {
     if (n) this.sync();
     return n;
   }
-  reset() {
-    if (!this.changed.size) return false;
+  reset(damage = null) {
+    if (!this.changed.size && !damage?.size) return false;
     let replaced = false;
-    for (const p of this.changed) {
-      if (p.dead) {
-        this.world.col.add(p.collider);
-        replaced = true;
-      }
-      p.standing = bands;
-      p.dead = false;
-      p.top = p.blocks[bands - 1].top;
-      p.collider.planes[2][3] = p.top * 0.5;
+    const touched = this.changed;
+    this.changed = new Set();
+    if (damage) for (const owner of damage.keys()) if (owner.pier) touched.add(owner.pier);
+    for (const p of touched) {
+      const before = p.dead;
+      p.standing = 0;
       for (const b of p.blocks) {
-        b.hp = b.maxHp;
-        b.dead = false;
+        b.hp = damage?.get(b) ?? b.maxHp;
+        b.dead = b.hp <= 0;
+        if (b.hp < b.maxHp) this.changed.add(p);
+        if (!b.dead) p.standing++;
+      }
+      p.dead = !p.standing;
+      p.top = p.standing ? p.blocks[p.standing - 1].top : 0;
+      p.collider.planes[2][3] = p.top - p.collider.c.y;
+      if (p.dead !== before) {
+        if (p.dead) this.world.col.remove(p.collider);
+        else this.world.col.add(p.collider);
+        replaced = true;
       }
       this.world.shelter.invalidate(p);
     }
-    this.changed.clear();
     this.sync();
     return replaced;
   }

@@ -37,6 +37,7 @@ export const squad = {
   Titans: 'Raksasa',
   'Squad Kills': 'Eliminasi regu',
   Phase: 'Fase',
+  Regroups: 'Ulang fase',
   'District Integrity': 'Kondisi distrik',
   'Peak Speed': 'Laju puncak',
   'Best Streak': 'Kombo terbaik',

@@ -418,30 +418,30 @@ export class Story {
     else $('obj').textContent = entry.subtitle;
   }
 
-  toPlay(quick) {
+  toPlay(quick,mark = null) {
     const g = this.game;
     this.phase = 'play';
     this.el.tut.classList.add('hidden');
     g.squad.reset(g.mode !== 'training' && g.mode !== 'network' && !g.engineers.dispatch);
     g.waveT = quick ? 1.5 : 2.8;
     if (g.mode === 'network') return;
-    if(g.engineers.dispatch){ g.engineers.dispatch.begin(); return }
+    if(g.engineers.dispatch){ g.engineers.dispatch.begin(mark?.phase); return }
     this.refreshText();
     if (g.engineers.activeConvoy) {
       const pos = g.player.pos;
-      g.cam.yaw = Math.atan2(-pos.x, 205 - pos.z);
+      g.cam.yaw = Math.atan2(-pos.x, (mark ? Math.max(268,mark.z) : 205) - pos.z);
       g.cam.pitch = -.11;
       g.cam.computeAxes();
     } else if(g.engineers.rescue || g.engineers.batteries) {
       const pos=g.player.pos;
       const eng=g.engineers;
-      const first=eng.rescue?.sites[0].point??eng.batteries.goal;
+      const first=eng.rescue?.sites[mark?.rescued ?? 0]?.point??eng.batteries?.goal??eng.rescue.sites[2].point;
       g.cam.yaw=Math.atan2(first.x-pos.x,first.z-pos.z);
       g.cam.pitch=Math.atan2(first.y-pos.y,Math.hypot(first.x-pos.x,first.z-pos.z));
       g.cam.computeAxes();
     }else if(g.engineers.signals) {
       const pos=g.player.pos;
-      const tower=g.engineers.signals.points[0];
+      const tower=g.engineers.signals.points[mark?.beacons ?? 0];
       g.cam.yaw=Math.atan2(tower.x-pos.x,tower.z-pos.z);
       g.cam.pitch=Math.atan2(tower.y-pos.y-4,Math.hypot(tower.x-pos.x,tower.z-pos.z));
       g.cam.computeAxes();

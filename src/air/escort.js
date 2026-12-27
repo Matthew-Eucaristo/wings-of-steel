@@ -38,11 +38,11 @@ export class Escort {
     voice.say(key, priority);
     if (voice.key === key) this.announced.add(key);
   }
-  begin() {
+  begin(phase = 1) {
     const g = this.game;
     this.delivered = false;
     this.placePilot();
-    this.launch(1);
+    this.launch(phase);
     const a = this.target.nape.c,
       p = g.player.pos;
     g.cam.yaw = Math.atan2(a.x - p.x, a.z - p.z);

@@ -18,6 +18,8 @@ Use a recent desktop browser with hardware acceleration. Click **Play → Story 
 
 Choose **Story**, **Standard** or **Veteran** before deployment. The first six chapters send reinforcements in small groups. On Story and Standard, each cleared wave brings medical supplies and ammunition. Out of gas on your last cylinder? Land on solid ground and release both lines to pump enough gas for a trip to the depot. Veteran pilots travel without these supplies or the emergency pump. Training, endless and multiplayer rules stay fixed.
 
+From phase two onward, use **Retry Phase** on the pause or defeat screen to return with full health. The checkpoint preserves mission progress, vehicle condition, damaged terrain, upgrades and inventory at phase entry. The clock includes failed attempts. Going back to the title, restarting a chapter or reloading the page clears the current checkpoint.
+
 ## What to play
 
 | Mode | Challenge |

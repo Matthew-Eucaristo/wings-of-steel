@@ -154,7 +154,7 @@ export class Express extends Escort {
   placePilot() {
     const g = this.game,
       p = g.player;
-    this.track.place(DEPARTURE);
+    this.track.place(this.path.distance);
     p.pos.copy(this.track.deck[2]);
     p.pos.y += 0.921;
     p.vel.setScalar(0);

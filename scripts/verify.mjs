@@ -1659,8 +1659,12 @@ const spires = await run(`(() => {
  };
  try {
   const t=duel('aqueduct');
-  p.hookMode='focus';g.cam.yaw=0;g.cam.pitch=.45;step(12);
-  const target=p.pos.clone();target.z+=14;
+  // Offset the approach from the caster's fan. The neighbouring spike
+  // can otherwise intercept the central grapple during its rise.
+  const bearing=.55;
+  p.hookMode='focus';g.cam.yaw=bearing;g.cam.pitch=.45;step(12);
+  const target=p.pos.clone();
+  target.x+=14*Math.sin(bearing);target.z+=14*Math.cos(bearing);
   a.castWarhammerSpikes(t,target);
   step(37);
   const spire=a.spikes[0],{mesh,mark}=spire.slot;
@@ -1682,6 +1686,21 @@ const spires = await run(`(() => {
   seek(film.end);const shards=g.vfx.fragments.ice.mesh.count>0;
   pose.restore();
   const rewind=before&&after&&shards&&!mesh.visible&&!mark.visible;
+  // A second, collinear pair tests that the nearer physical spire
+  // intercepts the wire when both crystals overlap in screen space.
+  const pair=duel('aqueduct');
+  p.hookMode='focus';g.cam.yaw=0;g.cam.pitch=.55;step(12);
+  const front=p.pos.clone();front.z+=11;
+  const back=p.pos.clone();back.z+=19;
+  a.castWarhammerSpikes(pair,back);
+  const close=a.spikes[1];
+  close.pos.copy(front).setY(0);
+  close.slot.mesh.position.copy(close.pos);
+  step(98);
+  const intercepted=p.aim?.collider===close.hull;
+  key('hookL');key('reel');step(16);
+  const blocked=intercepted&&p.hooks[0].joint===close.slot.mesh&&p.hooks[0].state==='attached';
+  I.clear();
   const siege=duel('forest');
   a.castBeastBarrage(siege,p.pos);
   step(105);
@@ -1695,7 +1714,7 @@ const spires = await run(`(() => {
   forge.specialCD=0;step(59);
   key('boost');key('right');step(8);I.clear();step(29);
   const dodge=a.spikes[0]?.evaded===true&&p.hp===100;
-  return {warning,solid,ascent,detached,rewind,rocks,interrupted,dodge};
+  return {warning,solid,ascent,blocked,detached,rewind,rocks,interrupted,dodge};
  }finally{
   g.returnToMenu();I.clear();
   [g.mode,g.arena,g.exercise,g.weather,p.hookMode]=old;
@@ -1755,6 +1774,72 @@ const formation = await run(`(() => {
 const paceOK = Object.values(formation).every(Boolean);
 failed ||= !paceOK;
 console.log((paceOK?'PASS':'FAIL')+' campaign formations and rooftop hooks',JSON.stringify(formation));
+
+// Step through second-phase entry for every objective and restart twice.
+// A prior wipe and the return to the menu must not become new reward events.
+const resuming = await run(`(() => {
+ const g=game, p=g.player, e=g.engineers, I=g.input;
+ const old=[g.mode,g.arena,g.chapterIdx,g.maxWave,g.weather,g.cam.fp,g.playerClass];
+ const before=structuredClone(g.prefs), go=id=>!document.getElementById(id).classList.contains('hidden');
+ const tick=n=>{for(let j=0;j<n;j++){g.step(1/60);I.endFrame()}};
+ const passes=[];
+ try {
+   for(let ch=0;ch<8;ch++){
+     g.arena=['town','town','forest','ramparts','town','aqueduct','airyard','airyard'][ch];
+     g.chapterIdx=ch;g.maxWave=[3,4,4,4,5,3,3,3][ch];g.weather='dawn';
+     g.playerClass=ch%2?'gunslinger':'balanced';
+     __fresh('campaign',false);
+     const oldCount=g.prefs.progress.totalKills;
+     if(g.checkpoint||go('pcheckpoint')||go('regroup'))return {stale:ch};
+     g.wave=1;g.kills=5;p.pistols.maxAmmo=16;p.pistols.ammo=11;p.mods.gasSaver=.75;
+     const r=e.dispatch;
+     if(r){
+       for(const t of g.titans)t.dispose();
+       g.titans=[];
+       if(r.railMode){
+          r.runners=[];r.path.signal();r.path.distance=r.path.leg.marker;
+          r.signals.posts[0].travel=1;r.track.place(r.path.distance);
+       }else{ r.kites=[];r.path.step(55);r.ship.place(r.path.origin); }
+       r.path.hit(15);r.path.saved=2;
+     }else{
+       e.convoyHP=80;e.convoyPos.z=207;
+       if(e.winches)e.winches.posts[1].travel=1;
+       if(e.batteries)e.batteries.posts[0].hp=0;
+       if(e.rescue)e.rescue.wave=e.rescue.delivered=1;
+       if(e.signals)e.signals.wave=e.signals.lit=1;
+     }
+     g.spawnWave();
+     const types=g.spawnQueue.join('/');
+     if(g.checkpoint?.phase!==2||!go('regroup')||!go('pcheckpoint'))return {absent:ch};
+     tick(6);p.pistols.ammo=1;p.mods.gasSaver=.11;g.kills=7;
+     g.player.die('swat');
+     g.restart(g.checkpoint);g.locked=true;g.syncPause();
+     const alive=p.hp===100&&!p.dead&&g.stats.restarts===1&&g.kills===5&&g.wave===2;
+     const same=p.mods.gasSaver===.75&&p.pistols.ammo===11&&p.pistols.maxAmmo===16&&types===g.spawnQueue.join('/');
+     const link=!!(r?r.path.integrity===85&&r.path.saved===2&&r.path.phase===2&&r.onDeck&&r.target&&
+       (!r.railMode||r.path.signals===1&&r.signals.posts[0].travel===1&&r.path.distance===227)
+       :e.convoyHP===80&&e.convoyPos.z===207&&(!e.winches||e.winches.count===1)&&
+       (!e.signals||e.signals.goal===e.signals.points[1])&&(!e.rescue||e.rescue.goal===e.rescue.sites[1].point)&&
+       (!e.batteries||e.batteries.posts[0].wreck.visible));
+     tick(26);
+     const safe=p.hp===100&&g.titans.some(t=>t.alive);
+     g.kills++;g.restart(g.checkpoint);g.locked=true;g.syncPause();g.recordScore();
+     const saved=g.stats.restarts===2&&g.prefs.progress.totalKills===oldCount+8;
+     if(!alive||!same||!link||!safe||!saved)return {ch,alive,same,link,safe,saved};
+     passes.push(ch+1);
+   }
+   g.returnToMenu();
+   return {passes,clean:!g.checkpoint&&!go('regroup')&&!go('pcheckpoint')};
+ } finally {
+   g.returnToMenu();
+   Object.assign(g.prefs,before);
+   [g.mode,g.arena,g.chapterIdx,g.maxWave,g.weather,g.cam.fp,g.playerClass]=old;
+   g.applyPrefs(false);g.world.applyAtmosphere(g.weather);
+ }
+})()`);
+const resumed=resuming.clean&&resuming.passes?.length===8;
+failed ||= !resumed;
+console.log((resumed?'PASS':'FAIL')+' checkpoint restores',JSON.stringify(resuming));
 
 if (shotDir) {
   await run(`(() => { const g = window.game; g.mode = 'campaign'; g.returnToMenu(); g.step(1/60); g.post.render(g.elapsed); })()`);
