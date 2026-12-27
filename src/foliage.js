@@ -1,61 +1,103 @@
-import * as THREE from 'three';
+import * as T from 'three';
 import { mulberry32 } from './util.js';
 
 const tau = 2 * Math.PI;
+const up = new T.Vector3(0, 1, 0);
+const boughTints = ['#69935e', '#77a04d', '#629165', '#a7b753'].map((c) => new T.Color(c));
 
-// Build a cutout from small, connected leaf sprays. The holes between them
-// let skylight through the outer crown and break up its silhouette.
-function sprigMap() {
-  const rnd = mulberry32(1706);
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const ctx = c.getContext('2d');
-  function sprout(x, y, heading, len, depth) {
-    const endX = x + len * Math.sin(heading);
-    const endY = y - len * Math.cos(heading);
-    ctx.strokeStyle = '#846b4f';
-    ctx.lineWidth = 0.86 + depth * 0.95;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(endX, endY);
-    ctx.stroke();
-    if (depth > 0) {
-      for (let j = 0; j < 5; j++) {
-        const t = 0.24 + j * 0.186;
-        const a = heading + (j === 4 ? 0 : (j % 2 === 0 ? -1 : 1) * (0.54 + rnd() * 0.67));
-        sprout(x + (endX - x) * t, y + (endY - y) * t, a, len * (0.43 + rnd() * 0.3), depth - 1);
-      }
-      return;
-    }
-    const e = 0.25 + 0.5 * rnd();
-    for (let j = 0; j < 15; j++) {
-      const t = 0.08 + 0.92 * rnd(),
-        a = heading + (j % 2 ? 1 : -1) * (0.28 + rnd() * 0.91);
-      const r = 5 + rnd() * 9,
-        value = Math.floor(112 + e * 97 + t * 47);
-      ctx.fillStyle = 'rgb(' + value + ',' + Math.min(255, value + 14) + ',' + Math.floor(0.68 * value) + ')';
-      ctx.beginPath();
-      ctx.ellipse(
-        x + (endX - x) * t + Math.sin(a) * r * 0.58,
-        y + (endY - y) * t - Math.cos(a) * r * 0.58,
-        r * 0.42,
-        r,
-        a,
-        0,
-        tau,
+// Pull leaves away from the harness, but preserve the outer canopy. The
+// sparser tunnel at the reticle extends far enough for the next latch.
+// Keep the depth buffer intact and share a mask across overlapping layers.
+function canopyMaterial(world) {
+  const mat = new T.MeshLambertMaterial({
+    map: world.textures.leaf,
+    side: T.DoubleSide,
+    shadowSide: T.DoubleSide,
+    alphaTest: 0.32,
+    forceSinglePass: true,
+  });
+  mat.customProgramCacheKey = () => 'needle-spray-1';
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.gust = world.uniformsTime;
+    sh.uniforms.storm = world.wet;
+    sh.uniforms.lightRay = { value: world.sunDir };
+    sh.uniforms.moon = world.moonlight;
+    sh.vertexShader = sh.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform float gust,storm;
+        uniform vec3 lightRay;
+        varying vec2 vNeedle;
+    `,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vec3 anchor=instanceMatrix[3].xyz;
+        float w=gust*(1.38+storm*.85)+dot(anchor.xz,vec2(.16,.071));
+        float swing=(.016+storm*.031)*uv.y;
+        transformed.x+=swing*(sin(w)+.33*cos(2.83*w+2.4*uv.x));
+        transformed.y+=swing*cos(w*1.4+uv.x);
+        transformed.z+=swing*(.43+.61*sin(1.26*w));
+        vec3 N=normalize(mat3(instanceMatrix)*normal);
+        vNeedle=vec2(abs(dot(lightRay,N)),uv.y);
+    `,
       );
-      ctx.fill();
-    }
-  }
-  for (let i = 0; i < 8; i++) sprout(128, 158, (i - 3.5) * 0.57, 39 + rnd() * 30, 2);
-  const map = new THREE.CanvasTexture(c);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 2;
-  return map;
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+       varying vec2 vNeedle;
+       uniform float moon,storm;
+       uniform vec3 lightRay;
+    `,
+      )
+      .replace(
+        '#include <alphatest_fragment>',
+        `
+       #include <alphatest_fragment>
+       float depth=vViewPosition.z;
+       if(depth<33.){
+         float offset=length(vViewPosition.xy)/max(1.,depth);
+         float tunnel=1.-smoothstep(.14,.68,offset);
+         float start=5.7+12.5*tunnel;
+         float vis=smoothstep(start,start+5.+7.5*tunnel,depth);
+         if(vis<=.001)discard;
+         float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
+         if(grain>=vis)discard;
+       }
+    `,
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+       // The backs of the needles transmit warmer light at grazing angles.
+       vec3 ray=normalize(mat3(viewMatrix)*lightRay);
+       float sparkle=pow(max(0.,-dot(normalize(vViewPosition),ray)),7.);
+       float back=(.23+.53*sparkle)*vNeedle.x;
+       float edge=vNeedle.y;
+       diffuseColor.rgb*=(.67+.44*edge)*(1.-storm*.19);
+       totalEmissiveRadiance+=diffuseColor.rgb*((.075+edge*.05)+vec3(1.13,.86,.33)*back*(.5+.6*edge))*(1.-.82*moon)*(1.-.56*storm);
+    `,
+      );
+  };
+  return mat;
 }
 
-// The structural canopy and the collision tree never disappear. Group the
-// extra sprays by spatial cell, with denser near LODs drawn as larger prefixes.
+function spray() {
+  // A shallow fold avoids edge-on gaps when looking straight up. The
+  // normalized normals keep the two faces from forming a hard crease.
+  const g = new T.PlaneGeometry(1, 1, 2, 1).translate(0, 0.5, 0);
+  const { position: p, normal: n } = g.attributes;
+  for (let i = 0; i < p.count; i++) {
+    p.setZ(i, Math.abs(p.getX(i)) * 0.24 + p.getY(i) * p.getY(i) * 0.18);
+    const v = new T.Vector3(-p.getX(i) * 0.56, -0.21, 1).normalize();
+    n.setXYZ(i, v.x, v.y, v.z);
+  }
+  return g;
+}
+
 export class Grove {
   constructor(world) {
     this.world = world;
@@ -63,131 +105,79 @@ export class Grove {
     this.cells = new Map();
     this.batches = [];
   }
-  crown(geometry) {
-    const random = this.rng;
-    geometry.computeBoundingBox();
-    const box = geometry.boundingBox;
-    const center = box.getCenter(new THREE.Vector3());
-    const radius = box.getSize(new THREE.Vector3()).multiplyScalar(0.5);
-    const { position, normal, color, uv } = geometry.attributes;
-    const tint = new THREE.Color().fromBufferAttribute(color, 0).multiplyScalar(1.9);
-    const phase = random() * tau;
-    // Distort duplicate seam vertices with the same function to keep the shell closed.
-    const vertex = new THREE.Vector3();
-    for (let i = 0; i < position.count; i++) {
-      vertex.fromBufferAttribute(position, i).sub(center).divide(radius);
-      const { x, y, z } = vertex;
-      const k =
-        0.84 + 0.14 * Math.sin(x * 6 + phase) * Math.cos(z * 6 + phase) + 0.105 * Math.sin(y * 9 + x * 4);
-      vertex.y -= 0.12 * Math.cos(phase + x * 4);
-      vertex.multiplyScalar(k).multiply(radius);
-      position.setXYZ(i, center.x + vertex.x, center.y + vertex.y, center.z + vertex.z);
-      vertex.normalize();
-      normal.setXYZ(i, vertex.x, vertex.y, vertex.z);
-      const v = (0.76 + 0.3 * y) * k;
-      color.setXYZ(i, tint.r * v, tint.g * v, tint.b * v);
-      uv.setXY(i, uv.getX(i) * 3, uv.getY(i) * 2);
-    }
-    geometry.boundingBox = null;
-    geometry.boundingSphere = null;
-    const key = Math.floor(center.x / 86) + ':' + Math.floor(center.z / 86);
+  crown({ center, size, dye, spin, high, bearing = 0, orchard }) {
+    const rng = this.rng;
+    const key = Math.floor(center.x / 84) + ':' + Math.floor(center.z / 84);
     if (!this.cells.has(key)) this.cells.set(key, []);
     const cell = this.cells.get(key);
-    const dir = new THREE.Vector3(),
-      q = new THREE.Quaternion(),
-      size = new THREE.Vector3();
-    // First ring wraps every crown. Subsequent rings fill in at close range.
+    const tint = orchard || boughTints[dye];
+    const pos = new T.Vector3(),
+      axis = new T.Vector3(),
+      across = new T.Vector3(),
+      normal = new T.Vector3();
+    const scale = new T.Vector3(),
+      twist = new T.Quaternion();
+    const r = size * (orchard ? 0.86 : high ? 1 : 0.74);
+    const along = new T.Vector3(Math.sin(bearing), 0, Math.cos(bearing));
     for (let j = 0; j < 18; j++) {
-      const ring = Math.floor(j / 6);
-      const a = phase + (j * tau) / 6 + ring * 0.58 + random() * 0.35;
-      const elevation = [-0.15, 0.58, -0.65][ring] + (random() - 0.5) * 0.5;
-      dir.set(Math.cos(a), elevation, Math.sin(a)).normalize();
-      vertex
-        .copy(dir)
-        .multiply(radius)
-        .multiplyScalar(0.73 + random() * 0.21)
-        .add(center);
-      const pitch = random() * 0.78 - 0.51;
-      q.setFromEuler(new THREE.Euler(pitch, -a, (random() - 0.5) * 1.46, 'YXZ'));
-      const width = radius.x * (1.2 + random() * 0.55);
-      size.set(width, width * (0.68 + random() * 0.35), 1);
-      cell.push({
-        layer: ring,
-        matrix: new THREE.Matrix4().compose(vertex, q, size),
-        color: tint.clone().multiplyScalar(1.35 + elevation * 0.57 + random() * 0.64),
-      });
+      const layer = j >> 1;
+      const outer = j < 6;
+      const angle = spin + j * 2.4 + rng() * 0.48;
+      const slope = outer
+        ? 0.08 + 0.56 * rng() + (high ? 0.13 : 0)
+        : j < 12
+          ? 0.13 - rng() * 0.65
+          : 0.5 + 0.99 * rng();
+      const reach = outer ? 0.32 : 0.41 + rng() * 0.18;
+      axis.set(Math.sin(angle), slope, Math.cos(angle)).normalize();
+      pos.copy(center).addScaledVector(axis, r * (reach - 0.4));
+      if (!high && !orchard) pos.addScaledVector(along, -r * 0.19);
+      pos.y += (rng() - 0.55) * r * 0.34;
+      across.crossVectors(up, axis).normalize();
+      normal.crossVectors(across, axis).normalize();
+      twist.setFromAxisAngle(axis, (j % 2 ? 1 : -1) * (0.16 + 1.46 * rng()));
+      across.applyQuaternion(twist);
+      normal.applyQuaternion(twist);
+      const h = r * (outer ? 1.08 + rng() * 0.45 : 0.76 + rng() * 0.45);
+      scale.set(h * (0.84 + rng() * 0.46), h, h);
+      const m = new T.Matrix4().makeBasis(across, axis, normal).scale(scale).setPosition(pos);
+      const k = (orchard ? 1.87 : 1) * (high ? 1.14 : 0.82) * (0.76 + 0.31 * rng() + slope * 0.39);
+      cell.push({ layer, matrix: m, color: tint.clone().multiplyScalar(k) });
     }
-    return geometry;
   }
   build() {
-    const mat = new THREE.MeshLambertMaterial({
-      map: sprigMap(),
-      side: THREE.DoubleSide,
-      alphaTest: 0.32,
-      forceSinglePass: true,
-      shadowSide: THREE.DoubleSide,
-    });
-    mat.customProgramCacheKey = () => 'crown-breeze';
-    mat.onBeforeCompile = (shader) => {
-      shader.uniforms.wind = this.world.uniformsTime;
-      shader.uniforms.storm = this.world.wet;
-      shader.vertexShader =
-        'uniform float wind, storm;\n' +
-        shader.vertexShader.replace(
-          '#include <begin_vertex>',
-          `#include <begin_vertex>
-          vec3 anchor = instanceMatrix[3].xyz;
-          float w = wind*(1.7+storm*.9) + dot(anchor.xz,vec2(.079,.051));
-          transformed.x += (.018+storm*.021)*uv.y*(sin(w)+.36*cos(w*2.7+position.y*3.));
-          transformed.y += .016*cos(w*1.4+uv.x)*uv.y;`,
-        );
-      shader.fragmentShader = nearFade(shader.fragmentShader).replace(
-        '#include <emissivemap_fragment>',
-        `#include <emissivemap_fragment>
-        totalEmissiveRadiance += .20 * diffuseColor.rgb;`,
-      );
-    };
-    const quad = new THREE.PlaneGeometry(1, 1);
+    const mat = canopyMaterial(this.world),
+      geo = spray();
     for (const cell of this.cells.values()) {
       cell.sort((a, b) => a.layer - b.layer);
-      const mesh = new THREE.InstancedMesh(quad, mat, cell.length);
+      const mesh = new T.InstancedMesh(geo, mat, cell.length);
+      mesh.name = 'Wind in the needles';
       cell.forEach((entry, i) => {
         mesh.setMatrixAt(i, entry.matrix);
         mesh.setColorAt(i, entry.color);
       });
       mesh.computeBoundingSphere();
+      mesh.boundingSphere.radius += 1.3;
+      mesh.castShadow = true;
       mesh.receiveShadow = true;
       this.world.scene.add(mesh);
-      this.batches.push({ mesh, max: mesh.count });
+      this.batches.push({ mesh, max: cell.length });
     }
     this.cells.clear();
   }
   update(eye, game) {
     const quality = game.quality;
     const enabled = game.prefs.foliage;
-    const range = (this.world.viewRange || 1) * [0.62, 0.83, 1][quality];
+    const range = (this.world.viewRange || 1) * [0.58, 0.84, 1][quality];
     for (const { mesh, max } of this.batches) {
       const sphere = mesh.boundingSphere;
       const d = sphere.center.distanceTo(eye) - sphere.radius;
-      mesh.visible = enabled && d < 250 * range;
-      if (!mesh.visible) continue;
-      const layers = d < 45 * range ? 3 : d < 119 * range ? 2 : 1;
-      mesh.count = (max * Math.min(layers, quality + 1)) / 3;
+      // The first six sprays replace the old opaque shell and remain
+      // part of the tree at every foliage setting and distance.
+      const close = d < 42 * range;
+      const layers =
+        !enabled || d > 172 * range ? 3 : Math.min(close ? 9 : d < 86 * range ? 7 : 5, [4, 6, 9][quality]);
+      mesh.count = (layers * max) / 9;
     }
   }
-}
-
-// Fade foliage in front of the lens with a stable ordered screen mask.
-// Alpha-tested leaves can still write depth and sort alongside opaque geometry.
-export function nearFade(source) {
-  return source.replace(
-    '#include <alphatest_fragment>',
-    `
-    #include <alphatest_fragment>
-    if (vViewPosition.z < 5.75) {
-      float noise = fract(52.982 * fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
-      if (noise >= smoothstep(1.85,5.75,vViewPosition.z)) discard;
-    }
-  `,
-  );
 }

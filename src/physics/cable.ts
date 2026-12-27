@@ -8,6 +8,7 @@ type Solid = {
   x?: number;
   z?: number;
   r?: number;
+  taper?: number;
   y0?: number;
   y1?: number;
   planes?: Plane[];
@@ -43,7 +44,12 @@ function frameOf(c: Solid): Frame | null {
     [0, 1, 0, c.y1],
     [0, -1, 0, -c.y0],
   ];
-  for (let i = 0; i < 10; i++) planes.push([Math.cos(i * Math.PI * 0.2), 0, Math.sin(i * Math.PI * 0.2), c.r]);
+  const slope = c.taper ?? 0;
+  const scale = 1 / Math.hypot(1, slope);
+  for (let i = 0; i < 10; i++) {
+    const angle = i * Math.PI * 0.2;
+    planes.push([Math.cos(angle) * scale, slope * scale, Math.sin(angle) * scale, c.r * scale]);
+  }
   return { x: c.x, y: 0, z: c.z, cos: 1, sin: 0, planes };
 }
 

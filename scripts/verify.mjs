@@ -1140,6 +1140,43 @@ const opsOk=Object.values(operations).every(Boolean);
 failed ||= !opsOk;
 console.log(`${opsOk?'PASS':'FAIL'} courier + guns     ${JSON.stringify(operations)}`);
 
+const canopyTest=await run(`(()=>{
+  const g=window.game,w=g.world,p=g.player,originalWeather=g.weather,originalView=g.cam.fp;
+  g.mode='campaign';g.arena='forest';g.chapterIdx=2;g.maxWave=4;
+  g.weather='dawn'; g.startSession(false); g.locked=true;g.syncPause();
+  const I=g.input,tick=n=>{for(let i=0;i<n;i++){g.step(1/60);I.endFrame()}};
+  g.waveT=120;
+  const v=p.pos.clone(),ground=w.col.raycast(v,new THREE.Vector3(0,-1,0),4);
+  const deck=ground?.surface==='wood'&&Math.abs(ground.point.y-26.7)<.008;
+  tick(44);
+  let cables=0;
+  for(const tree of w.redwoods.trees){
+   const c=new THREE.Vector3(tree.x,22,tree.z);
+   const ray=new THREE.Vector3(1,0,0);
+   const hit=w.col.raycast(c.addScaledVector(ray,-tree.solid.radiusAt(22)-1),ray,1.1,{dynamics:false});
+   if(hit?.hookable&&hit.collider===tree.solid&&Math.abs(hit.t-1)<.001)cables++;
+  }
+  const t=new g.TitanClass(g,new THREE.Vector3(0,0,-308),{type:'normal',height:20,instant:true,seed:1327});
+  g.titans.push(t);
+  t.heading=0;t.root.rotation.y=0;t.update(.016);
+  w.tracks.reset();
+  g.onTitanStep(t,0);
+  const mark=t.ankles[0].getWorldPosition(v);
+  const stamp=w.tracks.at(mark.x,mark.z)>.28&&w.tracks.count>0;
+  w.applyAtmosphere('moon');
+  tick(3);
+  w.followShadow(g.cam.camera.position);
+  const moon=w.outpost.halo.visible&&w.outpost.halo.count===12;
+  const settled=p.grounded && Math.abs(p.pos.y-27.62)<.02;
+  g.restart();g.locked=true;g.syncPause();
+  const clear=!w.tracks.count&&!w.tracks.at(mark.x,mark.z);
+  g.returnToMenu();g.weather=originalWeather;g.cam.fp=originalView;g.chapterIdx=0;
+  return {deck,settled,allTrees:cables===70,stamp,moon,clear};
+})()`);
+const canopyOK=Object.values(canopyTest).every(Boolean);
+failed ||= !canopyOK;
+console.log(`${canopyOK?'PASS':'FAIL'} forest outpost     ${JSON.stringify(canopyTest)}`);
+
 const gates = await run(`(()=>{
  const g=window.game,p=g.player,down=g.input.keys,I=g.input;
  g.mode='campaign';g.arena='town';g.chapterIdx=4;g.maxWave=5;

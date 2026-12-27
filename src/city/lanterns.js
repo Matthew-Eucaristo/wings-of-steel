@@ -78,7 +78,7 @@ function post() {
   return b.geometry();
 }
 
-function glow(world,count) {
+export function lampGlow(world,count,height = 4.39) {
   const material = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -90,7 +90,7 @@ function glow(world,count) {
       uniform float uPower;
       void main(){
         vUv=uv;
-        vec4 eye=modelViewMatrix*instanceMatrix*vec4(0.,4.39,0.,1.);
+        vec4 eye=modelViewMatrix*instanceMatrix*vec4(0.,${height.toFixed(2)},0.,1.);
         float z=-eye.z;
         falloff=uPower*smoothstep(1.,7.,z)*(1.-smoothstep(84.,190.,z));
         eye.z+=.4;
@@ -140,7 +140,7 @@ export class Lanterns {
       }),
       n,
     );
-    this.halo = glow(world,n);
+    this.halo = lampGlow(world,n);
     this.halo.frustumCulled = false;
     const matrix = new T.Matrix4();
     for (const [i, [x, z, a]] of positions.entries()) {

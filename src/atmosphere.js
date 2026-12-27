@@ -1,3 +1,4 @@
+import { underCanopy } from './forest/canopy.js';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { fullscreen, fieldShader, compositeShader } from './transport.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
@@ -25,6 +26,7 @@ export class AtmospherePass extends ShaderPass {
         sunDirection: { value: new THREE.Vector3() },
         fogTint: { value: new THREE.Color() },
         sunTint: { value: new THREE.Color() },
+        forest: { value: 0 },
         density: { value: 0 },
         ambient: { value: 0 },
         shafts: { value: false },
@@ -80,7 +82,8 @@ export class AtmospherePass extends ShaderPass {
         ? game.story?.breachScene?.focus || game.story?.letters?.focus || 0
         : 0;
     u.tDepth.value = read.depthTexture;
-    u.reflections.value = !!this.reflections && (w.wet.value > 0 || w.winter?.value > 0 || this.camera.position.z > 365);
+    u.reflections.value =
+      !!this.reflections && (w.wet.value > 0 || w.winter?.value > 0 || this.camera.position.z > 365);
     if (u.horizonAO.value) {
       // The optional pass is constructed only on first use. In r170 the
       // constructor requires an internal target. setGBuffer switches it to
@@ -116,6 +119,11 @@ export class AtmospherePass extends ShaderPass {
     u.shafts.value = w.sun.castShadow && !!shadow.map;
     u.sunTint.value.copy(w.sun.color).multiplyScalar(w.sun.intensity * 0.22);
     u.fogTint.value.copy(w.scene.fog.color).multiplyScalar(0.88 + 0.77 * w.moonlight.value);
+    u.forest.value = underCanopy(this.camera.position);
+    const mist = u.forest.value * w.moonlight.value;
+    u.fogTint.value.r += 0.047 * mist;
+    u.fogTint.value.g += 0.091 * mist;
+    u.fogTint.value.b += 0.132 * mist;
     u.density.value = w.scene.fog.density * (1.08 + 0.68 * w.overcast.value);
     u.windTime.value = w.time;
     this.evaluate(renderer, read);

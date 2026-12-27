@@ -7,6 +7,7 @@ import { frost } from './bell/winter.js';
 import { rewindBuilding } from './campaign/terrain.js';
 import { overlook } from './campaign/perch.js';
 import { StreetVisibility } from './city/visibility.js';
+import { supplyDepot } from './city/supply.js';
 import { Lanterns } from './city/lanterns.js';
 import { WorksLight, paving, spill } from './city/worksLight.js';
 import { foundryDetails, millUV } from './city/factory.js';
@@ -26,14 +27,19 @@ import { buildAqueduct } from './aqueduct.js';
 import * as THREE from 'three';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { Convex, VCylinder, Capsule, boxPlanes, prismPlanes, CollisionWorld } from './collision.js';
+import { Convex, VCylinder, boxPlanes, prismPlanes, CollisionWorld } from './collision.js';
 import { compileSection, distanceToHouse, DamageMarks, DebrisBatch, debrisShapes, stepDebris, dressChunk, fractureSurface } from './destruction.js';
-import { Grove, nearFade } from './foliage.js';
+import { floorFunctions,redwoodFloor } from './forest/duff.js';
+import { Trails } from './forest/roads.js';
+import { Tracks,trackShader } from './forest/tracks.js';
+import { Outpost } from './forest/outpost.js';
+import { Forest } from './forest/redwoods.js';
+import { Grove } from './foliage.js';
 import { ridge, alpineMaterial } from './horizon.js';
 import { landmarks, houseDetails, gateway } from './district.js';
 import { paintSky, Weather } from './weather.js';
 import * as TX from './textures.js';
-import { mulberry32, clamp, mergeStaticMeshes } from './util.js';
+import { mulberry32, clamp } from './util.js';
 
 export const WALL_R = 380;
 export const WALL_T = 14;
@@ -174,11 +180,14 @@ export class World {
       cobble: TX.cobbleTextures(),
       compass: compassRose(),
       grass: TX.grassTextures(),
+      duff: TX.duffTextures(),
       stone: TX.stoneWallTextures(),
       bark: TX.barkTextures(),
       leaf: TX.leafTextures(),
     };
     this.shelter = new Shelter();
+    this.tracks = new Tracks();
+    this.trails = new Trails();
     this.sunfield = new Sunfield(this);
     this.loadingLight = new WorksLight();
     this.buildGround();
@@ -371,6 +380,10 @@ export class World {
         const mesh = section.detail;
         if (mesh?.parent.visible) mesh.userData.select(eye, detailRange, this.street.volume);
       }
+      for(const d of this.depots){
+        const close=d.pos.distanceToSquared(eye)<detailRange*detailRange*.76;
+        d.mark.visible=d.welds.visible=close;
+      }
       this.market.update(eye, this.gameRef.quality, this.viewRange);
       this.lanterns.update(eye, this.gameRef.quality);
       this.watch.update(eye, this.viewRange ?? 1, this.gameRef.quality);
@@ -379,6 +392,8 @@ export class World {
         this.gameRef.engineers?.dispatch?.detail?.(eye,this.gameRef.quality,zoom);
       }
       this.grove.update(eye, this.gameRef);
+      this.redwoods.update(eye,detailRange,this.gameRef);
+      this.outpost.update(eye,this,detailRange);
       this.aqueduct.update(eye,this.gameRef.prefs);
     }
     const sun = this.sun;
@@ -404,6 +419,8 @@ export class World {
       uRose: { value: t.compass },
       uSiding: { value: this.loadingLight.texture },
       uCobbleN: { value: t.cobble.normalMap },
+      uTracks:{value:this.tracks.texture},uTrails:{value:this.trails.texture},
+      uDuff: {value:t.duff.map},uDuffNormal:{value:t.duff.normalMap},
       uTownR: { value: TOWN_R },
       uShelter: { value:this.shelter.texture },
     };
@@ -416,7 +433,9 @@ export class World {
         .replace('#include <common>', `#include <common>
 varying vec3 vWPos;
 ${shelterGLSL}
-uniform sampler2D uSiding;
+uniform sampler2D uSiding, uDuff, uDuffNormal;
+${floorFunctions}
+${trackShader}
 uniform float uLamp, uWet, winter; uniform sampler2D uRose; uniform sampler2D uCobble; uniform sampler2D uCobbleN; uniform float uTownR;
 float h21(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
 float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
@@ -447,8 +466,7 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
   vec3 g = mix(grassC.rgb, grassC2.rgb, 0.45) * mix(0.75, 1.2, macro);
   float dirt = smoothstep(0.55, 0.75, fbm2(vWPos.xz * 0.03 + 7.0));
   g = mix(g, vec3(0.42, 0.34, 0.22) * (0.8 + macro*0.4), dirt * 0.6);
-  float ang = atan(vWPos.x, vWPos.z);
-  float forest = (1.-smoothstep(0.6,0.9,abs(abs(ang)-3.14159))) * smoothstep(TOWN_EDGE, TOWN_EDGE + 30.0, length(vWPos.xz));
+  ${redwoodFloor}
   // Pine shade under the outer line. The soft margin follows its tree belt.
   float depotR=length(yard);
   float yardAngle=atan(yard.x,yard.y);
@@ -463,7 +481,7 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
     g*=(.45+.55*smoothstep(.04,6.8,pier))*(.72+.28*smoothstep(1.,21.,across));
     g=mix(g,vec3(.27,.185,.097)*(.55+macro),.65*(1.-smoothstep(1.,4.,abs(across-13.4)+macro*2.)));
   }
-  g = mix(g, g * vec3(0.55, 0.62, 0.45), forest);
+  g *= mix(vec3(1.),vec3(.80,.88,.84),forest);
   vec3 cb = cob.rgb * mix(0.8, 1.15, macro) * vec3(1.3, 1.22, 1.1);
   float puddles = uWet * smoothstep(.28,.64,fbm2(vWPos.xz*.27)) * tm;
   ${inlay}
@@ -482,14 +500,15 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
     curb=max(curb,.37*apron*(1.-smoothstep(.05,.65,ruts)));
   }
   ${frost}
-  puddles *= 1.-.92*curb;
+  puddles = max(puddles,.84*wetPath)*(1.-.92*curb);
   diffuseColor.rgb *= mix(g, cb, tm) * (1.-.4*puddles);
   diffuseColor.rgb *= mix(vec3(1.),vec3(.72,.68,.62),curb);
-`.replace(/TOWN_EDGE/g, (TOWN_R + 10).toFixed(1)))
+`)
         .replace('#include <normal_fragment_maps>', `
   {
     float tmN = tm;
     vec3 nG = texture2D(normalMap, vWPos.xz / 9.0).xyz * 2.0 - 1.0;
+    nG=mix(nG,duffNormal,pathBlend);
     vec3 nC = texture2D(uCobbleN, vWPos.xz / 4.6).xyz * 2.0 - 1.0;
     vec3 mapN = normalize(mix(nG * vec3(0.6,0.6,1.0), nC * vec3(.35,.35,1.), tmN));
     normal = normalize(mix(tbn * mapN,normal,.87*puddles));
@@ -524,6 +543,9 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
         dist2=min(dist2,dot(row,row));
         vec2 post=vec2(abs(yard.x)-24.,yard.y-25.*clamp(floor(yard.y/25.+.5),-6.,6.));
         dist2=min(dist2,dot(post,post));
+        vec2 grove=pos+vec2(0.,280.);
+        vec2 gate=abs(grove)-mix(vec2(7.067,6.1),vec2(6.1,7.067),step(0.,grove.x*grove.y));
+        dist2=min(dist2,dot(gate,gate));
         vec3 lamplight=vec3(1.,.43,.12)*uLamp;
         totalEmissiveRadiance+=lamplight*diffuseColor.rgb*(2.38*exp(-dist2*.063)+.51*exp(-dist2*.018));
         totalEmissiveRadiance+=lamplight*puddles*exp(-dist2*.035)*.16;
@@ -956,59 +978,7 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
   }
 
   addDepot(pos, name) {
-    const g = new THREE.Group();
-    g.position.copy(pos);
-    const crateM = new THREE.MeshStandardMaterial({ color: '#6f5235', roughness: 0.85 });
-    const tankM = new THREE.MeshStandardMaterial({ color: '#8d969c', roughness: 0.35, metalness: 0.8 });
-    const crateGeo = new THREE.BoxGeometry(1.4, 1.1, 1.0);
-    const tankGeo = new THREE.CylinderGeometry(0.22, 0.22, 1.3, 10);
-    for (let i = 0; i < 5; i++) {
-      const c = new THREE.Mesh(crateGeo, crateM);
-      c.position.set((i % 3) * 1.5 - 1.5, 0.55 + Math.floor(i / 3) * 1.1, Math.floor(i / 3) * 0.2);
-      c.castShadow = true;
-      g.add(c);
-    }
-    for (let i = 0; i < 6; i++) {
-      const tnk = new THREE.Mesh(tankGeo, tankM);
-      tnk.position.set(-1.8 + i * 0.5, 0.65, 1.3);
-      tnk.castShadow = true;
-      g.add(tnk);
-    }
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 9, 8), tankM);
-    pole.position.set(2.5, 4.5, -0.5);
-    g.add(pole);
-    const flagGeo = new THREE.PlaneGeometry(3.2, 2.0, 14, 6);
-    flagGeo.translate(1.6, 0, 0);
-    const flagMat = new THREE.MeshStandardMaterial({ map: TX.capeTexture(), side: THREE.DoubleSide, roughness: 0.9 });
-    const tu = this.uniformsTime;
-    flagMat.customProgramCacheKey = () => 'depot-flag-v1';
-    flagMat.onBeforeCompile = (sh) => {
-      sh.uniforms.uTime = tu;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;')
-        .replace('#include <begin_vertex>', `#include <begin_vertex>
-          float k = position.x / 3.2;
-          transformed.z += sin(position.x * 2.2 - uTime * 6.0) * 0.28 * k + sin(position.y*3.0 - uTime*4.0)*0.06*k;
-          transformed.y += sin(position.x * 1.3 - uTime * 3.0) * 0.08 * k;`);
-    };
-    const flag = new THREE.Mesh(flagGeo, flagMat);
-    flag.position.set(2.5, 7.8, -0.5);
-    g.add(flag);
-    const beamMat = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-      uniforms: { uTime: tu },
-      vertexShader: 'varying vec2 vUv; varying float vD; void main(){ vUv=uv; vec4 mv = modelViewMatrix*vec4(position,1.0); vD = -mv.z; gl_Position = projectionMatrix*mv;}',
-      fragmentShader: 'varying vec2 vUv; varying float vD; uniform float uTime; void main(){ float om = 1.0 - vUv.y; float a = om * om * (0.3 + 0.1*sin(uTime*3.0 + vUv.y*20.0)) * smoothstep(3.0, 25.0, vD); gl_FragColor = vec4(vec3(0.35,1.0,0.6)*a, a);}',
-    });
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.8, 60, 20, 1, true), beamMat);
-    beam.position.set(0, 30, 0);
-    g.add(beam);
-    const ring = new THREE.Mesh(new THREE.RingGeometry(4.2, 4.6, 40), new THREE.MeshBasicMaterial({ color: '#7dffb0', transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false }));
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.08;
-    g.add(ring);
-    mergeStaticMeshes(g,new Set([ring]));
-    this.scene.add(g);
-    this.depots.push({ pos: pos.clone(), name, radius: 6.5, group: g, ring });
+    supplyDepot(this,pos,name);
   }
 
   buildHouseSection(sec) {
@@ -1220,6 +1190,7 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
   }
 
   destroyNear(p, r, force = 150, impulseDir = null) {
+    this.tracks.press(p,Math.min(r*.72, 6.1));
     this.market.blast(p, r, force, impulseDir);
     let n = this.ramparts.blast(p,r,force);
     const dirty = this.dirtySections = new Set();
@@ -1239,6 +1210,7 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
   }
 
   resetDestruction(damage = null) {
+    this.tracks.reset();
     this.curfew.reset();
     const dirtySecs = new Set();
     let changed = this.ramparts.reset(damage);
@@ -1268,148 +1240,14 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
   }
 
   buildForest() {
-    const rr = this.rng;
-    const t = this.textures;
-    const trunks = [], canopies = [];
-    const brown = new THREE.Color('#ffffff');
-    const leafC = [new THREE.Color('#3d5a2a'), new THREE.Color('#4b6a30'), new THREE.Color('#36522a'), new THREE.Color('#56723a')];
-    let placed = 0;
-    for (let tries = 0; tries < 2000 && placed < 70; tries++) {
-      const a = Math.PI + (rr() - 0.5) * 2.3;
-      const r = TOWN_R + 26 + rr() * (WALL_R - TOWN_R - 50);
-      const x = r * Math.sin(a), z = r * Math.cos(a);
-      let ok = true;
-      for (const o of this.obstacles) if ((o.x - x) ** 2 + (o.z - z) ** 2 < (o.r + 22) ** 2) { ok = false; break; }
-      if (!ok) continue;
-      placed++;
-      const h = 72 + rr() * 30;
-      const rad = 2.8 + rr() * 2.4;
-      const tg = new THREE.CylinderGeometry(rad * 0.55, rad, h, 14, 8);
-      const p = tg.attributes.position;
-      for (let i = 0; i < p.count; i++) {
-        const y = p.getY(i);
-        const ang = Math.atan2(p.getX(i), p.getZ(i));
-        const k = 1 + Math.sin(ang * 5 + y * 0.12) * 0.06 + Math.sin(ang * 3 - y * 0.05) * 0.05;
-        p.setX(i, p.getX(i) * k + Math.sin(y * 0.04 + x) * 0.8);
-        p.setZ(i, p.getZ(i) * k + Math.cos(y * 0.035 + z) * 0.8);
-      }
-      const uv = tg.attributes.uv;
-      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 3, uv.getY(i) * h / 10);
-      tg.computeVertexNormals();
-      trunks.push(place(colorize(tg, brown), x, h / 2, z, rr() * 6));
-      for (let k = 0; k < 5; k++) {
-        const ra = (k / 5) * Math.PI * 2 + rr();
-        const rg = new THREE.CylinderGeometry(0.4, rad * 0.55, 10, 7);
-        rg.translate(0, 5, 0);
-        place(rg, x + Math.sin(ra) * rad * 0.6, 0, z + Math.cos(ra) * rad * 0.6, ra, 0, 0);
-        trunks.push(colorize(rg, brown));
-      }
-      this.col.add(new VCylinder(x, z, rad * 0.85, 0, h, { surface: 'wood' }));
-      this.obstacles.push({ x, z, r: rad + 1, h });
-      const nb = 4 + Math.floor(rr() * 4);
-      for (let b = 0; b < nb; b++) {
-        const by = h * (0.38 + rr() * 0.42);
-        const ba = rr() * Math.PI * 2;
-        const len = 12 + rr() * 10;
-        const up = 0.25 + rr() * 0.4;
-        const dir = new THREE.Vector3(Math.sin(ba) * Math.cos(up), Math.sin(up), Math.cos(ba) * Math.cos(up));
-        const br = 0.6 + rr() * 0.5;
-        const bg = new THREE.CylinderGeometry(br * 0.4, br, len, 7, 1);
-        bg.translate(0, len / 2, 0);
-        _q.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-        _m.compose(_p.set(x, by, z), _q, _s.set(1, 1, 1));
-        bg.applyMatrix4(_m);
-        trunks.push(colorize(bg, brown));
-        const a3 = new THREE.Vector3(x, by, z).addScaledVector(dir, rad * 0.8);
-        const b3 = new THREE.Vector3(x, by, z).addScaledVector(dir, len);
-        this.col.add(new Capsule(a3, b3, br * 0.85, { surface: 'wood' }));
-        const cg = new THREE.IcosahedronGeometry(6 + rr() * 4, 1);
-        cg.scale(1.2, 0.7, 1.2);
-        canopies.push(place(colorize(cg, leafC[Math.floor(rr() * 4)]), b3.x, b3.y + 2, b3.z, rr() * 6));
-      }
-      for (let k = 0; k < 5; k++) {
-        const cg = new THREE.IcosahedronGeometry(9 + rr() * 6, 1);
-        cg.scale(1.3, 0.75, 1.3);
-        const ca = rr() * Math.PI * 2, cr = rr() * 9;
-        canopies.push(place(colorize(cg, leafC[Math.floor(rr() * 4)]), x + Math.sin(ca) * cr, h - 4 + rr() * 10, z + Math.cos(ca) * cr, rr() * 6));
-      }
-    }
-    const barkMat = new THREE.MeshStandardMaterial({ map: t.bark.map, normalMap: t.bark.normalMap, roughness: 0.95, vertexColors: true, color: '#c7b8a6' });
-    barkMat.normalScale.set(.94, .92);
-    this.canopyMat = this.leafMaterial();
-    const chunked = (geos, mat, cast) => {
-      const cells = new Map();
-      for (const g of geos) {
-        g.computeBoundingSphere();
-        const c = g.boundingSphere.center, key = Math.floor(c.x / 90) + ':' + Math.floor(c.z / 90);
-        if (!cells.has(key)) cells.set(key, []);
-        cells.get(key).push(g);
-      }
-      for (const list of cells.values()) {
-        const m = new THREE.Mesh(mergeGeometries(list), mat);
-        m.castShadow = cast; m.receiveShadow = true;
-        this.scene.add(m);
-      }
-    };
-    chunked(trunks, barkMat, true);
-    for (const g of canopies) this.grove.crown(g);
-    chunked(canopies, this.canopyMat, true);
-
-    const fx = 0, fz = -280, fh = 26;
-    const platMat = new THREE.MeshStandardMaterial({ map: t.bark.map, normalMap: t.bark.normalMap, vertexColors: true, roughness: 0.82 });
-    const platTop = boxGeo(14, 1.4, 14, 3, 3, new THREE.Color('#8a6a48'));
-    const plat = new THREE.Mesh(platTop, platMat);
-    plat.position.set(fx, fh, fz);
-    plat.castShadow = plat.receiveShadow = true;
-    this.scene.add(plat);
-    const railMat = new THREE.MeshStandardMaterial({ map: t.bark.map, vertexColors: true, roughness: 0.85, color: '#a88a68' });
-    const railParts = [];
-    for (const [rx, rz, rw, rd] of [[0, 6.8, 14, 0.3], [0, -6.8, 14, 0.3], [6.8, 0, 0.3, 14], [-6.8, 0, 0.3, 14]]) {
-      railParts.push(place(boxGeo(rw, 0.18, rd, 2, 1, new THREE.Color('#6a4c30')), fx + rx, fh + 1.75, fz + rz, 0));
-      const posts = Math.round((rw + rd) / 2.8);
-      for (let pi = 0; pi <= posts; pi++) {
-        const f = pi / posts - 0.5;
-        railParts.push(place(boxGeo(0.22, 1.1, 0.22, 1, 1, new THREE.Color('#5a402c')), fx + rx + (rw > rd ? f * rw : 0), fh + 1.15, fz + rz + (rd > rw ? f * rd : 0), 0));
-      }
-    }
-    const railing = new THREE.Mesh(mergeGeometries(railParts), railMat);
-    railing.castShadow = railing.receiveShadow = true;
-    this.scene.add(railing);
-    for (const [lx, lz] of [[6.2, 6.2], [-6.2, 6.2], [6.2, -6.2], [-6.2, -6.2]]) {
-      const leg = new THREE.Mesh(boxGeo(0.65, fh, 0.65, 2, 6, new THREE.Color('#4e3826')), platMat);
-      leg.position.set(fx + lx, fh / 2 - 0.5, fz + lz);
-      leg.castShadow = leg.receiveShadow = true;
-      this.scene.add(leg);
-    }
-    this.col.add(new Convex(new THREE.Vector3(fx, fh, fz), 0, boxPlanes(7, 0.7, 7), 10, { surface: 'wood' }));
-    this.addDepot(new THREE.Vector3(fx - 3.5, fh + 0.7, fz - 2), 'CANOPY OUTPOST');
-    this.forestSpawn = new THREE.Vector3(fx + 3, fh + 2.2, fz + 2);
-  }
-
-  leafMaterial() {
-    const t = this.textures.leaf;
-    const mat = new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normalMap, vertexColors: true, roughness: 0.85 });
-    mat.normalScale.set(.7, .7);
-    const tu = this.uniformsTime;
-    mat.customProgramCacheKey = () => 'leaf-sway-v1';
-    mat.onBeforeCompile = (sh) => {
-      sh.uniforms.uTime = tu;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;')
-        .replace('#include <begin_vertex>', `#include <begin_vertex>
-          vec4 wp0 = modelMatrix * vec4(position,1.0);
-          float sw = sin(uTime*1.3 + wp0.x*0.05 + wp0.z*0.04) * 0.5 + sin(uTime*2.7 + wp0.y*0.3)*0.2;
-          transformed.x += sw * 0.6; transformed.z += sw * 0.4;
-          transformed += normal * (sin(wp0.x*0.9)*sin(wp0.y*1.1)*sin(wp0.z*0.8)) * .36;`);
-      sh.fragmentShader = nearFade(sh.fragmentShader).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-          totalEmissiveRadiance += diffuseColor.rgb * vec3(0.32, 0.4, 0.18);`);
-    };
-    return mat;
+    this.redwoods = new Forest(this, WALL_R);
+    this.outpost = new Outpost(this);
   }
 
   buildCountryside() {
     const rr = this.rng;
     const t = this.textures;
-    const walls = [], roofs = [], hay = [], trunks = [], canopies = [];
+    const walls = [], roofs = [], hay = [], trunks = [];
     const white = new THREE.Color('#ffffff');
     const hayC = new THREE.Color('#c9a95a');
     const leafVs = ['#3d5a2a', '#4b6a30', '#36522a', '#56723a', '#5d7a34', '#2f4a26'].map((c) => new THREE.Color(c));
@@ -1452,11 +1290,10 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
         const blobs = 2 + Math.floor(rr() * 3);
         for (let b = 0; b < blobs; b++) {
           const br = 3.2 + rr() * 3.2;
-          const cg = new THREE.IcosahedronGeometry(br, 1);
-          cg.scale(1 + rr() * 0.5, 0.62 + rr() * 0.4, 1 + rr() * 0.5);
+          const spread = 1 + rr() * 0.5, lift = 0.62 + rr() * 0.4;
           const bx = x + (rr() - 0.5) * 4.5, bz = z + (rr() - 0.5) * 4.5;
           const by = h - 1 + rr() * 3.5 + (b === 0 ? 1.5 : 0);
-          canopies.push(place(colorize(cg, leafV), bx, by, bz, rr() * 6));
+          this.grove.crown({center:new THREE.Vector3(bx,by,bz), size:br*(.63*spread+.37*lift), orchard:leafV,spin:rr()*6,high:true});
         }
         this.col.add(new VCylinder(x, z, 0.6, 0, h, { surface: 'wood' }));
       }
@@ -1491,8 +1328,7 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
     const roofMat = new THREE.MeshStandardMaterial({ map: t.roof.map, normalMap: t.roof.normalMap, vertexColors: true, roughness: 0.75 });
     const hayMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, map: t.grass.map });
     const barkMat = new THREE.MeshStandardMaterial({ map: t.bark.map, normalMap: t.bark.normalMap, vertexColors: true, roughness: 0.95 });
-    for (const g of canopies) this.grove.crown(g);
-    for (const [list, mat, cast] of [[walls, facadeMat, true], [roofs, roofMat, true], [hay, hayMat, false], [trunks, barkMat, true], [canopies, this.canopyMat, true]]) {
+    for (const [list, mat, cast] of [[walls, facadeMat, true], [roofs, roofMat, true], [hay, hayMat, false], [trunks, barkMat, true]]) {
       if (!list.length) continue;
       const mesh = new THREE.Mesh(mergeGeometries(list), mat);
       mesh.castShadow = cast; mesh.receiveShadow = true;
@@ -1532,6 +1368,7 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
     this.uniformsTime.value = this.time;
     this.advanceWeather(dt);
     this.curfew.update(dt);
+    this.tracks.update(dt);
     if (this.windmill) this.windmill.rotation.z += dt * 0.4;
     for (const d of this.depots) {
       d.ring.scale.setScalar(1 + Math.sin(this.time * 3) * 0.05);

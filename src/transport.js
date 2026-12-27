@@ -10,7 +10,7 @@ const transport = /* glsl */ `
   uniform bool horizonAO, reflections;
   uniform mat4 invProjection, viewToWorld, shadowMatrix;
   uniform vec3 sunDirection, fogTint, sunTint;
-  uniform float density, ambient, windTime;
+  uniform float density, ambient, windTime, forest;
   uniform bool shafts, volume;
   float clean(float x) { return x >= 0.0 ? min(x,32.0) : 0.0; }
   vec3 viewPos(vec2 uv) {
@@ -63,9 +63,12 @@ const transport = /* glsl */ `
       optical += air;
       light += lit * air;
     }
-    float tau = density * dist * .1;
+    // Diffuse shafts hang below the canopy. Limit the extra extinction
+    // to the foreground so an observer can still read the distant wall.
+    float haze=forest*(1.-smoothstep(88.,308.,dist));
+    float tau = density * dist * .1*(1.+haze*1.07);
     float transmittance = exp(-tau * optical);
-    return vec2(transmittance,(.18+phase*1.45)*(1.-exp(-tau*light)));
+    return vec2(transmittance,(.18+phase*1.45+forest*(.25+.65*phase))*(1.-exp(-tau*light)));
   }
   // RGB packs transmittance, light in-scattering and micro-occlusion.
   // Alpha is positive linear view depth in metres (not hardware depth).

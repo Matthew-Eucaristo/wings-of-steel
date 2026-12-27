@@ -1,4 +1,6 @@
 import { polarLights, snowField } from './bell/winter.js';
+import { trackShader } from './forest/tracks.js';
+import { floorFunctions } from './forest/duff.js';
 import { shelterGLSL } from './shelter.js';
 import { asset } from './assets.js';
 import * as THREE from 'three';
@@ -101,7 +103,7 @@ function precipitation(random, time, rainfall) {
 
 // Place blades on a wrapping grid in world space. Only the outer edge
 // recycles, under a smooth height fade, with no per-frame instance uploads.
-function meadow(random, time, wet) {
+function meadow(random, time, wet, world) {
   const g = new THREE.InstancedBufferGeometry();
   // A tuft is a bent centre blade plus four leaner leaves. World-space
   // wrapping gives a fixed memory cost regardless of the playable area.
@@ -120,9 +122,12 @@ function meadow(random, time, wet) {
   g.instanceCount = count;
   const mat = new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
-    uniforms: { time, wet, uShelter: { value: null }, light: { value: new THREE.Color() } },
+    uniforms: { time, wet, harness:{value:new THREE.Vector3()}, uTracks:{value:world.tracks.texture},uTrails:{value:world.trails.texture}, uShelter: { value: null }, light: { value: new THREE.Color() } },
     vertexShader: `
       ${shelterGLSL}
+      ${floorFunctions}
+      ${trackShader}
+      uniform vec3 harness;
       attribute vec4 seed;
       uniform float time, wet;
       uniform vec3 light;
@@ -146,6 +151,11 @@ function meadow(random, time, wet) {
         float road = min(abs(length(aq)-115.),min(abs(aq.y+31.),abs(aq.x-5.+sin(aq.y*.03)*9.)));
         float wear = verge ? smoothstep(.8,4.2,abs(abs(depotR-324.)-13.4)) : outer ? smoothstep(1.65,5.1,road) : 1.;
         float gust = sin(xz.x*.35)*cos(xz.y*.62);
+        float grove=groveFade(xz);
+        if(grove>.0){
+          float pressure=textureLod(uTracks,trackUV(xz),0.).r;
+          wear*=mix(1.,smoothstep(1.39,3.4,groundData(xz).x+.65*gust)*(1.-pressure*.94),grove);
+        }
         if(shade.g>.01 || wear<.01){
           gl_Position=vec4(2.,2.,2.,1.);
           return;
@@ -155,11 +165,16 @@ function meadow(random, time, wet) {
         p.xz *= seed.w*1.44;
         p.xz = mat2(cos(seed.z),sin(seed.z),-sin(seed.z),cos(seed.z))*p.xz;
         p.x += p.y*p.y*.12*(.36+wet+sin(time*2.5+xz.x*.64+xz.y*.41));
-        p.y *= h * wear;
+        vec2 brush=xz-harness.xz;
+        float force=(1.-smoothstep(.02,1.62,dot(brush,brush)))*(1.-smoothstep(.78,2.5,harness.y));
+        p.xz+=force*p.y*p.y*brush*.64;
+        p.y *= h * wear * (1.-force*.83);
         float slope = mix(.55,1.,smoothstep(-209.,-178.,xz.y));
         vec3 tip = mix(vec3(.097,.35,.032),vec3(.22,.44,.08),seed.w+gust*.43);
         tint = mix(vec3(.032,.089,.012),tip,position.y)*light*vec3(.85,1.18,1.)*slope*(.69+gust*.2+seed.w*.3);
         tint *= 1.-.76*shade.r;
+        tint+=vec3(.083,.117,.026)*grove*(.48+1.12*position.y)*(.35+.76*light.r)*(.78+.39*gust);
+        tint*=mix(vec3(1.),vec3(1.23,.84,1.44),grove);
         if(verge)tint*=.65+.35*smoothstep(1.,16.,abs(depotR-324.));
         gl_Position=projectionMatrix*viewMatrix*vec4(p+vec3(xz.x,0.,xz.y),1.);
       }`,
@@ -175,7 +190,7 @@ export class Weather {
     const random = mulberry32(4511);
     this.rain = precipitation(random, world.uniformsTime, world.rainfall);
     this.fill = new THREE.Color();
-    this.grass = meadow(random, world.uniformsTime, world.wet);
+    this.grass = meadow(random, world.uniformsTime, world.wet,world);
     for (const mesh of [this.rain, this.grass]) mesh.material.uniforms.uShelter.value = world.shelter.texture;
     world.scene.add(this.rain, this.grass);
     this.rain.visible = this.grass.visible = false;
@@ -195,6 +210,7 @@ export class Weather {
     if (this.snow) this.snow.visible = snow;
     this.grass.visible = !snow && game.prefs.foliage && Math.hypot(p.x, p.z) > 172 && p.y < 42;
     this.grass.geometry.instanceCount = Math.floor(36000 * density);
+    this.grass.material.uniforms.harness.value.copy(game.player.pos);
     const light = this.grass.material.uniforms.light.value;
     light.copy(world.sun.color).multiplyScalar(world.sun.intensity * 0.18);
     light.add(this.fill.copy(world.hemi.color).multiplyScalar(0.36));

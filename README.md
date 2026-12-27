@@ -29,6 +29,12 @@ Choose **Story**, **Standard** or **Veteran** before deployment. The first six c
 
 From phase two onward, use **Retry Phase** on the pause or defeat screen to return with full health. The checkpoint preserves mission progress, vehicle condition, damaged terrain, upgrades and inventory at phase entry. The clock includes failed attempts. Going back to the title, restarting a chapter or reloading the page clears the current checkpoint.
 
+## The redwood outpost
+
+In **Canopy of Giants** or a forest sortie, take off through any of the four gaps in the deck rails. Anchor to trunks or large boughs and watch for crushed grass where a giant has just passed. Follow either forest road back to the lanterns for a gas refill. **Crown Duel → Forest of Giant Trees** lets you practice against the Siege Hurler.
+
+![Lanterns and a gas station high above the forest floor](docs/kanopi.jpg)
+
 ## Controller flight
 
 Click the page once to enable sound, then press a controller button. On a standard Xbox-style layout use **LS or D-pad** to move, **A** to confirm, **B** to go back, and **LB / RB** to change tabs. Choose a chapter with up or down. Press **Menu** to deploy from the briefing. Arrow keys, Tab, Enter and Esc also work.

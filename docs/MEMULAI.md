@@ -66,6 +66,14 @@ Saat anggota regu jatuh, cari suar emas atau tanda tambah pada radar. Kamu punya
 
 Rekan yang kamu selamatkan kembali dengan 85 HP. Jika waktunya habis, petugas medis mengirimnya dari titik awal dengan 55 HP.
 
+### Terbang di Hutan Para Raksasa
+
+Mulai dari dek setinggi 26,7 meter. Empat jalur bertanda garis emas terbuka di tengah pagar. Arahkan satu kabel ke batang di depan dan agak ke samping, lalu lepaskan saat ayunan mulai naik. Ranting kecil bisa dilewati. Cabang utama bisa dipakai sebagai tumpuan.
+
+Dua jalur tanah bertemu di bawah pos. Tekukannya membantu saat memburu target yang menghilang di balik pohon. Perhatikan rumput rebah dan bekas telapak kaki yang memudar setelah sekitar delapan detik. Untuk pulang malam hari, cari tiga tingkat lentera dan lingkaran hijau di dek. Isi perbekalan di dekat tabung biru.
+
+![Tabung gas dan peti perbekalan diterangi lentera dek](kanopi.jpg)
+
 ### Mengawal kereta
 
 1. Mulai dari atap gerbong. Kalahkan pengejar di sisi kanan. Tekan **B** saat di udara untuk kembali ke kereta. Tekan lagi untuk melepaskan kabel penyelamat.

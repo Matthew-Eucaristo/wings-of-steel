@@ -1366,10 +1366,12 @@ class Game {
 
   onTitanStep(t, i) {
     const f = t.ankles[i].getWorldPosition(_v);
+    if (t.root.position.y < 1 && f.y < 1.5 * t.s) this.world.tracks.press(f,t.s,t.heading,true);
     f.y = 0.2;
     this.vfx.dust(f, t.s * 2.4, 5);
     this.audio.step(f, t.height);
     const d = f.distanceTo(this.player.pos);
+    this.audio.samples?.disturbance(d,t.height);
     this.cam.shake(clamp((t.height * 3 - d) / (t.height * 6), 0, 0.2));
   }
 

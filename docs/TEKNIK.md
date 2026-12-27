@@ -39,6 +39,14 @@ Pilihan ini adalah titik awal untuk pengujian. Kemampuan GPU, driver, beban CPU 
 - **Peta dan fisika.** Kode Aster menghasilkan susunan bengkel yang dapat diulang. Posisi atap, titik kait, karakter dan gerbong menggunakan koordinat yang sama. Bagian tembok tertentu dapat pecah, tetapi objek latar, lereng jauh dan viaduk kereta tetap utuh.
 - **Audio.** Musik pengejaran, sulih suara dan suara roda kereta dimuat saat dibutuhkan. Takarir punya jam sendiri. Jika audio terlambat dimuat, kalimat dimulai dari posisi waktu yang sesuai. File HTML mandiri menyertakan aset di dalamnya.
 
+## Hutan dan jarak pandang
+
+- Tujuh puluh [batang pohon](../src/forest/trunk.js) menyempit ke atas. Sinar kait, kontak dengan badan dan lintasan kabel mengikuti bentuk kerucut terpancung. Bagian atasnya datar dan bisa dipijak. Relief kulit kayu dan akar kecil berfungsi sebagai detail visual.
+- [Geometri batang](../src/forest/woodlot.js) disimpan per kelompok. Daftar indeks berubah saat jarak ke tiap pohon melewati ambang detail. Selisih dua ambang sepanjang sebelas meter mengurangi kedipan saat kamera bergerak bolak-balik. Kanopi dan semak memakai instancing. Pakis di dekat kamera memiliki tiga ruas yang bisa menekuk dan disederhanakan sampai satu ruas pada jarak jauh.
+- [Jejak](../src/forest/tracks.js) memakai peta satu kanal dengan dua piksel per meter. Simulasi memperbarui piksel yang aktif sepuluh kali per detik dan berhenti saat jeda. Ledakan membuat cekungan bundar, sedangkan langkah raksasa menekan rumput sesuai arah telapak. Kedua bentuk ini bersifat visual dan tidak mengubah permukaan untuk mendarat.
+- Kerapatan kabut volumetrik dan [suara satwa](../src/forest/canopy.js) mengikuti posisi kamera relatif terhadap sabuk hutan. Suara diunduh saat dibutuhkan. Hujan, malam, pertempuran dan langkah raksasa yang dekat meredam kicau burung. Serbuk sari dan kunang-kunang hanya muncul jika dedaunan aktif, kualitas minimal Sedang dan Kamera stabil mati.
+- Empat sudut pos berbagi pola lampu yang sama. Shader menilai jarak terhadap lentera terdekat untuk mewarnai permukaan dan tanah. Pengulangan pola menghemat perhitungan dua belas sumber cahaya terpisah.
+
 ## Regu udara
 
 [Pengendali lintasan](../src/physics/wingman.ts) memeriksa permukaan yang terlihat, memilih lintasan di atas atap atau di samping batang, lalu menguji dua bola tubuh setiap 42 cm atau kurang. Posisi kait ikut bergerak bersama lawan. Kabel dilepas saat tumpuan hancur atau ada penghalang di antara pilot dan kait. [Serangan regu](../src/combat/formation.js) memakai sendi yang dituju serta waktu kontak pukulan lawan.

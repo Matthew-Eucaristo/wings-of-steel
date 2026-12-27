@@ -488,6 +488,107 @@ export function stoneWallTextures() {
   return { map: layer(stone), normalMap: heightToNormal(height, W, W, 1.72) };
 }
 
+// Mossy leaf litter with broken cedar needles in a periodic height field.
+// Normal and albedo maps use the same strokes and wrap on all four sides.
+export function duffTextures() {
+  const w = 512,
+    rnd = mulberry32(90114);
+  const col = makeCanvas(w),
+    c = col.getContext('2d');
+  const img = c.createImageData(w, w),
+    d = img.data,
+    h = new Float32Array(w * w);
+  for (let y = 0; y < w; y++)
+    for (let x = 0; x < w; x++) {
+      const u = x / w,
+        v = y / w,
+        i = x + y * w;
+      const earth = noiseA.fbm(u, v, 8, 4);
+      const stone = noiseB.fbm(u, v, 16, 3);
+      const litter = stone * 36 + earth * 67 + rnd() * 26;
+      const k = smoothstep(earth - 0.5 * stone, 0.45, 0.65);
+      d[i * 4] = 49 + litter - k * 18;
+      d[i * 4 + 1] = 21 + 0.86 * litter + k * 27;
+      d[i * 4 + 2] = 11 + litter * 0.55;
+      d[i * 4 + 3] = 255;
+      h[i] = earth * 0.77 + stone * 0.3 + rnd() * 0.03;
+    }
+  function stamp(x, y, angle, len, wid, col, level) {
+    const s = Math.sin(angle),
+      t = Math.cos(angle);
+    const X = x + len * s,
+      Y = y + len * t;
+    const lo = Math.floor(Math.min(x, X) - wid),
+      hi = Math.ceil(Math.max(x, X) + wid);
+    for (let j = Math.floor(Math.min(y, Y) - wid); j <= Math.ceil(Math.max(y, Y) + wid); j++)
+      for (let k = lo; k <= hi; k++) {
+        const f = ((k - x) * s + (j - y) * t) / len;
+        if (f <= 0 || f >= 1) continue;
+        const a = (k - x) * t - (j - y) * s;
+        const l = wid * (0.27 + 3 * f * (1 - f));
+        if (Math.abs(a) >= l) continue;
+        const index = (j & 511) * w + (k & 511),
+          light = 0.84 + (0.22 * a) / l + 0.11 * rnd();
+        d[4 * index] = col[0] * light;
+        d[4 * index + 1] = col[1] * light;
+        d[4 * index + 2] = col[2] * light;
+        h[index] += level * (1 - Math.abs(a) / l);
+      }
+  }
+  for (let i = 0; i < 2200; i++) {
+    const x = rnd() * 512,
+      y = rnd() * 512,
+      a = rnd() * Math.PI * 2;
+    if (i < 1180)
+      stamp(
+        x,
+        y,
+        a,
+        3 + 8 * rnd(),
+        1.2 + 3 * rnd(),
+        [
+          [91, 67, 47],
+          [131, 117, 88],
+          [95, 87, 72],
+        ][i % 3],
+        0.068,
+      );
+    else if (i < 1530)
+      stamp(
+        x,
+        y,
+        a,
+        5 + 21 * rnd(),
+        1.7 + 4 * rnd(),
+        [
+          [135, 67, 26],
+          [124, 93, 51],
+          [170, 111, 56],
+          [212, 165, 61],
+          [114, 132, 56],
+        ][i % 5],
+        0.072,
+      );
+    else
+      stamp(
+        x,
+        y,
+        a,
+        8 + 17 * rnd(),
+        0.6 + rnd(),
+        [
+          [79, 61, 31],
+          [164, 105, 49],
+          [129, 103, 58],
+          [176, 126, 73],
+        ][i % 4],
+        0.061,
+      );
+  }
+  c.putImageData(img, 0, 0);
+  return { map: layer(col), normalMap: heightToNormal(h, w, w, 3.7) };
+}
+
 export function barkTextures() {
   const W = 512,
     H = 512;
@@ -556,26 +657,86 @@ export function skinTextures() {
   return { map: layer(col), normalMap: heightToNormal(height, W, W, 1.9) };
 }
 
+// A spray of secondary twigs with alternating pairs of lanceolate needles.
+// Dark stalks carry the attachment all the way back to the branch. The gaps
+// remain transparent so the same cutout also draws dappled shadows.
 export function leafTextures() {
-  const W = 256;
-  const col = makeCanvas(W);
-  const c = col.getContext('2d');
-  const img = c.createImageData(W, W);
-  const height = new Float32Array(W * W);
-  for (let y = 0; y < W; y++) {
-    for (let x = 0; x < W; x++) {
-      const n = noiseA.fbm(x / W, y / W, 16, 4);
-      const v = Math.pow(n, 1.5);
-      const i = (y * W + x) * 4;
-      img.data[i] = 116 + v * 118;
-      img.data[i + 1] = 138 + v * 106;
-      img.data[i + 2] = 76 + v * 97;
-      img.data[i + 3] = 255;
-      height[y * W + x] = n;
+  const d = 768,
+    canvas = makeCanvas(d),
+    ctx = canvas.getContext('2d'),
+    rnd = mulberry32(4163);
+  ctx.lineCap = 'round';
+  function branch(x, y, X, Y, w, v) {
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(X, Y);
+    ctx.lineWidth = w;
+    ctx.strokeStyle = v;
+    ctx.stroke();
+  }
+  function slip(x, y, angle, length, value) {
+    const s = Math.sin(angle),
+      c = Math.cos(angle);
+    branch(x, y, x + s * length, y - c * length, 2.6, '#ad9962');
+    const width = length * 0.25;
+    for (let i = 0; i < 31; i++) {
+      const f = rnd();
+      const scale = 0.51 + rnd() * 0.66;
+      const at = angle + (i % 2 ? 1 : -1) * (0.51 + 0.73 * rnd() - f * 0.3);
+      const a = width * scale * (1 - 0.42 * f),
+        b = a * 0.292;
+      const X = x + length * s * f,
+        Y = y - length * c * f;
+      const h = at + 0.23 * rnd() - 0.11;
+      const v = value * (0.63 + rnd() * 0.36 + 0.2 * f);
+      ctx.fillStyle = 'rgb(' + Math.floor(0.97 * v) + ',' + Math.floor(v) + ',' + Math.floor(v * 0.76) + ')';
+      ctx.beginPath();
+      ctx.ellipse(X + a * Math.sin(h) * 0.68, Y - a * Math.cos(h) * 0.68, b, a, h, 0, 2 * Math.PI);
+      ctx.fill();
     }
   }
-  c.putImageData(img, 0, 0);
-  return { map: layer(col), normalMap: heightToNormal(height, W, W, 6) };
+  function frond(x, y, a, l, brightness) {
+    const s = l * Math.sin(a),
+      c = l * Math.cos(a);
+    branch(x, y, x + s, y - c, 4.8, '#81734c');
+    for (let i = 0; i < 16; i++) {
+      const f = (i + rnd()) / 16;
+      const h = a + (i % 2 ? 1 : -1) * (0.52 + rnd() * 0.67) * (1 - 0.36 * f);
+      const k = (1 - 0.52 * f) * (0.36 + 0.42 * rnd());
+      slip(x + f * s, y - f * c, h, l * k, brightness * (0.69 + 0.35 * rnd() + 0.2 * f));
+    }
+    slip(x + s, y - c, a, l * 0.39, brightness);
+  }
+  for (let i = 0; i < 14; i++) {
+    const f = (i + 0.55) / 15;
+    const x = 384 + 12 * Math.sin(f * 4),
+      y = 762 - 481 * f;
+    const angle = (i % 2 ? 1 : -1) * (1.55 - 1.14 * f + rnd() * 0.33);
+    const k = 126 + 62 * rnd() + 22 * (1 - f);
+    const reach = 80 + rnd() * 62;
+    branch(x, y, x + reach * Math.sin(angle), y - reach * Math.cos(angle), 7, '#7c6748');
+    frond(x + reach * Math.sin(angle), y - reach * Math.cos(angle), angle, k, 172 + 59 * f + rnd() * 36);
+  }
+  for (let i = 0; i < 15; i++) {
+    const f = i / 15;
+    branch(
+      384 + 12 * Math.sin(f * 4),
+      762 - 481 * f,
+      384 + 12 * Math.sin((f + 1 / 15) * 4),
+      762 - 481 * (f + 1 / 15),
+      13 - 9 * f,
+      '#8e7653',
+    );
+    if (i > 1 && i % 2 === 0)
+      frond(
+        384 + 12 * Math.sin(f * 4),
+        762 - 481 * f,
+        (i % 4 ? 1 : -1) * (0.14 + rnd() * 0.85),
+        130 + 40 * rnd(),
+        182 + 66 * f,
+      );
+  }
+  return { ...layer(canvas, true, false), anisotropy: 2 };
 }
 
 export function capeTexture(style = 'survey', crest = 'survey') {

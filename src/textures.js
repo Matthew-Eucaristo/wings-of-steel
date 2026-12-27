@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { wildflowerAtlas } from './materials/woodland.js';
 import * as recipes from './materials/recipe.js';
 
 const cache = new Map();
@@ -52,11 +53,17 @@ export function grassTextures() {
 export function stoneWallTextures() {
   return cached('stone', recipes.stoneWallTextures);
 }
+export function duffTextures() {
+  return cached('duff', recipes.duffTextures);
+}
 export function barkTextures() {
   return cached('bark', recipes.barkTextures);
 }
 export function skinTextures() {
   return cached('skin', recipes.skinTextures);
+}
+export function wildflowers() {
+  return cached('wildflower', wildflowerAtlas);
 }
 export function leafTextures() {
   return cached('leaf', recipes.leafTextures);

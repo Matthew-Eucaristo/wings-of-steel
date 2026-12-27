@@ -1,4 +1,5 @@
 import { wrapLoop, bootCue, encounterMix, railMix } from './mix.js';
+import { underCanopy, wildlifeVolume, startle } from './forest/canopy.js';
 import { asset } from './assets.js';
 
 const forgeCues = { wind: [0, 1.14], rise: [1.2, 1.95], break: [3.3, 1.56], roar: [5, 1.94] };
@@ -8,6 +9,7 @@ export class Soundscape {
     this.audio = audio;
     this.buffers = new Map();
     this.beds = new Map();
+    this.quietUntil = 0;
     this.stepIndex = 0;
     this.nextClick = 0;
     this.sources = new Map();
@@ -38,6 +40,16 @@ export class Soundscape {
   }
   // Stream chapter-specific audio on selection. A silent or offline
   // audio context never holds up play or the timeline of the subtitles.
+  forest() {
+    if (this.forestLoading) return;
+    this.forestLoading = true;
+    this.load('redwood').catch(() => console.warn('Unavailable game audio: redwood'));
+  }
+  disturbance(distance, height) {
+    if (!this.forestLoading) return;
+    const s = startle(distance, height);
+    if (s > 0) this.quietUntil = Math.max(this.quietUntil, this.audio.ctx.currentTime + 4.8 * s);
+  }
   southGate() {
     if (this.gateLoading) return;
     this.gateLoading = true;
@@ -114,7 +126,7 @@ export class Soundscape {
       this.motor = { s, gain: gain.gain, pan: pan.pan };
       return;
     }
-    if (!['rain', 'wind', 'score', 'vigil', 'market', 'viaduct', 'pursuit', 'carillon'].includes(id)) {
+    if (!['rain', 'redwood', 'wind', 'score', 'vigil', 'market', 'viaduct', 'pursuit', 'carillon'].includes(id)) {
       this.buffers.set(id, buffer);
       this.resumeVoice(id);
       return;
@@ -270,7 +282,12 @@ export class Soundscape {
       this.motor.gain.setTargetAtTime(strength, t, 0.24);
       this.motor.s.playbackRate.setTargetAtTime(rate, t, 0.33);
     }
+    const woods = active || g.story.active ? underCanopy(g.cam.camera.position) : 0;
+    if (woods > .01) this.forest();
+    const hush = Math.max(0, Math.min(1, (this.quietUntil - t) * .8));
+    const birds = wildlifeVolume(woods, rain, g.world.moonlight.value, hush, g.intensity);
+    bed.get('redwood')?.setTargetAtTime(amb * birds * .89, t, hush > .3 ? .085 : .42);
     bed.get('rain')?.setTargetAtTime(rain * amb * 1.9, t, 0.42);
-    bed.get('wind')?.setTargetAtTime(amb * (21 - 17 * rain), t, 0.45);
+    bed.get('wind')?.setTargetAtTime(amb * (21 - 17 * rain) * (1 - woods * .42), t, 0.45);
   }
 }

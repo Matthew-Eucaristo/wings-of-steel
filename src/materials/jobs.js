@@ -1,3 +1,4 @@
+import { wildflowerAtlas } from './woodland.js';
 import * as paint from './recipe.js';
 
 // Fixed jobs only. One-off uniforms and personal insignia are made on demand.
@@ -7,10 +8,12 @@ export const jobs = new Map([
   ['roof', paint.roofTextures],
   ['grass', paint.grassTextures],
   ['bark', paint.barkTextures],
+  ['duff', paint.duffTextures],
   ['stone', paint.stoneWallTextures],
   ['cape-survey-survey', paint.capeTexture],
   ['geology', paint.geology],
   ['leaf', paint.leafTextures],
+  ['wildflower', wildflowerAtlas],
   ['skin', paint.skinTextures],
 ]);
 
