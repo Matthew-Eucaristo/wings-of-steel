@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { Dialogue, subtitle, lines, chapterTitle, voiceName } from '../src/dialogue.js';
 import { readSave } from '../src/preferences.js';
 
-test('one Indonesian and one English subtitle for each cut on all ten voice takes', () => {
+test('one Indonesian and one English subtitle for each cut on all eleven voice takes', () => {
   const last = {};
-  assert.equal(lines.size, 146);
+  assert.equal(lines.size, 168);
   for (const [cue, line] of lines) {
     assert.ok(line.start > (last[line.track] ?? 0));
     assert.ok(line.duration > 2);
@@ -18,7 +18,7 @@ test('one Indonesian and one English subtitle for each cut on all ten voice take
     assert.equal(subtitle(cue, 'off'), '');
     assert.notEqual(subtitle(cue, 'id'), subtitle(cue, 'en'));
   }
-  assert.deepEqual(Object.keys(last).sort(), ['airmail', 'coach', 'command', 'express', 'flight', 'ledger', 'lookout', 'operations', 'toll', 'veya']);
+  assert.deepEqual(Object.keys(last).sort(), ['airmail', 'coach', 'command', 'express', 'flight', 'garrison', 'ledger', 'lookout', 'operations', 'toll', 'veya']);
   assert.equal(chapterTitle('sealed', 'Chapter', 'id'), 'SATU JAM SETELAH GERBANG DITUTUP');
   assert.equal(chapterTitle('blades', 'WINGS OF STEEL', 'off'), 'WINGS OF STEEL');
   assert.equal(subtitle('missing', 'id'), '');

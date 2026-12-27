@@ -343,8 +343,32 @@ const ledger = {
   coatLine: [77.17, 81.83, 'My sister borrowed my red coat this morning.', 'Adikku meminjam mantel merahku tadi pagi.'],
   windowLamp: [82.25, 84.55, 'I’ll leave the light on.', 'Akan kubiarkan lampunya menyala.'],
 };
+const garrison = {
+  watchW: [0.39, 3.7, 'I rang that night bell for forty years.', 'Empat puluh tahun aku membunyikan lonceng malam itu.'],
+  watchE: [4.15, 8.12, 'My wife heard it all the way down at the bakery.', 'Istriku bisa mendengarnya sampai ke toko roti.'],
+  farBell: [8.57, 11.4, 'Last winter, we melted it down.', 'Musim dingin lalu kami melebur lonceng itu.'],
+  brassGun: [11.85, 14.57, 'Made a good gun, didn’t it?', 'Jadi meriam bagus, kan?'],
+  lineHold: [15.02, 18.53, 'Keep one gun standing. That’s all we need.', 'Pertahankan satu meriam. Itu sudah cukup.'],
+  smelt: [19.37, 21.66, 'West gun, look alive!', 'Meriam barat, bersiap!'],
+  eastCrew: [22.11, 24.4, 'East crew, get down!', 'Regu timur, tiarap!'],
+  landBrass: [24.85, 28.13, 'Stay by the gun. I can fix that wheel.', 'Tetap di dekat meriam. Bisa kuperbaiki rodanya.'],
+  mountBell: [28.58, 31.16, 'Take the gun. Make it count.', 'Pegang kendalinya. Bidik baik-baik.'],
+  launchBell: [31.61, 34.69, 'Use the recoil to launch yourself!', 'Manfaatkan hentakannya untuk melesat!'],
+  caughtBell: [35.14, 37.43, 'Now that’s how you fly!', 'Begitu caranya terbang!'],
+  slingBell: [37.88, 40.25, 'Look up! Cut it out of the sky!', 'Lihat ke atas! Sambar di udara!'],
+  groundBell: [40.7, 43.41, 'Lost a wheel. We can still fire!', 'Rodanya lepas. Kita masih bisa menembak!'],
+  forgeBell: [43.86, 47.22, 'There. See that hammer in his hand?', 'Itu dia. Lihat palu di tangannya?'],
+  slagBell: [47.67, 49.96, 'Send that one back to him!', 'Kembalikan proyektil itu padanya!'],
+  bellCounter: [50.41, 52.7, 'Right through the armour!', 'Tembus zirahnya!'],
+  neckBell: [53.15, 56.04, 'His neck’s exposed. Get behind him!', 'Tengkuknya terbuka. Serang dari belakang!'],
+  fellBell: [56.49, 59.21, 'One gun left. Hold the road!', 'Tinggal satu meriam. Pertahankan jalan!'],
+  allQuiet: [60.05, 62.93, 'Hold your fire. Listen.', 'Tahan tembakan. Dengar.'],
+  rainBell: [63.38, 66.05, 'That’s coming from the bakery.', 'Bunyinya dari toko roti.'],
+  replyBell: [66.5, 70.11, 'Three short taps for the end of my shift.', 'Tiga ketukan pendek, tanda waktu jagaku usai.'],
+  bakerBell: [70.56, 73.82, 'She says it’s time I came home.', 'Katanya aku harus pulang.'],
+};
 export const lines = new Map();
-for (const [track, entries] of Object.entries({ command, operations, veya, coach, airmail, express, toll, flight, lookout, ledger })) {
+for (const [track, entries] of Object.entries({ command, operations, veya, coach, airmail, express, toll, flight, lookout, ledger, garrison })) {
   for (const [key, [start, end, en, id]] of Object.entries(entries)) {
     lines.set(key, { track, start, duration: end - start, en, id });
   }
@@ -367,6 +391,8 @@ export function voiceName(key, language) {
     case 'flight':
     case 'operations':
       return 'DAX';
+    case 'garrison':
+      return 'GARRAN';
     case 'ledger':
     case 'veya':
       return 'VEYA';
@@ -376,6 +402,15 @@ export function voiceName(key, language) {
 }
 
 const chapters = {
+  watchW: 'IV  ·  BENTENG TERKEPUNG',
+  watchE: 'GARRAN  ·  PENJAGA LONCENG',
+  farBell: 'MUSIM DINGIN LALU',
+  brassGun: 'LONCENG MALAM',
+  lineHold: 'JALAN SELATAN',
+  allQuiet: 'SETELAH TEMBAKAN TERAKHIR',
+  rainBell: 'TOKO ROTI',
+  replyBell: 'TIGA KETUKAN',
+  bakerBell: 'WAKTU PULANG',
   stall: 'II  ·  BAYANGAN MENARA JAM',
   carbon: 'TIGA KURIR',
   inRain: 'VEYA  ·  PENJAGA SUAR',

@@ -120,6 +120,13 @@ export class StrikeIK {
     }
     this.mask = 0;
   }
+  save(model: Rig, i: number) {
+    const k = i * 3;
+    this.mask |= 1 << i;
+    this.saved[k].copy(model.sh[i].quaternion);
+    this.saved[k + 1].copy(model.el[i].quaternion);
+    this.saved[k + 2].copy(model.hand[i].quaternion);
+  }
   solve(model: Rig, contact: CutPose) {
     if (!contact?.weight) return;
     for (let i = 0; i < 2; i++) {
@@ -128,11 +135,7 @@ export class StrikeIK {
       const upper = model.sh[i],
         lower = model.el[i],
         hand = model.hand[i];
-      const k = i * 3;
-      this.mask |= 1 << i;
-      this.saved[k].copy(upper.quaternion);
-      this.saved[k + 1].copy(lower.quaternion);
-      this.saved[k + 2].copy(hand.quaternion);
+      this.save(model,i);
       upper.getWorldPosition(shoulderWorld);
       upper.parent!.getWorldQuaternion(basis);
       pole.set(side, -0.58, -0.22).normalize().applyQuaternion(basis);

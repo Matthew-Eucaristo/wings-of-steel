@@ -1,5 +1,7 @@
 export const combat = {
   Couriers: 'Kurir',
+  'Guns held': 'Meriam tersisa',
+  'Recoil launches': 'Lontaran meriam',
   'Sky catches': 'Tangkapan udara',
   'Longest line': 'Tarikan terjauh',
   Scouts: 'Pengintai',

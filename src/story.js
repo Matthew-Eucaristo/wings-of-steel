@@ -70,6 +70,7 @@ export class Story {
     const g = this.game;
     g.audio.init();
     g.engineers.dispatch?.preload();
+    if (g.engineers.batteries) g.audio.samples?.bastion();
     if (g.engineers.rescue) g.audio.samples?.couriers();
     if (g.engineers.hunt) g.audio.samples?.hunters();
     this.wantTutorial = withTutorial = !!withTutorial && !g.engineers.dispatch;
@@ -98,7 +99,7 @@ export class Story {
     this.phase='post';
     this.t=0;
     this.cap=null;
-    this.letters=(g.engineers.hunt ?? g.engineers.rescue ?? g.engineers.dispatch).movie(end);
+    this.letters=(g.engineers.hunt ?? g.engineers.rescue ?? g.engineers.batteries ?? g.engineers.dispatch).movie(end);
     this.el.bars.classList.add('on');
     this.el.skip.classList.remove('hidden');
     g.cam.override=cam=>this.letters.camera(cam,this.t);
@@ -348,6 +349,7 @@ export class Story {
     const g = this.game;
     this.phase = 'play';
     this.el.tut.classList.add('hidden');
+    if(g.engineers.batteries)g.engineers.batteries.begin(g);
     if (!keepFormation) g.squad.reset(g.mode !== 'training' && g.mode !== 'network' && !g.engineers.dispatch);
     g.waveT = quick ? 1.5 : 2.8;
     if (g.mode === 'network') return;
@@ -369,7 +371,7 @@ export class Story {
       g.cam.yaw = Math.atan2(-pos.x, (mark ? Math.max(268,mark.z) : 205) - pos.z);
       g.cam.pitch = -.11;
       g.cam.computeAxes();
-    } else if(g.engineers.rescue || g.engineers.batteries) {
+    } else if(g.engineers.rescue) {
       const pos=g.player.pos;
       const eng=g.engineers;
       const first=eng.rescue?.sites[mark?.rescued ?? 0]?.point??eng.batteries?.goal??eng.rescue.sites[2].point;

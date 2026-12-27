@@ -1181,6 +1181,31 @@ const operations = await run(`(() => {
   const cover=go(3,'ramparts');
   const line=g.engineers.batteries;
   const [west,east]=line.posts;
+  const deck=!!line.decks.on&&!line.scene.bench.group.visible&&!line.scene.store.group.visible&&
+    !line.posts[0].marker.visible&&p.pos.distanceTo(west.pos)<3.2;
+  g.input.edge.add(g.prefs.binds.interact);tick();
+  const operate=g.cannon.mounted===west.cannon&&!p.model.blades[0].visible&&
+    p.model.hand[1].getWorldPosition(p.pos.clone()).distanceTo(west.cannon.root.localToWorld(p.pos.clone().set(.32,1.176,-1.645)))<.03;
+  p.gas=54;
+  g.input.mouse.lPressed=true;
+  g.input.edge.add(g.prefs.binds.reel);tick();
+  const jump=!g.cannon.mounted&&p.vel.y>17&&p.gas>68&&g.stats.launches===1&&g.cannon.shells.active.length>0;
+  g.restart();
+  const s=line.salvo;
+  const shooter=new g.TitanClass(g,west.pos.clone().set(-105,0,261),{type:'normal',height:14,instant:true});
+  g.titans.push(shooter);shooter.setState('chase');g.wave=1;s.wave=1;s.delay=0;
+  s.approach(.01);
+  const declare=s.giant===shooter && s.post===west;
+  const from=shooter.root.position.clone();from.y=18;
+  const thrown=declare && s.throw(shooter,from) && s.pending && !!s.active.shell.light.visible;
+  if(thrown){
+    const b=s.active;
+    g.explode(b.pos.clone(),'spear');
+    if(g.boulders.includes(b))throw Error('Armed projectile survived the blast');
+  }
+  const cut=thrown&&g.stats.stopped===1&&!s.pending&&west.hp===100;
+  clearEnemies();
+  g.restart();
   const breach=post=>{
     p.pos.copy(post.pos);
     const mounted=g.cannon.toggleMount()&&g.cannon.mounted===post.cannon;
@@ -1197,10 +1222,10 @@ const operations = await run(`(() => {
   g.restart();
   const restored=!p.dead && line.posts.every(x=>x.hp===100 && x.cannon.root.visible&&!x.wreck.visible);
   g.returnToMenu();
-  const wagon=go(4,'town') && !line.group.visible && g.engineers.wagon.visible;
+  const wagon=go(4,'town') && !line.group.visible && !line.decks.on && g.engineers.wagon.visible;
   g.returnToMenu();g.chapterIdx=0;
   g.prefs.introCutscene=oldIntro;
-  return {skipped,ready,caught,locked,aboard,landed,saved,end,close,forest,cover,hit,lost,restored,wagon};
+  return {skipped,ready,caught,locked,aboard,landed,saved,end,close,forest,cover,deck,operate,jump,declare,thrown,cut,hit,lost,restored,wagon};
 })()`);
 const opsOk=Object.values(operations).every(Boolean);
 failed ||= !opsOk;

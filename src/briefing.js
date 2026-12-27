@@ -21,6 +21,7 @@ export function briefing(game, chapter) {
   const eng = game.engineers;
   if (chapter === 1 && eng.rescue) return eng.rescue.movie(false);
   if (chapter === 2 && eng.hunt) return eng.hunt.movie(false);
+  if (chapter === 3 && eng.batteries) return eng.batteries.movie(false);
   const number = STORY_CHAPTERS[chapter].num;
   const [line, response] = dialogue[chapter];
   const captions = [

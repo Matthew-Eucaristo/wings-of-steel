@@ -95,6 +95,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#090b0d;font-family:
 #viewbadge{font-size:9.5px;font-weight:700;letter-spacing:1px;padding:1px 5px;border:1px solid rgba(255,255,255,.24);border-radius:2px;color:#dfd4be}
 .hp-bar{height:7px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.14) 0 calc(10% - 2px),transparent calc(10% - 2px) 10%)}
 .hp-bar i{background:linear-gradient(90deg,#a3241a,#ff6a46);-webkit-mask:repeating-linear-gradient(90deg,#000 0 calc(10% - 2px),transparent calc(10% - 2px) 10%);mask:repeating-linear-gradient(90deg,#000 0 calc(10% - 2px),transparent calc(10% - 2px) 10%)}
+#spear-alert.cannon{animation:none;background:#0b1d29dc;border-color:#79bed6}
 #spear-alert{display:flex;align-items:center;gap:7px;padding:5px 10px;background:rgba(120,30,12,.86);border:1px solid #ffb36a;font-size:11.5px;font-weight:700;letter-spacing:1.2px;color:#ffe4a8;animation:bl .5s infinite}
 
 #right-hud{position:absolute;top:14px;right:18px;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
@@ -489,6 +490,30 @@ kbd{display:inline-block;min-width:20px;padding:1px 5px;margin-right:3px;border:
 #atlas-back{margin-top:12px;color:#a8b4bd;font-size:12px;letter-spacing:.08em}
 @media(max-height:660px){.atlas-symbols{gap:4px;margin:8px 0 16px}.atlas-actions{margin-top:16px}.atlas-orders h1{margin-top:8px}.atlas-pins{padding:12px 0}.atlas-orders p{margin-bottom:14px}.atlas-orders{max-height:94vh}}
 @media(max-width:842px){.atlas-paper{grid-template-columns:minmax(0,1fr) minmax(240px,38vw)}#atlas-sheet{width:100%}.atlas-orders{padding:12px}.atlas-symbols{font-size:14px}.atlas-pins button{padding:6px}}
+
+/* The small red pips bracket the rock. The ring is the prediction, not
+   a promise of a hit. It turns blue only with a clear, loaded bore. */
+#watch-strip,#watch-lead,#watch-coal{pointer-events:none;position:absolute;filter:drop-shadow(0 1px 2px #000b)}
+#watch-strip{
+  left:50%;top:28%;transform:translateX(-50%);color:#ffb198;letter-spacing:.12em;
+  font-weight:700;font-size:clamp(11px,1.2vw,14px);font-variant-numeric:tabular-nums;
+  background:linear-gradient(90deg,#26090800,#260908df 14%,#260908df 86%,#26090800);
+  padding:4px 30px;white-space:pre
+}
+#watch-strip.amber{color:#ffda9a}
+#watch-strip.hot{color:#a3ffff;background:linear-gradient(90deg,#00202400,#002024e5 14%,#002024e5 86%,#00202400)}
+#watch-strip i{display:block;background:currentColor;height:2px;transition:color .1s;margin-top:2px}
+#watch-lead,#watch-coal{--tone:#ff784f;transform:translate(-50%,-50%);color:var(--tone);width:28px;height:28px}
+#watch-lead::before,#watch-coal::before{content:'';inset:0;position:absolute;border:2px dashed currentColor;border-radius:50%}
+#watch-lead.lead{width:37px;height:37px;--tone:#ffe1a3}
+#watch-lead.lead::before{border-style:solid}
+#watch-lead.lead::after{content:'';position:absolute;top:50%;left:50%;height:5px;width:5px;background:currentColor;transform:translate(-50%,-50%)}
+#watch-lead.ready{--tone:#8afcfd}
+#watch-lead.ready::before{box-shadow:0 0 10px #25e3fbbb,inset 0 0 5px #25e3fb88}
+#watch-lead.edge::before{inset:6px;border-radius:0;border-width:0 3px 3px 0;border-style:solid;transform:rotate(calc(var(--turn) - 45deg))}
+#watch-lead.edge::after{display:none}
+#sight.guide #impact{display:none}
+@media (max-height:620px){#watch-strip{top:31%}}
 
 /* The predicted impact moves separately from the bore as the gun elevates. */
 #cross.emplaced>:not(#hitmark){display:none}

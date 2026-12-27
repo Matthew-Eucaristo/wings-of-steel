@@ -63,7 +63,7 @@ const DEATH_TIPS = {
   carillon:(k)=>`Hold ${k('orbit')} and ${k('reel')} to pull the pin. Swing behind the drive. Use ${k('interact')} to rise from the streets.`,
   train:(k)=>`Cut the raised arm or hold ${k('orbit')} and slash the nape. Press ${k('interact')} for the rescue cable.`,
   airship:(k)=>`Watch for the red trace. Cut a wing to interrupt it. Press ${k('interact')} in open sky to catch the hoist.`,
-  batteries: (k) => `Land beside a damaged gun to repair it. Press ${k('interact')} to take the controls. Break a Titan’s legs to halt its attack.`,
+  batteries: (k) => `Press ${k('interact')} by a gun. Fire on the blue ring and press ${k('reel')} to launch. Stay near a damaged gun to repair it.`,
   district: (k) => `Bring titans down before they wade through the houses. Mark big ones with ${k('command')} for artillery support.`,
 };
 
@@ -798,6 +798,7 @@ class Game {
     b.struck = false;
     b.returned = false;
     b.source = source;
+    b.siege = null;
     if(source?.bell)source.bell.battery.rounds.arm(b);
     else if (b.shell) {
       b.shell.light.visible = false;
@@ -824,6 +825,7 @@ class Game {
       b.mark.scale.setScalar(b.r * 4.5);
       b.mark.visible = true;
     }
+    return b;
   }
 
   updateBoulders(dt) {
@@ -831,7 +833,8 @@ class Game {
     for (let i = this.boulders.length - 1; i >= 0; i--) {
       const b = this.boulders[i];
       b.age += dt;
-      b.vel.y -= 18 * dt;
+      // Chord midpoint integrates the constant acceleration exactly.
+      b.vel.y -= 9 * dt;
       const stepLen = b.vel.length() * dt;
       let hit = false;
       if (stepLen > 0) {
@@ -852,12 +855,14 @@ class Game {
             const result = target.hit(critical ? 'nape' : part,dmg,b.pos,b.vel,rHit.collider.side||0,{heavy:true,reflected:true});
             if (target.alive) target.stagger(critical?3.2:2.2);
             this.onStrike(target,result.result,result.armorDmg || result.dealt || dmg,b.pos,'counter');
+            if(b.siege && result.result==='armor-break')this.engineers.batteries?.salvo.say('bellCounter',true,true);
           }
         } else {
           b.pos.addScaledVector(_v, stepLen);
         }
       }
       if (b.pos.y <= b.r * 0.6) { b.pos.y = b.r * 0.6; hit = true; }
+      b.vel.y -= 9 * dt;
       const pDist = p.pos.distanceTo(b.pos);
       if (!hit && !this.cannon.mounted && canCounter(p,b,this.cam.forward)) {
         this.input.pulse('parry');
@@ -865,6 +870,7 @@ class Game {
         b.age = 0;
         b.rv.multiplyScalar(-1.6);
         b.source?.bell?.battery.rounds.color(b,true);
+        if(b.siege)this.engineers.batteries?.salvo.record(b,true);
         if (b.mark) { b.mark.visible = false; b.mark = null; }
         p.gas = Math.min(100,p.gas+16);
         p.useBlade(8);
@@ -888,11 +894,12 @@ class Game {
       b.m.rotation.x += b.rv.x * dt;
       b.m.rotation.y += b.rv.y * dt;
       if (b.mark) b.mark.material.opacity = 0.4 + Math.sin(b.age * 9) * 0.18 + Math.min(0.3, b.age * 0.06);
-      if (b.source?.bell) {
+      if (b.siege || b.source?.bell) {
         if(Math.random()<dt*33)this.vfx.rocketExhaust(b.pos,_v2.copy(b.vel).normalize());
       }else if (Math.random() < dt * 14) this.vfx.dust(b.pos, b.r * 1.1, 2);
 
       if (hit || b.age > 6) {
+        if (b.siege && !b.returned) this.engineers.batteries?.salvo.strike(b);
         this.vfx.dust(b.pos, b.r * 3.8, 14);
         this.vfx.debris(b.pos, 7, 10);
         this.vfx.impactRing(b.pos, _v.set(0, 1, 0), b.r * 4.2, VFX_COLORS.ARMOR_C, 0.25);
@@ -1447,7 +1454,12 @@ class Game {
     this.flash = 0.24;
 
     for (let i = this.boulders.length - 1; i >= 0; i--) {
-      if (this.boulders[i].pos.distanceTo(pos) < R) {
+      const b=this.boulders[i];
+      if (b.pos.distanceTo(pos) < R) {
+        if(b.siege){
+          if(b.returned || !exposed(this.world.col,pos,b.pos,normal))continue;
+          this.engineers.batteries?.salvo.record(b);
+        }
         this.vfx.debris(this.boulders[i].pos, 8, 12);
         this.boulders[i].m.visible = false;
         if (this.boulders[i].mark) { this.boulders[i].mark.visible = false; this.boulders[i].mark = null; }
@@ -1605,7 +1617,11 @@ class Game {
     const path = this.engineers.dispatch?.path;
     const woods = this.engineers.hunt;
     const team = this.engineers.rescue;
-    const rows = team ? [
+    const line = this.engineers.batteries;
+    const rows = line ? [
+      ['Guns held',line.posts.filter(p=>p.hp>0).length+'/2'],['Shots stopped',s.stopped||0],['Recoil launches',s.launches||0],
+      ['Titans',this.kills],['Squad Kills',this.squadKills],['Time',clockTime(s.time)],
+    ] : team ? [
       ['Couriers', team.delivered+'/3'], ['Sky catches', team.catches], ['Longest line', Math.round(team.farthest)+' m'],
       ['Titans',this.kills],['Squad Kills',this.squadKills],['Time',clockTime(s.time)],
     ] : woods ? [
@@ -1630,7 +1646,7 @@ class Game {
   }
 
   victory() {
-    if(!this.engineers.signals && !this.engineers.dispatch && !((this.engineers.hunt || this.engineers.rescue) && this.prefs.introCutscene))this.audio.dialogue.say('clear', true);
+    if(!this.engineers.signals && !this.engineers.dispatch && !((this.engineers.hunt || this.engineers.rescue || this.engineers.batteries) && this.prefs.introCutscene))this.audio.dialogue.say('clear', true);
     this.won = true;
     showCheckpoint(this,null);
     if (this.engineers.mode === 'campaign') {
@@ -1647,7 +1663,7 @@ class Game {
     const next = STORY_CHAPTERS[this.chapterIdx + 1];
     const local = this.prefs.language==='id';
     document.getElementById('wintitle').textContent = local ? `BAB ${ch.num} SELESAI` : `CHAPTER ${ch.num} CLEARED`;
-    document.getElementById('windesc').textContent = local ? outcomes[ch.id] : this.engineers.hunt ? 'Pip and Elsa are home. The western road is open again.' : this.engineers.dispatch?.bellMode ? 'Eight towers still sing on the hill. A hundred voices answer from the ninth.' : this.engineers.dispatch?.railMode ? 'The train is through the pass. There is still one seat left by the window.' : this.engineers.dispatch ? 'The Oriel reached the pass. Every letter made it home.' : this.engineers.winches ? 'The iron seal is in place. Veya still has thirty names on her list.' : this.chapterIdx===0 ? 'A timber barricade buys the city one night. Three couriers are missing in the market.' : this.engineers.batteries ? 'The road is clear. '+this.engineers.batteries.status : this.engineers.rescue ? 'All three couriers are back at HQ. Their list gives the rescue team a place to start.' : this.engineers.signals ? 'All three beacons are alight. The last thirty refugees made it across.' : `${ch.title} — ${ch.subtitle}`;
+    document.getElementById('windesc').textContent = local ? outcomes[ch.id] : this.engineers.hunt ? 'Pip and Elsa are home. The western road is open again.' : this.engineers.dispatch?.bellMode ? 'Eight towers still sing on the hill. A hundred voices answer from the ninth.' : this.engineers.dispatch?.railMode ? 'The train is through the pass. There is still one seat left by the window.' : this.engineers.dispatch ? 'The Oriel reached the pass. Every letter made it home.' : this.engineers.winches ? 'The iron seal is in place. Veya still has thirty names on her list.' : this.chapterIdx===0 ? 'A timber barricade buys the city one night. Three couriers are missing in the market.' : this.engineers.batteries ? 'Three taps from the bakery. Garran’s shift is over. '+this.engineers.batteries.status : this.engineers.rescue ? 'All three couriers are back at HQ. Their list gives the rescue team a place to start.' : this.engineers.signals ? 'All three beacons are alight. The last thirty refugees made it across.' : `${ch.title} — ${ch.subtitle}`;
     document.getElementById('winreward').textContent = firstClear ? (local ? 'HADIAH BARU · ' : 'REWARD UNLOCKED · ')+chapter(ch,this.prefs.language).unlockReward.label : '';
     document.getElementById('nextch').classList.toggle('hidden', !next);
     document.getElementById('nextch').textContent = next ? (local ? 'LANJUT · BAB ' : 'NEXT: CH. ')+next.num+' '+chapter(next,this.prefs.language).title.toUpperCase() : '';
@@ -1656,7 +1672,7 @@ class Game {
     document.getElementById('winrank').textContent = rank;
     document.getElementById('winstats').innerHTML = this.statsHTML();
     this.hud.show(false);
-    if((this.engineers.dispatch || this.engineers.hunt || this.engineers.rescue) && this.prefs.introCutscene){
+    if((this.engineers.dispatch || this.engineers.hunt || this.engineers.rescue || this.engineers.batteries) && this.prefs.introCutscene){
       this.story.startPost(true);
     } else if(this.engineers.signals && this.prefs.introCutscene){
       this.story.startCrossing();
@@ -1875,7 +1891,7 @@ class Game {
         const before = this.titans.length;
         if (playing) this.updateSpawns(dt, alive);
         // updateSpawns can dequeue the last reinforcement on this same tick.
-        const waveDone = !this.engineers.hunt?.pending && !this.engineers.dispatch?.pending && !this.engineers.signals?.pending && !this.engineers.rescue?.pending && alive === 0 && this.spawnQueue.length === 0 && this.titans.length === before;
+        const waveDone = !this.engineers.batteries?.salvo.pending && !this.engineers.hunt?.pending && !this.engineers.dispatch?.pending && !this.engineers.signals?.pending && !this.engineers.rescue?.pending && alive === 0 && this.spawnQueue.length === 0 && this.titans.length === before;
         if (waveDone && !this._waveDone && this.wave > 0 && !this.player.dead && waves) this.onWaveCleared();
         this._waveDone = waveDone;
         if (!this.story.school) {
@@ -1906,13 +1922,12 @@ class Game {
       if (this.started) {
         this.engineers.dispatch?.before(dt);
         this.player.updateSpears(dt);
-        if (!this.cannon.mounted) this.player.update(dt);
-        else {
-          this.player.updateVitals(dt);
-          this.player.animate(dt);
-        }
+        const seated=!!this.cannon.mounted;
+        if (!seated) this.player.update(dt);
+        else this.player.updateVitals(dt);
         if (!this.story.school) {
           this.cannon.update(dt);
+          if(seated)this.player.animate(dt);
           this.engineers.update(dt, rdt);
           this.squad.update(dt);
         }
@@ -1949,6 +1964,7 @@ class Game {
       this.cam.pitch = 0.06 + Math.sin(this.elapsed * 0.14) * 0.05;
     }
     this.cam.update(dt, rdt);
+    if(this.started && !this.story.active) this.engineers.batteries?.decks.illuminate(this);
     this.world.followShadow(this.story.active ? this.cam.camera.position : this.player.pos);
 
     let near = 999;

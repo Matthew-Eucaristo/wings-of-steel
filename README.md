@@ -47,6 +47,15 @@ In **Canopy of Giants** or a forest sortie, take off through any of the four gap
 
 ![Lanterns and a gas station high above the forest floor](docs/kanopi.jpg)
 
+## The night bell
+
+Chapter IV opens beside the west gun. Walk within 6.2 m and press **B** or **R3**. Aim with the mouse or right stick and hold **RMB** or **LT** to zoom.
+
+- The diamond shows where the shell will land. For a red incoming round, aim at the hollow lead ring. Fire with **LMB** or **X** when the ring turns blue. The other crew can use your cover fire too.
+- Press **Space** or **A** within 0.68 s of firing to ride the recoil into the air and gain up to 15 gas. Use **B** or **R3** for a normal dismount.
+- While airborne, aim a hook at the blue mast lamps. Sever a throwing arm during the wind-up, slash a red shell back towards its owner or burst a spear near it. A wall can absorb either round.
+- Stay within 10 m to help the crew repair an intact emplacement. Protect at least one gun until the Forge Sentinel falls.
+
 ## Controller flight
 
 Click the page once to enable sound, then press a controller button. On a standard Xbox-style layout use **LS or D-pad** to move, **A** to confirm, **B** to go back, and **LB / RB** to change tabs. Choose a chapter with up or down. Press **Menu** to deploy from the briefing. Arrow keys, Tab, Enter and Esc also work.

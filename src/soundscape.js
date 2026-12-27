@@ -45,6 +45,12 @@ export class Soundscape {
     this.forestLoading = true;
     this.load('redwood').catch(() => console.warn('Unavailable game audio: redwood'));
   }
+  bastion() {
+    if (this.bastionLoading) return;
+    this.bastionLoading = true;
+    for (const id of ['garrison', 'foundry', 'knocks'])
+      this.load(id).catch(() => console.warn('Unavailable game audio:', id));
+  }
   couriers() {
     if (this.courierLoading) return;
     this.courierLoading = true;
@@ -139,7 +145,7 @@ export class Soundscape {
       this.motor = { s, gain: gain.gain, pan: pan.pan };
       return;
     }
-    if (!['rain', 'redwood', 'venery', 'eaves', 'wind', 'score', 'vigil', 'market', 'viaduct', 'pursuit', 'carillon'].includes(id)) {
+    if (!['rain', 'redwood', 'venery', 'eaves', 'foundry', 'wind', 'score', 'vigil', 'market', 'viaduct', 'pursuit', 'carillon'].includes(id)) {
       this.buffers.set(id, buffer);
       this.resumeVoice(id);
       return;
@@ -262,7 +268,13 @@ export class Soundscape {
       this.startEncounter('eaves');
       this.rooftops = team.sortie;
     }
-    const combat = !saving && !tracking && !chase && !carillon && encounterMix(g, active) && bed.has('vigil');
+    const line = g.engineers.batteries;
+    const siege = line && (active || g.story.active) && !g.player.dead && !g.won && bed.has('foundry');
+    if (siege && this.garrison !== line.watch) {
+      this.startEncounter('foundry');
+      this.garrison = line.watch;
+    }
+    const combat = !siege && !saving && !tracking && !chase && !carillon && encounterMix(g, active) && bed.has('vigil');
     if (combat !== this.combat) {
       this.combat = combat;
       if (combat) this.startEncounter();
@@ -278,7 +290,9 @@ export class Soundscape {
     bed.get('venery')?.setTargetAtTime(chaseVolume * music, t, .26);
     const rescueGain = saving ? (g.story.active ? .85 : team.carrying ? 1.44 : 1.16) : 0;
     bed.get('eaves')?.setTargetAtTime(rescueGain * music, t, .3);
-    bed.get('score')?.setTargetAtTime(combat || saving || chase || carillon || tracking ? 0 : music, t, 0.22);
+    const guns = siege ? (g.story.active ? .91 : line.incoming ? 1.45 : 1.24) : 0;
+    bed.get('foundry')?.setTargetAtTime(guns * music, t, .26);
+    bed.get('score')?.setTargetAtTime(combat || siege || saving || chase || carillon || tracking ? 0 : music, t, 0.22);
     bed.get('vigil')?.setTargetAtTime(combat ? music : 0, t, 0.22);
     bed.get('market')?.setTargetAtTime(city * amb * 1.38, t, 0.56);
     if (this.linePan) {

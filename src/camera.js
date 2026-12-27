@@ -143,9 +143,11 @@ export class CameraRig {
       pivot.y+=1.26;
       const recoil=steady?0:post.recoil*.19;
       cam.position.copy(pivot).addScaledVector(this.forward,fp ? -1.64-recoil : -4.93);
+      // Keep the eye clear of the deck even at maximum counter-fire elevation.
       cam.position.y+=fp?.67:1.73;
+      cam.position.y=Math.max(cam.position.y,pivot.y+(fp?.085:.43));
       if(!fp)cam.position.addScaledVector(this.right,1.25);
-      cam.lookAt(_t.copy(pivot).addScaledVector(this.forward,fp?30:25));
+      cam.lookAt(_t.copy(pivot).addScaledVector(this.forward,25));
       this.roll=this.fpKick=this.fpRoll=this.execT=0;
     } else if (fp) {
       this.updateFP(cam, rdt);

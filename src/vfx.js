@@ -170,7 +170,7 @@ export class VFX {
   illuminate(p,size,col) {
     if(!this.game.prefs.quality || this.game.prefs.comfort)return;
     const brightness=Math.min(69,size*size*2.85);
-    if(this.light.intensity > brightness)return;
+    if(this.flareTime>0 && this.light.intensity > brightness)return;
     this.light.color.set(col);
     this.light.position.copy(p);
     this.light.distance=Math.min(19,6+size*2.1);

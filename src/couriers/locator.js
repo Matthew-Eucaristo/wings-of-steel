@@ -21,5 +21,5 @@ export function locator(size) {
   );
   beacon.position.y = 12.5;
   marker.add(outline, spike, beacon);
-  return { marker, outline, spike };
+  return { marker, outline, spike, beacon };
 }

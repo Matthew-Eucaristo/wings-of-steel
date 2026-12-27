@@ -193,7 +193,7 @@ function pages() {
   });
 }
 
-function lantern() {
+export function lantern() {
   const lamp = new T.Group(),
     frame = new Masonry();
   const iron = 0x2c241f,

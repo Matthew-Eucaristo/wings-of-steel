@@ -339,8 +339,9 @@ export class Player {
     }
 
     const rescue = g.engineers?.rescue;
-    if (rescue && this.hookMode === 'auto' && !this.lock && this.mantleCD <= 0) {
-      const mast = rescue.lamps.find(rescue, this.pos, from, cam, side, range);
+    const line=g.engineers?.batteries;
+    if ((rescue||line) && this.hookMode === 'auto' && !this.lock && this.mantleCD <= 0) {
+      const mast = line ? line.decks.find(this.pos,from,cam,side,range) : rescue.lamps.find(rescue, this.pos, from, cam, side, range);
       if (mast) {
         out.collider = mast.collider;
         out.surface = 'metal';
@@ -1882,6 +1883,7 @@ export class Player {
       else this.contact.reset();
     }
     this.model.update(dt, _v, this.quat, {
+      gun: this.game.cannon?.mounted,
       contact: this.contact,
       grounded: this.grounded && !att,
       speed: this.grounded ? Math.hypot(v.x, v.z) : this.speed,

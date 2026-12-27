@@ -1,3 +1,4 @@
+import { placeHand } from '../entities/reach.js';
 import * as T from 'three';
 import { PlayerModel } from '../playerModel.js';
 import { lines } from '../dialogue.js';
@@ -25,48 +26,7 @@ const after = [
   ['coatLine', 'THE RED COAT'],
   ['windowLamp', 'THE WINDOW LIGHT'],
 ];
-const forward = new T.Vector3(),
-  elbow = new T.Vector3(),
-  shoulder = new T.Vector3(),
-  toward = new T.Vector3(),
-  goal = new T.Vector3(),
-  below = new T.Vector3(0, -1, 0),
-  tip = new T.Vector3();
-const worldQ = new T.Quaternion(),
-  parentQ = new T.Quaternion(),
-  desired = new T.Quaternion();
-function rotate(joint, dir, weight) {
-  joint.getWorldQuaternion(worldQ);
-  joint.parent.getWorldQuaternion(parentQ).invert();
-  forward.copy(below).applyQuaternion(worldQ);
-  desired.setFromUnitVectors(forward, dir.normalize()).multiply(worldQ).premultiply(parentQ);
-  joint.quaternion.slerp(desired, weight);
-  joint.updateMatrixWorld(true);
-}
-// Bend each elbow towards its own side. Clamping the reach at both ends
-// keeps the two-link solve finite while leaning over the ledger.
-function reach(a, i, weight) {
-  const top = a.sh[i],
-    fore = a.el[i],
-    wrist = a.hand[i];
-  top.getWorldPosition(shoulder);
-  toward.subVectors(goal, shoulder);
-  const A = fore.position.length(),
-    B = wrist.position.length();
-  const d = T.MathUtils.clamp(toward.length(), Math.abs(A - B) + 0.001, A + B - 0.001);
-  toward.normalize();
-  const along = (A * A - B * B + d * d) / (2 * d);
-  elbow.set(i ? 0.72 : -0.72, -0.45, -0.76);
-  elbow
-    .addScaledVector(toward, -elbow.dot(toward))
-    .normalize()
-    .multiplyScalar(Math.sqrt(Math.max(0, A * A - along * along)))
-    .addScaledVector(toward, along);
-  rotate(top, elbow, weight);
-  fore.getWorldPosition(elbow);
-  rotate(fore, elbow.subVectors(goal, elbow), weight);
-  rotate(wrist, tip, weight);
-}
+const goal=new T.Vector3(), tip=new T.Vector3();
 
 export class LedgerScene {
   constructor(g, team) {
@@ -215,10 +175,10 @@ export class LedgerScene {
     goal.set(0.042, 0.47, -0.032);
     lamp.localToWorld(goal);
     tip.set(-0.53, -0.73, 0.36);
-    reach(a, 0, 1);
+    placeHand(a, 0, 1, goal, tip);
     goal.set(deskX + 0.225 - 0.12 * ease(t, 2.5, 7), rooftop + 1.057, deskZ - 0.142 + 0.067 * ease(t, 4, 7));
     tip.set(-0.38, -0.51, 0.87);
-    reach(a, 1, hand);
+    placeHand(a, 1, hand, goal, tip);
   }
   camera(cam, t) {
     const g = this.g,

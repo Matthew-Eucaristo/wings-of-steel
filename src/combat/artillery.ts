@@ -1,9 +1,11 @@
+import { fuse } from '../bastion/volley.ts';
 import * as THREE from 'three';
 import { GUN, predict, launch, travel, round } from './ballistics.ts';
 
 const forward = new THREE.Vector3(0, 0, 1);
 const segment = new THREE.Vector3();
 const lead = new THREE.Vector3();
+const tracer = new THREE.Vector3();
 const check = round();
 const aim = new THREE.Vector3();
 const minimum = Math.sin(GUN.minPitch);
@@ -76,7 +78,16 @@ export class Artillery {
     draw.count = 0;
     for (let j = this.active.length - 1; j >= 0; j--) {
       const r = this.active[j];
+      const rock = r.manual && g.engineers?.batteries?.salvo.active;
+      const prev = r.age;
+      if (rock) tracer.copy(r.pos);
       const hit = travel(g.world.col, r, dt);
+      if (rock && fuse(tracer, r, r.age - prev, rock)) {
+        g.explode(r.pos, 'cannon', null, r.velocity, null);
+        this.active.splice(j, 1);
+        this.pool.push(r);
+        continue;
+      }
       if (hit || r.age >= GUN.lifetime - 1e-8) {
         if (hit) {
           if (r.manual && r.impact.collider?.curfew) g.world.curfew.strike(r.pos);

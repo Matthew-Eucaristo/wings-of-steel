@@ -18,6 +18,11 @@ function workshop() {
   const band = new T.TorusGeometry(1, 0.103, 6, 22);
   for (let side = -1; side <= 1; side += 2) {
     const x = side * 0.55;
+    const grip = side * 0.32;
+    carriage.box(grip, .85,-1.455,.069,.08,.435,steel);
+    carriage.piece(rail,grip,1.036,-1.67,.024,.415,.024,bronze);
+    carriage.piece(rail,grip,1.158,-1.67,.034,.149,.034,wood);
+    carriage.piece(stud,grip,1.245,-1.67,.035,.027,.035,bronze);
     carriage.box(x, 0.44, -0.1, 0.22, 0.39, 2.65, wood);
     carriage.box(x, 0.89, -0.12, 0.21, 0.54, 1.65, oak);
     carriage.box(x, 1.15, -0.12, 0.24, 0.16, 1.12, iron);

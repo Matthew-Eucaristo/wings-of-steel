@@ -183,7 +183,10 @@ export class Engineers {
       this.line.sync(0);
     }
     this.batteries=mode==='batteries'?this.line:null;
-    if(this.line)this.line.group.visible=!!this.batteries;
+    if(this.line){
+      this.line.group.visible=!!this.batteries;
+      this.line.decks.mount(!!this.batteries);
+    }
     if(mode==='signals'){
       this.towers ??= new SignalTowers(this.group);
       this.towers.reset();
@@ -209,7 +212,7 @@ export class Engineers {
     this.wagon.visible = mode === 'campaign';
     this.wagon.position.copy(this.convoyPos);
     for (const c of this.cannons) {
-      c.yaw = c.root.rotation.y = 0;
+      c.yaw = c.root.rotation.y = this.batteries ? Math.sign(c.pos.x)*2.48:0;
       c.recoil = c.tube.position.z = c.barrel.rotation.x = 0;
       c.root.visible = (!this.batteries || c.pos.z>300) && mode !== 'training' && mode !== 'network' && !['aqueduct','airyard','spire'].includes(this.game.arena);
       c.scanIn=0; c.tracking=null;

@@ -13,6 +13,7 @@ import { CITY, sector, inSector } from './field.js';
 import { WALL_R, GAP_HALF } from './world.js';
 import { formatKey } from './util.js';
 import { ui, hudText } from './locale/interface.js';
+import { siegeHud } from './bastion/sight.js';
 import { BOSS_HIT_CAP } from './titan.js';
 
 const $ = (id) => document.getElementById(id);
@@ -26,6 +27,8 @@ export class HUD {
     this.el = {
       hud: $('hud'),
       cross: $('cross'),
+      watch:$('watch'),wire:$('watch-strip'),signal:$('watch-strip').firstElementChild,watchBar:$('watch-strip').lastElementChild,
+      guidance:$('watch-lead'),coal:$('watch-coal'),
       sight: $('sight'), impact: $('impact'), shellInfo: $('impact').querySelector('span'),
       range: $('range'),
       pinpoint: $('pinpoint'),
@@ -320,6 +323,7 @@ export class HUD {
     let closest = null, seconds = Infinity;
     if (!p.dead) {
       for (const b of g.boulders) {
+        if (g.cannon.mounted && (b.siege || g.engineers.batteries?.salvo.pending)) continue;
         const eta = approach(b,p);
         if (eta < seconds) { seconds = eta; closest = b; }
       }
@@ -351,7 +355,7 @@ export class HUD {
     const label = parry ? g.input.usingPad?'PARRY  ·  X':'PARRY  ·  LMB' : !facing ? 'BOULDER  ·  TURN' :
       ready ? 'BOULDER  ·  GET READY' : 'BOULDER  ·  DODGE';
     el.classList.toggle('open', parry);
-    this.setText(el.firstElementChild,'incoming',closest.source?.bell?label.replace('BOULDER','SHELL'):label);
+    this.setText(el.firstElementChild,'incoming',closest.source?.bell||closest.siege?label.replace('BOULDER','SHELL'):label);
     el.lastElementChild.style.transform = 'scaleX('+Math.max(.025,Math.min(1,seconds))+')';
   }
 
@@ -362,6 +366,7 @@ export class HUD {
     if (!p.dead) {
       for (let i = 0; i < g.titans.length; i++) {
         const t = g.titans[i];
+        if(g.engineers.batteries?.salvo.giant===t)continue;
         const th = t.threatInfo();
         if (!th) continue;
         const d = t.root.position.distanceTo(p.pos);
@@ -687,7 +692,7 @@ export class HUD {
     for (let i = 0; i < g.boulders.length; i++) {
       const b = g.boulders[i];
       const [sx, sy] = toR(b.m.position.x, b.m.position.z);
-      ctx.fillStyle = b.returned?'#54efff':b.source?.bell?'#ff4721':'#ffb347';
+      ctx.fillStyle = b.returned?'#54efff':b.siege||b.source?.bell?'#ff4721':'#ffb347';
       ctx.save();
       ctx.translate(sx, sy);
       ctx.rotate(g.elapsed * 4);
@@ -774,10 +779,14 @@ export class HUD {
     const mountedCannon = !activeShot && !!g.cannon?.mounted;
     e.spearMini.classList.toggle('active', activeShot);
     e.spearMini.classList.toggle('hidden',!!eng?.trial?.bladesOnly || !!g.story.school);
+    e.spearAlert.classList.toggle('cannon',nearCannon||mountedCannon);
     e.spearAlert.classList.toggle('hidden', !activeShot && !nearCannon && !mountedCannon);
     if (activeShot) {
       this.setText(e.spearKeyAlert, 'spkey', buttonName(g,'spear'));
       this.setText(e.spearhint, 'sphint', shot.fuse > 0 ? `DETONATE  ·  ${shot.fuse.toFixed(2)}s` : 'AIRBURST  ·  DETONATE');
+    } else if (mountedCannon && g.cannon.spring.remaining > 0) {
+      this.setText(e.spearKeyAlert,'spkey', buttonName(g,'reel'));
+      this.setText(e.spearhint,'sphint',(g.prefs.language==='id'?'LONTARKAN DIRI':'RECOIL LAUNCH') + '  ·  ' + g.cannon.spring.remaining.toFixed(1)+'s');
     } else if (mountedCannon) {
       this.setText(e.spearKeyAlert, 'spkey', buttonName(g,'interact'));
       this.setText(e.spearhint, 'sphint', g.cannon.reloadT > 0 ? `RELOADING CANNON (${g.cannon.reloadT.toFixed(1)}s)` : g.input.usingPad ?
@@ -954,6 +963,9 @@ export class HUD {
       e.impact.style.top=(valid?marker.y:innerHeight*.5+34)+'px';
       this.setText(e.shellInfo,'shellInfo',valid ? Math.round(trajectory.distance)+' m   ·   '+trajectory.age.toFixed(2)+' s' : 'OUT OF RANGE');
     }
+    const salvo = g.engineers.batteries?.salvo;
+    e.sight.classList.toggle('guide',!!(mountedCannon&&salvo?.active&&salvo.time>0&&salvo.clear));
+    siegeHud(this);
     const aim = p.aim;
     const manual = p.precision && !mountedCannon && !p.dead;
     const part = manual ? aim?.collider : p.nearPart;

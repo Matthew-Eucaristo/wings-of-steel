@@ -453,7 +453,7 @@ export class Titan {
     const lure = g.world.curfew?.listeners.get(this);
     const rushing = g.engineers?.hunt?.runner(this);
     const rushPoint = rushing && g.engineers.hunt.path.steer(pos);
-    const chasePos = rushPoint || lure || convoyPos || p.pos;
+    const chasePos = g.engineers?.batteries?.salvo.aimAt(this) || rushPoint || lure || convoyPos || p.pos;
     const chasingPlayer = chasePos === p.pos;
     const toT = _v2.subVectors(chasePos, pos);
     const distH = Math.hypot(toT.x, toT.z);
@@ -629,7 +629,7 @@ export class Titan {
         if (!this.didStrike && this.armCut[1] <= 1.2) {
           this.didStrike = true;
           const launchPt = this.handPos(1, this._hand);
-          g.spawnBoulder?.(launchPt, chasePos, 1.05 * s, this);
+          if (!g.engineers?.batteries?.salvo.throw(this, launchPt)) g.spawnBoulder?.(launchPt, chasePos, 1.05 * s, this);
           g.audio.boulderThrow(launchPt);
         }
       }

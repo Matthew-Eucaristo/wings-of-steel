@@ -88,6 +88,16 @@ Dua jalur tanah bertemu di bawah pos. Tekukannya membantu saat memburu target ya
 
 ![Tabung gas dan peti perbekalan diterangi lentera dek](kanopi.jpg)
 
+### Menahan gempuran di Gerbang Selatan
+
+Bab IV dimulai di samping meriam barat. Untuk menamatkannya, kalahkan Penjaga Tempa dan pertahankan sedikitnya satu meriam.
+
+1. Tekan **B** atau **R3** dalam jarak 6,2 m. Gerakkan mouse atau stik kanan. Tahan **klik kanan** atau **LT** untuk memperbesar bidikan.
+2. Wajik menunjukkan perkiraan titik tumbukan. Jika peluru merah meluncur ke salah satu menara, ikuti arah panah. Posisikan garis bidik di tengah cincin emas. Saat cincin membiru, tekan **klik kiri** atau **X**. Tembakanmu juga bisa melindungi menara di seberang.
+3. Tekan **Spasi** atau **A** dalam 0,68 detik setelah menembak untuk melontarkan diri ke arah laras. Kamu juga mendapat hingga 15 gas. Untuk turun biasa, tekan **B** atau **R3**.
+4. Di udara, bidik lentera biru untuk kembali ke menara. Kamu juga bisa menebas lengan pelempar sebelum proyektil lepas, menangkisnya dengan pedang sambil menghadap pelempar, atau meledakkan Tombak Petir di dekatnya.
+5. Bertahan dalam jarak 10 m dari meriam yang rusak agar regu bisa memperbaikinya. Rebut kembali menara sebelum kondisinya mencapai nol. Meriam yang hancur tak bisa diperbaiki.
+
 ### Mengawal kereta
 
 1. Mulai dari atap gerbong. Kalahkan pengejar di sisi kanan. Tekan **B** saat di udara untuk kembali ke kereta. Tekan lagi untuk melepaskan kabel penyelamat.

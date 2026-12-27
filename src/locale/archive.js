@@ -33,7 +33,7 @@ export const chapters = {
   },
   ch4: {
     title: 'Benteng Terkepung',
-    subtitle: 'Pertahankan satu dari dua baterai meriam dari Penjaga Tempa.',
+    subtitle: 'Kalahkan Penjaga Tempa dan pertahankan satu meriam.',
     reward: 'Paduan Emas Surya',
     loreTitle: 'Lentera di Sepanjang Celah',
     loreDate: '15 Musim Gugur, 21.30',
@@ -125,7 +125,7 @@ export const outcomes = {
   ch1: 'Barikade kayu memberi kota ini waktu satu malam. Tiga kurir hilang di pasar.',
   ch2: 'Ketiga kurir sudah tiba di markas. Daftar nama mereka menjadi petunjuk bagi tim penyelamat.',
   ch3: 'Pip dan Elsa sudah pulang. Jalan di sepanjang tembok barat kembali aman.',
-  ch4: 'Jalan sudah aman. Paling tidak satu baterai meriam masih bertahan.',
+  ch4: 'Jalan selatan aman. Tiga ketukan dari toko roti menandai akhir giliran jaga Garran.',
   ch5: 'Segel besi terpasang. Masih ada tiga puluh nama di daftar Veya.',
   ch6: 'Ketiga suar menyala. Tiga puluh pengungsi terakhir berhasil menyeberang.',
   ch9: 'Delapan menara masih berdentang di bukit. Dari menara kesembilan, seratus suara menyahut.',
@@ -159,7 +159,7 @@ export const tactics = {
   airship: (k) =>
     `Potong sayap lawan saat garis merah muncul. Tekan ${k('interact')} di udara terbuka untuk kembali ke geladak.`,
   batteries: (k) =>
-    `Mendarat di dekat meriam yang rusak untuk memperbaikinya. Tekan ${k('interact')} untuk membidik. Tebas kaki raksasa untuk menghentikannya.`,
+    `Tekan ${k('interact')} di dekat meriam. Tembak saat cincin biru, lalu tekan ${k('reel')} untuk melesat. Dekati meriam untuk memperbaikinya.`,
   district: (k) =>
     `Jatuhkan raksasa sebelum mereka merusak rumah. Tandai yang terbesar dengan ${k('command')} untuk meminta bantuan artileri.`,
 };

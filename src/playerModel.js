@@ -1,3 +1,4 @@
+import { manGun } from './bastion/operator.js';
 import { fitAccessories } from './entities/accessories.js';
 import { StrikeIK } from './combat/contact.ts';
 import { assembleUniform, recolorUniform, ridingBoot, ridingCoat, sleeve } from './entities/tailor.js';
@@ -640,7 +641,8 @@ export class PlayerModel {
       this.kn[1].rotation.x=1.36;
     }
     r.updateMatrixWorld(true);
-    if (st.contact?.weight && !st.fp) this.cutIK.solve(this,st.contact);
+    if(st.gun)manGun(this,st.gun,st.pitch);
+    else if (st.contact?.weight && !st.fp) this.cutIK.solve(this,st.contact);
     if (st.camera && this.lightweight) {
       adjustDetail(this, this.pelvis, st.camera, st.quality, 1.8, 6.5, !!st.pistols || st.fp);
     }
