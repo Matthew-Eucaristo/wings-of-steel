@@ -387,6 +387,13 @@ export class HUD {
         let x = _v.x, y = _v.y;
         if (behind) { x = -x; y = -y; }
         if (!behind && Math.abs(x) < 0.88 && Math.abs(y) < 0.82) {
+          // The intake effect and boss bar already describe the active
+          // call. Retain the offscreen arrow and keep the eyes clear.
+          const crown = g.engineers.winches?.race?.crown;
+          if (th.kind === 'call' && crown?.cast?.caster === t && crown.root.visible) {
+            n--;
+            continue;
+          }
           el.className = 'th' + (hot ? ' hot' : '');
           el.style.left = (x * 0.5 + 0.5) * innerWidth + 'px';
           el.style.top = (-y * 0.5 + 0.5) * innerHeight + 'px';
@@ -410,7 +417,8 @@ export class HUD {
   updateObjective() {
     const g = this.game, eng = g.engineers, e = this.el, p = g.player;
     const beacon = eng.signals?.goal;
-    const op=eng.dispatch||eng.hunt||eng.rescue || eng.batteries || eng.winches;
+    const race=eng.winches?.race;
+    const op=race?.marked?race:eng.dispatch||eng.hunt||eng.rescue || eng.batteries || eng.winches;
     const lesson = g.story.school;
     const gate = lesson ? lesson.guide : (!eng.trial?.bladesOnly && eng.trial?.goal) || beacon || op?.goal;
     const show = (eng.activeConvoy || !!gate) && !p.dead;
@@ -427,20 +435,24 @@ export class HUD {
     let sx = ((x / k) * 0.5 + 0.5) * innerWidth;
     const sy = Math.min(innerHeight - 108, Math.max(96, (-(y / k) * 0.5 + 0.5) * innerHeight));
     if (sy > innerHeight - 150 && Math.abs(sx - innerWidth / 2) < 250) sx = innerWidth / 2 + (sx < innerWidth / 2 ? -250 : 250);
-    e.objm.style.left = sx + 'px';
-    e.objm.style.top = (gate ? Math.max(96,sy - 36) : sy) + 'px';
+    // Keep longer prompts for winches and rescue cables fully readable
+    // when the target projects onto a screen edge during a swing.
+    const hint = eng.rescue?.cue(g) || race?.wheelHint(g);
+    const gutter = Math.min(innerWidth*.29, hint ? 141 : 92);
+    e.objm.style.left = Math.min(innerWidth-gutter,Math.max(gutter,sx)) + 'px';
+    e.objm.style.top = (gate ? Math.max(96,sy - (race?.marked ? 92 : 36)) : sy) + 'px';
     e.objm.classList.toggle('alert', !!(eng.pinned||eng.batteries?.priority?.danger));
     const id = g.prefs.language==='id';
     const origin = lesson ? (id?'SASARAN ':'TARGET ') :
+      race?.marked ? (id?'GAPURA ':'GATE ')+(race.pilot.index+1)+' · ' :
       op?.goal ? ui(g,op.name).toUpperCase()+' · ' :
       beacon ? (id?'SUAR '+ui(g,eng.signals.name).toUpperCase():eng.signals.name.toUpperCase()+' LIGHT')+' · ' :
       gate ? eng.ringsCleared===0 ? (id?'MULAI ':'START ') : (id?'GERBANG ':'GATE ')+(eng.ringsCleared+1)+' · ' :
       eng.pinned ? (id?'KONVOI TERKEPUNG ':'CONVOY PINNED ') : (id?'KONVOI ':'CONVOY ');
     this.setText(e.objtxt,'objtxt',origin+dist+'m');
     const climbing = beacon && !p.run.target && !p.grabbedBy && (p.cand[0].eye || p.cand[1].eye || p.hooks.some(h=>h.eye));
-    const rescue = eng.rescue?.cue(g);
-    e.lineCue.classList.toggle('hidden', !climbing && !rescue);
-    if (rescue) this.setText(e.lineCue, 'towerCue', rescue);
+    e.lineCue.classList.toggle('hidden', !climbing && !hint);
+    if (hint) this.setText(e.lineCue, 'towerCue', hint);
     else if (climbing) {
       const binds=g.prefs.binds, pad=g.input.usingPad;
       const key=pad?'LT / RT':formatKey(binds.hookL)+' / '+formatKey(binds.hookR);

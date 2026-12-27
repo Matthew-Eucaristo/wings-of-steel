@@ -98,6 +98,17 @@ Bab IV dimulai di samping meriam barat. Untuk menamatkannya, kalahkan Penjaga Te
 4. Di udara, bidik lentera biru untuk kembali ke menara. Kamu juga bisa menebas lengan pelempar sebelum proyektil lepas, menangkisnya dengan pedang sambil menghadap pelempar, atau meledakkan Tombak Petir di dekatnya.
 5. Bertahan dalam jarak 10 m dari meriam yang rusak agar regu bisa memperbaikinya. Rebut kembali menara sebelum kondisinya mencapai nol. Meriam yang hancur tak bisa diperbaiki.
 
+### Menantang Dax di Jalan Selatan
+
+Di **Bab V · Segel Baja**, Dax mempertaruhkan apel terakhirnya. Balapan ini opsional. Kamu tetap bisa menamatkan misi kalau kalah atau langsung mengawal gerobak.
+
+1. Biarkan kamera menghadap gapura biru. Dengan bidikan cerdas dan pengaitan ulang otomatis, tahan **klik kanan + Spasi** atau **LT + RT + A**. Lewati gapura pertama dalam 15 detik untuk memulai pencatatan waktu.
+2. Lewati tengah keempat gapura. Kamu mendapat gas di setiap gapura. Waktu terbaik tersimpan di perangkat ini. Tekan **T** jika ingin menghentikan balapan dan memberi perintah kepada Dax.
+3. Tetap tahan kedua kait dan tarik kabel setelah gapura keempat. Begitu kerekan pertama terkunci, arahkan kamera ke roda emas lainnya. Tunggu cincin berubah hijau. Kalau terlewat, bidik salah satu roda dari depan, lalu tahan **Q + Spasi** atau **E + Spasi**.
+4. Kembali ke gerobak dan lindungi pasukan zeni. Saat lingkaran emas menyusut di kepala Sang Penguasa, tebas tengkuk, bidik matanya atau buat dia tersungkur. Jika dia sempat meraung, berlindunglah di balik tembok dan bersiap menghadapi bala bantuan.
+
+![Dax dan pemain berayun menuju gapura biru pertama di atas Halvard](gapura.jpg)
+
 ### Mengawal kereta
 
 1. Mulai dari atap gerbong. Kalahkan pengejar di sisi kanan. Tekan **B** saat di udara untuk kembali ke kereta. Tekan lagi untuk melepaskan kabel penyelamat.

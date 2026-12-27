@@ -102,6 +102,7 @@ class Hook {
     this.owner = null;
     this.house = this.winch = this.eye = null;
     this.curfew = false;
+    this.avenue = 0;
     this.len = 0;
     this.t = 0;
     this.tension = 0;
@@ -308,8 +309,19 @@ export class Player {
     const from = this.model.gearPos(side, _v2);
 
     const drive=g.engineers?.winches ?? g.engineers?.hunt ?? g.engineers?.dispatch?.signals;
+    const race=drive?.race;
+    if(race?.marked && this.hookMode==='auto' && !this.run.target && this.mantleCD<=0){
+      const span=race.arches.find(this.pos,from,cam,side,range);
+      if(span){
+        out.ok=true;
+        out.collider=span.rail;
+        out.surface='metal';
+        out.point.copy(span.contact);
+        return;
+      }
+    }
     if(drive && !drive.ready && g.story.allowWaves()){
-      const wheel=drive.acquire(from,cam.camera.position,cam.forward,g.world.col,range);
+      const wheel=race?.relay(race.transfer,from,range) ? race.transfer : drive.acquire(from,cam.camera.position,cam.forward,g.world.col,range);
       if(wheel){
         out.winch=wheel;
         out.ok=true;
@@ -517,6 +529,7 @@ export class Player {
     h.target.copy(targetPt);
     h.winch=cand.winch || pairSource?.winch || null;
     h.eye=cand.eye || null;
+    h.avenue=col?.avenue || 0;
     h.curfew = pairSource?.curfew ?? !!col?.curfew;
     h.joint = pairSource?.joint || null;
     h.owner = pairSource?.owner || lockOwn || null;
@@ -581,6 +594,7 @@ export class Player {
     h.owner = null;
     h.house = h.winch = h.eye = null;
     h.curfew = false;
+    h.avenue = 0;
     h.tension = 0;
     this.game.audio.hookRetract(h.side);
   }
@@ -820,6 +834,20 @@ export class Player {
       const h = this.slingHand;
       if (h) this.slingshot(h);
     }
+    // Alternate the winding hands over a span. Keep the supporting
+    // cable until the far hand has launched, preserving the swing arc.
+    const race = g.engineers?.winches?.race;
+    if (dual && race?.marked && this.vel.z > 6 && g.cam.forward.z > .6 && inp.action('reel')) {
+      for (let i=0;i<2;i++) {
+        const h=this.hooks[i], c=this.cand[i];
+        if (!h.avenue || h.state!=='attached' || !c.ok || (c.collider?.avenue??0) <= h.avenue) continue;
+        h.reset();
+        this.fire(h,null,true);
+        h.cool=true;
+        h.retry=.21;
+        this.autoCycleT=.16;
+      }
+    }
     if (dual && !this.hooks[0].eye && !this.hooks[1].eye && this.speed > 7 && this.autoCycleT <= 0 && (!this.lock || this.pos.distanceTo(this.lock.nape.c) > 85)) {
       if (this.hooks[0].state === 'attached' && this.hooks[1].state === 'attached') {
         const mx = (inp.action('right') ? 1 : 0) - (inp.action('left') ? 1 : 0);
@@ -836,7 +864,10 @@ export class Player {
           if (score < worstScore) { worstScore = score; worstDist = d; worst = h; }
         }
         const lifting = mz > 0 && !mx && this.hooks.some(h => supportingAnchor(h, this.pos, g.cam.forwardFlat));
-        if (!lifting && worst && (worstScore < 0.25 || worstDist < 7)) {
+        // Do not fire past the finish rail a frame before the wing
+        // crosses it. The winding gear handles the paired release there.
+        const atFinish = race?.holdFinish(worst?.avenue,this.pos.z) && this.vel.z>12 && inp.action('reel');
+        if (!atFinish && !lifting && worst && (worstScore < 0.25 || worstDist < 7)) {
           worst.reset();
           this.fire(worst, null, true);
           worst.cool = true;
@@ -1177,7 +1208,8 @@ export class Player {
     const run = this.run;
     const orbit = control && run.target && this.hooks[run.hook].state === 'attached' &&
       this.execLungeT <= 0 && this.gas > 0 && this.gasReload <= 0;
-    const gasHeld = control && inp.action('boost');
+    const lane = g.engineers?.winches?.race;
+    const gasHeld = control && inp.action('boost') && !(lane?.kick > .23);
     const gasPressed = control && first && inp.actionPressed('boost');
     let gasUse = 0;
     this.gasOn = false;
@@ -1211,7 +1243,10 @@ export class Player {
 
     const attCount = this.attachedCount;
     const lockDist = this.lock?.alive ? this.pos.distanceTo(this.lock.nape.c) : Infinity;
-    const combatBoost = gasHeld && lockDist < 90 && mz >= 0;
+    const relay = lane && (lane.marked || lane.transfer) && control && reel && !orbit && !turn && drive>=0 && !this.braking &&
+      this.hookMode==='auto' && g.prefs.autoCycle!==false && (lane.transfer || this.hooks[0].avenue && this.hooks[1].avenue) &&
+      !this.hooks[0].path.count && !this.hooks[1].path.count;
+    const combatBoost = gasHeld && !relay && lockDist < 90 && mz >= 0;
     const gravityScale = this.execLungeT > 0 ? 0.14 : attCount ? 0.62 : (gasHeld && this.gas > 0 && v.length() > 14 ? 0.84 : 1.0);
     v.y -= TUNE.gravity * gravityScale * dt;
     this.coyoteT = this.grounded ? 0.15 : Math.max(0, this.coyoteT - dt);
@@ -1290,7 +1325,7 @@ export class Player {
       if (v.y < 0) v.y += Math.min(-v.y, rate * 0.45);
       else v.y = Math.max(0, v.y - rate);
       gasUse += 4.5 * dt; this.gasOn = true;
-    } else if (gasHeld && this.gas > 0 && !this.grounded && !attCount && reel) {
+    } else if (gasHeld && this.gas > 0 && !this.grounded && !attCount && reel && !relay) {
       _v.copy(_wish).multiplyScalar(0.42); _v.y = -1; _v.normalize();
       const curSpd = v.length();
       const targetSpd = Math.min(TUNE.boostCap * this.classDef.speed, curSpd + (curSpd * 0.5 + 14) * thrustMult * dt);
@@ -1467,6 +1502,7 @@ export class Player {
       if (dist < 2.2 && !this.grounded && h.owner == null) h.len = Math.max(h.len, 2.0+tail);
     }
 
+    if (relay && !this.grounded && !this.braking) lane.guide(dt,p,v,cam.forward);
     if (g.mode === 'training') gasUse *= 0.25;
     else if (g.mode === 'campaign') gasUse *= g.campaignRules?.gas ?? 1;
     this.gas = Math.max(0, this.gas - gasUse * this.mods.gasSaver * gasFactor(this.injuries));

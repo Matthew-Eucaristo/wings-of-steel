@@ -475,11 +475,15 @@ export class Squad {
         if (m.slashT > 1) m.slashT = -1;
       }
 
-      const tgt = this.pickTargetFor(m);
-      m.target = tgt;
       const goal = _goal;
+      const race = g.engineers?.winches?.race;
+      const sprint = m.idx === 2 && race?.racingMate && race.rival(goal);
+      const tgt = sprint ? null : this.pickTargetFor(m);
+      m.target = tgt;
       let part;
-      if (tgt) {
+      if (sprint) {
+        m.status = 'RACING';
+      } else if (tgt) {
         part = pickOpening(m, tgt, p, this.focusTarget === tgt);
         if (part === 'grip') m.attackCD = Math.min(m.attackCD, 0.15);
         if (part === 'arm' && m.attackCD <= 0.6 && m.pos.distanceToSquared(tgt.nape.c) < 900)
@@ -510,7 +514,7 @@ export class Squad {
       const limit =
         part === 'grip' ? 46 : tgt && this.focusTarget === tgt ? 37 : tgt ? 30 : this.rallyT > 0 ? 42 : 35;
       const col = g.world.col;
-      m.flight.advance(col, m, goal, tgt, limit, dt);
+      m.flight.advance(col, m, goal, tgt, sprint ? race.speed : limit, dt);
       if (tgt) {
         windUp(m, tgt, part);
         if (m.attackCD <= 0 && canConnect(col, m, tgt, part)) {

@@ -169,11 +169,13 @@ export class Windlasses extends GateDrive {
     const p = game.player;
     const event = this.advance(dt, p.hooks, game.input.action('reel'));
     this.pose(game.elapsed);
+    this.race?.update(dt);
     if (event) {
       for (const h of p.hooks) if (h.winch === event) p.release(h);
       p.vel.y = Math.max(8, p.vel.y);
       p.gas = Math.min(100, p.gas + 38);
       game.audio.samples?.play('bell', event.point, 0.94);
+      this.race?.switchWheel(event);
       game.vfx.impactRing(event.point, lift, 7, 0x80fff2, 0.43);
       game.vfx.sparks(event.point, 31);
       game.hud.radio(
@@ -191,6 +193,7 @@ export class Windlasses extends GateDrive {
     this.prompt(game);
   }
   prompt(game) {
+    if(this.race?.prompt(game))return;
     const next = game.prefs.language==='id' ? winchText(this,formatKey(game.prefs.binds.reel)) : this.link
       ? 'Hold ' + formatKey(game.prefs.binds.reel) + ' to pull · ' + Math.floor(100 * this.link.travel) + '%'
       : this.ready

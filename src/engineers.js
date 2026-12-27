@@ -5,6 +5,7 @@ import { Dispatch } from './air/dispatch.js';
 import { Pacer } from './entities/pacer.js';
 import { CrownDuel } from './crownDuel.js';
 import { NapeRun } from './napeRun.js';
+import { Challenge } from './avenue/challenge.js';
 import { Windlasses } from './winches.js';
 import { artillery } from './entities/ordnance.js';
 import { batteryAim, canEngage } from './combat/artillery.ts';
@@ -163,11 +164,15 @@ export class Engineers {
     if (this.lookouts) this.lookouts.group.visible = false;
     if(permanent){
       this.drive??=new Windlasses(this.group);
+      this.drive.race??=new Challenge(this.game,this.drive);
       this.drive.reset();
       this.drive.pose(0);
     }
     this.winches=permanent?this.drive:null;
-    if(this.drive)this.drive.group.visible=permanent;
+    if(this.drive){
+      this.drive.group.visible=permanent;
+      this.drive.race.prepare(permanent);
+    }
     if(mode==='rescue') {
       this.runners??=new RescueTeam(this.game.world,this.group);
       this.runners.reset();

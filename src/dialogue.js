@@ -343,6 +343,54 @@ const ledger = {
   coatLine: [77.17, 81.83, 'My sister borrowed my red coat this morning.', 'Adikku meminjam mantel merahku tadi pagi.'],
   windowLamp: [82.25, 84.55, 'I’ll leave the light on.', 'Akan kubiarkan lampunya menyala.'],
 };
+const apple = {
+  spool: [0.39, 2.66, 'See these little cuts in the brass?', 'Lihat goresan kecil di kuningan ini?'],
+  tally: [
+    3.11,
+    7.03,
+    'My sister kept score every time we raced.',
+    'Adikku selalu mencatat hasil balapan kami.',
+  ],
+  tallyLoss: [7.48, 10.99, 'Every single one of those is a loss.', 'Tiap goresan itu tandanya aku kalah.'],
+  dare: [11.44, 14.74, 'Blue gates. Straight down the avenue.', 'Gapura biru. Lurus menyusuri jalan utama.'],
+  stake: [
+    15.19,
+    18.92,
+    'First one to the wall gets my last apple.',
+    'Yang pertama sampai tembok dapat apel terakhirku.',
+  ],
+  offMark: [19.76, 21.93, 'On your left!', 'Aku di kirimu!'],
+  upGate: [
+    22.38,
+    25.92,
+    "Next one's high! Hook the brass rail!",
+    'Berikutnya di atas! Kaitkan kabel ke palang kuningan!',
+  ],
+  gateWon: [26.37, 29.66, 'You beat me! Fair and square.', 'Kau menang! Aku mengaku kalah.'],
+  gateLost: [30.11, 33.57, 'I won! I actually won!', 'Aku menang! Benar-benar menang!'],
+  shortRide: [34.02, 37.01, 'Both winches, above the gate!', 'Kedua kerekan, di atas gerbang!'],
+  gateHalf: [37.46, 41.35, "That's one! Swing across for the other!", 'Satu beres! Ayunkan badan ke seberang!'],
+  gateUp: [41.8, 45.88, 'Wheels locked! Raise the iron!', 'Kerekan terkunci! Angkat segelnya!'],
+  kingAwake: [
+    46.33,
+    50.84,
+    "That's the Sovereign! Don't let him call for help!",
+    'Itu Sang Penguasa! Cegah dia memanggil bala bantuan!',
+  ],
+  kingCall: [51.29, 53.83, 'Strike his eyes! Now!', 'Serang matanya! Sekarang!'],
+  kingFail: [54.28, 56.94, 'You cut him off. Good work.', 'Kau menghentikannya. Bagus.'],
+  gateRush: [57.39, 61.11, "The wagon's pinned! Clear the road!", 'Gerobak terkepung! Buka jalan!'],
+  fruit: [61.95, 65.04, 'Here. Half each.', 'Nih. Kita bagi dua.'],
+  noTally: [65.49, 67.66, 'My sister could have beaten us both.', 'Adikku pasti bisa mengalahkan kita berdua.'],
+  goEast: [68.11, 72, "She's out there somewhere, by the aqueduct.", 'Dia ada di luar sana, dekat akuaduk.'],
+  nextMark: [
+    72.45,
+    74.74,
+    "Think I'll let her make the next mark.",
+    'Biar dia yang menggoreskan tanda berikutnya.',
+  ],
+};
+
 const garrison = {
   watchW: [0.39, 3.7, 'I rang that night bell for forty years.', 'Empat puluh tahun aku membunyikan lonceng malam itu.'],
   watchE: [4.15, 8.12, 'My wife heard it all the way down at the bakery.', 'Istriku bisa mendengarnya sampai ke toko roti.'],
@@ -368,7 +416,7 @@ const garrison = {
   bakerBell: [70.56, 73.82, 'She says it’s time I came home.', 'Katanya aku harus pulang.'],
 };
 export const lines = new Map();
-for (const [track, entries] of Object.entries({ command, operations, veya, coach, airmail, express, toll, flight, lookout, ledger, garrison })) {
+for (const [track, entries] of Object.entries({ command, operations, veya, coach, airmail, express, toll, flight, lookout, ledger, garrison, apple })) {
   for (const [key, [start, end, en, id]] of Object.entries(entries)) {
     lines.set(key, { track, start, duration: end - start, en, id });
   }
@@ -387,6 +435,7 @@ export function voiceName(key, language) {
     case 'airmail':
     case 'coach':
       return 'RHEA';
+    case 'apple':
     case 'lookout':
     case 'flight':
     case 'operations':
@@ -402,6 +451,15 @@ export function voiceName(key, language) {
 }
 
 const chapters = {
+  spool: 'V  ·  SEGEL BAJA',
+  tally: 'DAX  ·  KOPRAL',
+  tallyLoss: 'CATATAN KEKALAHAN',
+  dare: 'JALAN SELATAN',
+  stake: 'SATU APEL TERAKHIR',
+  fruit: 'DI ATAS GERBANG',
+  noTally: 'PEMENANG SEJATI',
+  goEast: 'KE TIMUR',
+  nextMark: 'GORESAN BERIKUTNYA',
   watchW: 'IV  ·  BENTENG TERKEPUNG',
   watchE: 'GARRAN  ·  PENJAGA LONCENG',
   farBell: 'MUSIM DINGIN LALU',

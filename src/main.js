@@ -94,6 +94,7 @@ class Game {
       introCutscene: true,
       fieldTutorial: true,
       bestKills: 0,
+      avenueBest: 0,
       bestWave: 0,
       bestRank: '',
       appearance: { ...DEFAULT_APPEARANCE },
@@ -985,7 +986,7 @@ class Game {
     document.getElementById('dead').classList.add('hidden');
     document.getElementById('win').classList.add('hidden');
     this.hud.show(true);
-    if (!quiet) {
+    if (!quiet && !this.engineers.winches) {
       const msg = this.mode === 'endless'
         ? 'DEFENSE LIVE<br><span style="font-size:17px">Survey Corps squadron airborne!</span>'
         : `OPERATION LIVE<br><span style="font-size:17px">${chapter(STORY_CHAPTERS[this.chapterIdx],this.prefs.language).subtitle}</span>`;
@@ -1162,9 +1163,10 @@ class Game {
     const local = this.prefs.language==='id';
     document.getElementById('wave').textContent = label;
     const bossTxt = plan.boss ? ` · ${ui(this,TITAN_NAMES[plan.boss]).toUpperCase()} ${local?'TERDETEKSI!':'DETECTED!'}` : '';
-    this.hud.toast(`${label}<br><span style="font-size:17px">${this.spawnQueue.length} ${local?'raksasa mendekat':'Titans inbound'}${bossTxt}</span>`, 2.2);
+    const onCourse=this.engineers.winches?.race?.marked;
+    if (!onCourse) this.hud.toast(`${label}<br><span style="font-size:17px">${this.spawnQueue.length} ${local?'raksasa mendekat':'Titans inbound'}${bossTxt}</span>`, 2.2);
     this.audio.horn();
-    this.cam.shake(0.4);
+    if (!onCourse) this.cam.shake(0.4);
   }
 
   updateSpawns(dt, alive) {
@@ -1618,7 +1620,11 @@ class Game {
     const woods = this.engineers.hunt;
     const team = this.engineers.rescue;
     const line = this.engineers.batteries;
-    const rows = line ? [
+    const drive = this.engineers.winches;
+    const rows = drive ? [
+      ['Blue gates',s.avenue ? s.avenue.toFixed(2)+' s':'—'],['Winches',drive.count+'/2'],['Calls stopped',s.silenced || 0],
+      ['Titans',this.kills],['Squad Kills',this.squadKills],['Time',clockTime(s.time)],
+    ] : line ? [
       ['Guns held',line.posts.filter(p=>p.hp>0).length+'/2'],['Shots stopped',s.stopped||0],['Recoil launches',s.launches||0],
       ['Titans',this.kills],['Squad Kills',this.squadKills],['Time',clockTime(s.time)],
     ] : team ? [
@@ -1646,7 +1652,7 @@ class Game {
   }
 
   victory() {
-    if(!this.engineers.signals && !this.engineers.dispatch && !((this.engineers.hunt || this.engineers.rescue || this.engineers.batteries) && this.prefs.introCutscene))this.audio.dialogue.say('clear', true);
+    if(!this.engineers.signals && !this.engineers.dispatch && !((this.engineers.hunt || this.engineers.rescue || this.engineers.batteries || this.engineers.winches) && this.prefs.introCutscene))this.audio.dialogue.say('clear', true);
     this.won = true;
     showCheckpoint(this,null);
     if (this.engineers.mode === 'campaign') {
@@ -1672,7 +1678,7 @@ class Game {
     document.getElementById('winrank').textContent = rank;
     document.getElementById('winstats').innerHTML = this.statsHTML();
     this.hud.show(false);
-    if((this.engineers.dispatch || this.engineers.hunt || this.engineers.rescue || this.engineers.batteries) && this.prefs.introCutscene){
+    if((this.engineers.dispatch || this.engineers.hunt || this.engineers.rescue || this.engineers.batteries || this.engineers.winches) && this.prefs.introCutscene){
       this.story.startPost(true);
     } else if(this.engineers.signals && this.prefs.introCutscene){
       this.story.startCrossing();
@@ -1964,7 +1970,10 @@ class Game {
       this.cam.pitch = 0.06 + Math.sin(this.elapsed * 0.14) * 0.05;
     }
     this.cam.update(dt, rdt);
-    if(this.started && !this.story.active) this.engineers.batteries?.decks.illuminate(this);
+    if(this.started && !this.story.active) {
+      this.engineers.batteries?.decks.illuminate(this);
+      this.engineers.winches?.race?.crown.update(this.cam.camera,this.prefs.comfort);
+    }
     this.world.followShadow(this.story.active ? this.cam.camera.position : this.player.pos);
 
     let near = 999;

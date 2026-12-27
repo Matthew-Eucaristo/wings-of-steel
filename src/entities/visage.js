@@ -260,9 +260,12 @@ export function poseFace(t, dt, yaw, pitch, breath) {
   const grab = t.state === 'grab' ? t.stateT : 0;
   const bite = clamp((grab - 2.48) / 0.86, 0, 1) * clamp((4.17 - grab) / 0.215, 0, 1);
   const threat = t.warnGlow || 0;
-  const open = Math.max(0.045 + 0.029 * breath, threat * 0.71, t.hitFlash * 0.56);
+  const call = t.invocation?.kind === 'call' && t.state==='invoke' ? t.invocation : null;
+  const cry = call ? clamp((call.clock - call.windup + .21) * 6,0,1) *
+    clamp((call.windup + .56 - call.clock)*2.5,0,1) : 0;
+  const open = Math.max(0.045 + 0.029 * breath, threat * (call?.29:.71), t.hitFlash * 0.56, cry);
   setGape(t, grab ? bite : damp(t.gape, open, 11, dt));
-  t.head.rotation.x = t.headPitch - t.hitTilt * 0.6 - bite * 0.3;
+  t.head.rotation.x = t.headPitch - t.hitTilt * 0.6 - bite * 0.3 - cry * .21;
   t.blinkT -= dt;
   if (t.blinkT < -0.146) t.blinkT = t.blinkInterval;
   const blink = t.blinkT < 0 ? Math.sin((-t.blinkT * Math.PI) / 0.146) : 0;

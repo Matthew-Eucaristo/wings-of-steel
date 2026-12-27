@@ -91,7 +91,8 @@ export class Titan {
     this.armor = this.maxArmor;
     this.limbs = createLimbStatus();
     this.ragdoll = createRagdollState();
-    this.specialCD = rand(4.5, 7.5);
+    const gateBoss = this.type === 'founder' && game.engineers?.winches;
+    this.specialCD = gateBoss ? 2.53 : rand(4.5, 7.5);
     this.invocation = null;
     if (isBoss) game.audio.samples?.primeForge();
     this.fleeT = 0;

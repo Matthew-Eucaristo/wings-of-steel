@@ -88,7 +88,11 @@ export class ShifterAbilities {
   private begin(caster: any, kind: Invocation, position: Vector3) {
     if (caster.invocation || !caster.alive) return false;
     const g = this.game;
-    const { windup, banner, cooldown } = timings[kind];
+    const { banner, cooldown } = timings[kind];
+    // The chapter encounter opens with a call. Leave an extra second
+    // for the spoken counter, the turn towards the gate and spear travel.
+    const avenue = kind === 'call' ? g.engineers?.winches?.race : null;
+    const windup = avenue ? 2.83 : timings[kind].windup;
     const cast: Cast = {
       caster,
       kind,
@@ -106,7 +110,7 @@ export class ShifterAbilities {
     this.casts.push(cast);
     if (kind === 'crystal') this.forge.start(caster, cast.target);
     const at = kind === 'crystal' ? position : caster.nape.c;
-    cast.source = g.audio.samples?.forgeCue('wind', at, 0.46, 1.1 / windup);
+    cast.source = avenue?.warning(cast) ?? g.audio.samples?.forgeCue('wind', at, 0.46, 1.1 / windup);
     if (!cast.source) g.audio.fuseBeep?.(at, 0.83);
     return true;
   }
@@ -147,15 +151,20 @@ export class ShifterAbilities {
     } else if (c.kind === 'crystal') {
       arm(1, 2.5, 12.1 - 8.25 * strike, 1 + strike * 3);
       arm(0, -3.4, 6.3 + strike * 1.4, 1.4);
+    } else if (c.kind === 'call') {
+      // Draw a breath close to the chest, lift the hands at different
+      // times and pitch forwards into the shock front.
+      const open = saturate((t - 0.23) * 1.74);
+      const sweep = open * open * (3 - 2 * open);
+      const drop = saturate((t - 0.94) * 8);
+      arm(0, -1.54 - 2.37 * sweep, 6.95 + 3.8 * sweep - 4.73 * drop, 2.37 - 2.14 * sweep + 3.16 * drop);
+      arm(1, 1.94 + 2.44 * sweep, 6.58 + 3.47 * sweep - 4.53 * drop, 2.69 - 2.15 * sweep + 3.54 * drop);
+      return strength * (0.117 - 0.39 * sweep + 0.66 * drop);
     } else {
-      const spread = c.kind === 'call' ? 4.7 : 1 + strike * 4.7;
-      const height = c.kind === 'call' ? 10.4 : 6.5 + strike * 1.5;
-      arm(0, -spread, height, 2.6 - strike * 3);
-      arm(1, spread, height, 2.6 - strike * 3);
+      arm(0, -1 - strike * 4.7, 6.5 + strike * 1.5, 2.6 - strike * 3);
+      arm(1, 1 + strike * 4.7, 6.5 + strike * 1.5, 2.6 - strike * 3);
     }
-    return (
-      strength * (c.kind === 'call' ? -0.24 : c.kind === 'vent' ? 0.32 - 0.55 * strike : -0.12 + 0.54 * strike)
-    );
+    return strength * (c.kind === 'vent' ? 0.32 - 0.55 * strike : -0.12 + 0.54 * strike);
   }
 
   private volley(c: Cast) {
@@ -220,6 +229,7 @@ export class ShifterAbilities {
     const t = c.caster;
     c.source?.stop();
     if (c.kind === 'crystal') this.forge.cancel(t);
+    if (c.kind === 'call') this.game.engineers?.winches?.race?.silence(c);
     if (!t.alive) return;
     if (t.state === 'invoke') t.stagger(1.65);
     t.guardT = 0;

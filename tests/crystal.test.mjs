@@ -347,3 +347,33 @@ test('a complete wall shields a player from the pressure wave', () => {
     assert.equal(hits.length, cover ? 0 : 1);
   }
 });
+
+test('the south gate call allows for a warning and rewards a real interruption only before release', () => {
+  for (const before of [true, false]) {
+    const { t, a, p, step, game } = encounter('founder', 'campaign');
+    const casts = [],
+      saves = [];
+    game.engineers = {
+      winches: {
+        race: {
+          warning: (cast) => {
+            casts.push(cast);
+          },
+          silence: (cast) => saves.push(cast),
+        },
+      },
+    };
+    assert.ok(a.start(t, p, 51));
+    assert.equal(casts.length, 1);
+    const c = casts[0];
+    assert.equal(c.caster, t);
+    assert.ok(c.windup > 2.54);
+    step(c.windup + (before ? -0.17 : 0.16));
+    t.blind = 1;
+    step(1);
+    assert.equal(saves.length, Number(before));
+    if (before) assert.equal(saves[0], c);
+    assert.equal(game.titans.length, before ? 1 : 3);
+    assert.equal(a.casts.length, 0);
+  }
+});

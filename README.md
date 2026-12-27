@@ -56,6 +56,12 @@ Chapter IV opens beside the west gun. Walk within 6.2 m and press **B** or **R3*
 - While airborne, aim a hook at the blue mast lamps. Sever a throwing arm during the wind-up, slash a red shell back towards its owner or burst a spear near it. A wall can absorb either round.
 - Stay within 10 m to help the crew repair an intact emplacement. Protect at least one gun until the Forge Sentinel falls.
 
+## One last apple
+
+Dax offers a race at the start of **V · Seal of Steel**. With Smart Aim and Auto Cycle on, leave the camera looking down the avenue and hold **RMB + Space** or **LT + RT + A** within the first 15 seconds. The first blue arch starts your clock. Pass all four to save a personal best. Dax flies the course beside you. Choose **T** to call him back to the convoy.
+
+Keep reeling through the fourth arch to catch the first wheel. When the pawl locks, swing the camera towards the other gold wheel and keep pulling. A green ring marks a locked wheel. Bring the wagon home, even if you skipped the race or lost it. In the last wave, watch the ring contract around the Sovereign's eyes. Stagger him or strike his head or nape before he calls in a pair of reinforcements.
+
 ## Controller flight
 
 Click the page once to enable sound, then press a controller button. On a standard Xbox-style layout use **LS or D-pad** to move, **A** to confirm, **B** to go back, and **LB / RB** to change tabs. Choose a chapter with up or down. Press **Menu** to deploy from the briefing. Arrow keys, Tab, Enter and Esc also work.

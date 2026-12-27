@@ -1,4 +1,7 @@
 export const combat = {
+  'Blue gates': 'Gapura biru',
+  Winches: 'Kerekan',
+  'Calls stopped': 'Raungan dicegah',
   Couriers: 'Kurir',
   'Guns held': 'Meriam tersisa',
   'Recoil launches': 'Lontaran meriam',
@@ -107,6 +110,7 @@ export const combat = {
   ENGAGING: 'MENYERANG',
   RALLYING: 'BERKUMPUL',
   ESCORT: 'MENGAWAL',
+  RACING: 'BALAPAN',
   'DOWNED!': 'JATUH!',
   REDEPLOYING: 'KEMBALI',
   'R LEG': 'KAKI KANAN',

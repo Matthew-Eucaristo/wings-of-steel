@@ -3,7 +3,6 @@ import { ui } from './locale/interface.js';
 import { objective } from './locale/mission.js';
 import { subtitle, chapterTitle } from './dialogue.js';
 import { Breach, CUTS, END_T } from './campaign/breach.js';
-import { briefing } from './briefing.js';
 import { Crossing } from './entities/crossing.js';
 import { FieldSchool } from './fieldSchool.js';
 import { STORY_CHAPTERS } from './progression.js';
@@ -71,6 +70,7 @@ export class Story {
     g.audio.init();
     g.engineers.dispatch?.preload();
     if (g.engineers.batteries) g.audio.samples?.bastion();
+    if (g.engineers.winches) g.audio.samples?.avenue();
     if (g.engineers.rescue) g.audio.samples?.couriers();
     if (g.engineers.hunt) g.audio.samples?.hunters();
     this.wantTutorial = withTutorial = !!withTutorial && !g.engineers.dispatch;
@@ -79,7 +79,7 @@ export class Story {
     if (mode === 'campaign' && withCutscene) {
       if (g.engineers.dispatch) this.startPost(false);
       else if(g.engineers.signals)this.startApproach();
-      else if (g.chapterIdx>=1 && g.chapterIdx<=4)this.startBriefing();
+      else if (g.engineers.rescue || g.engineers.hunt || g.engineers.batteries || g.engineers.winches)this.startBriefing();
       else this.startIntro();
     } else if (mode === 'training') {
       g.beginPlay(true);
@@ -99,7 +99,8 @@ export class Story {
     this.phase='post';
     this.t=0;
     this.cap=null;
-    this.letters=(g.engineers.hunt ?? g.engineers.rescue ?? g.engineers.batteries ?? g.engineers.dispatch).movie(end);
+    const eng=g.engineers;
+    this.letters=(eng.hunt ?? eng.rescue ?? eng.batteries ?? eng.winches?.race ?? eng.dispatch).movie(end);
     this.el.bars.classList.add('on');
     this.el.skip.classList.remove('hidden');
     g.cam.override=cam=>this.letters.camera(cam,this.t);
@@ -122,7 +123,8 @@ export class Story {
     const g=this.game;
     this.phase='briefing';
     this.t=0;
-    this.brief=briefing(g,g.chapterIdx);
+    const eng=g.engineers;
+    this.brief=(eng.rescue ?? eng.hunt ?? eng.batteries ?? eng.winches.race).movie(false);
     this.el.bars.classList.add('on');
     this.el.skip.classList.remove('hidden');
     g.cam.override=cam=>this.brief.camera(cam,this.t);
@@ -339,7 +341,7 @@ export class Story {
     $('wave').textContent = g.wave ? this.waveLabel() : entry.title.toUpperCase();
     const op = eng.hunt || eng.rescue || eng.batteries || eng.signals;
     if (op) $('obj').textContent = objective(g,op);
-    else if (eng.winches && (eng.winches.last || eng.atGate)) eng.winches.prompt(g);
+    else if (eng.winches) eng.winches.prompt(g);
     else if (eng.atGate) $('obj').textContent = ui(g,'Protect the gate. Stay within 32 m to speed up repairs.');
     else if (g._waveDone && g.wave >= g.maxWave) $('obj').textContent = ui(g,'Catch up with the engineers. Stay close to speed up the final push.');
     else $('obj').textContent = entry.subtitle;
@@ -348,6 +350,11 @@ export class Story {
   toPlay(quick,mark = null, keepFormation = false) {
     const g = this.game;
     this.phase = 'play';
+    // Place the launchers before accepting input on the first simulation
+    // step. A restart can leave the model on the far side of the map.
+    g.player.model.root.position.copy(g.player.pos);
+    g.player.model.root.quaternion.copy(g.player.quat);
+    g.player.model.root.updateMatrixWorld(true);
     this.el.tut.classList.add('hidden');
     if(g.engineers.batteries)g.engineers.batteries.begin(g);
     if (!keepFormation) g.squad.reset(g.mode !== 'training' && g.mode !== 'network' && !g.engineers.dispatch);
@@ -371,6 +378,7 @@ export class Story {
       g.cam.yaw = Math.atan2(-pos.x, (mark ? Math.max(268,mark.z) : 205) - pos.z);
       g.cam.pitch = -.11;
       g.cam.computeAxes();
+      g.engineers.winches?.race.begin(mark);
     } else if(g.engineers.rescue) {
       const pos=g.player.pos;
       const eng=g.engineers;

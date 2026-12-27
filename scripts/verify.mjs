@@ -1384,6 +1384,57 @@ const gatesOk = Object.values(gates).every(Boolean);
 failed ||= !gatesOk;
 console.log(`${gatesOk ? 'PASS' : 'FAIL'} winches + shutter  ${JSON.stringify(gates)}`);
 
+const avenue = await run(`(()=>{
+ const g=window.game,p=g.player,I=g.input,C=g.cam;
+ const keep=[g.mode,g.arena,g.chapterIdx,g.maxWave,g.weather,C.fp,g.playerClass,g.prefs.avenueBest,g.prefs.autoCycle];
+ try {
+   g.returnToMenu();
+   g.mode='campaign';g.chapterIdx=4;g.arena='town';g.weather='dusk';g.maxWave=5;
+   g.playerClass='balanced';g.prefs.avenueBest=0;g.prefs.autoCycle=true;
+   g.startSession(true,false);I.clear();g.locked=true;g.syncPause();
+   const d=g.engineers.winches,stage=g.story.brief;
+   const tick=n=>{for(let i=0;i<n;i++){g.step(1/60);I.endFrame()}};
+   g.story.t=16.14;tick(3);g.post.render(g.elapsed);
+   const apple=stage.actor.root.visible && stage.stage.fruit.length===2 && !p.model.root.visible;
+   g.story.t=stage.duration-.02;tick(4);
+   const play=g.started && p.model.root.visible && !stage.actor.root.visible;
+   I.mouse.r=true;I.keys.add(g.prefs.binds.reel);
+   for(let i=0;i<450&&!d.ready;i++) {
+     if(d.count===1){
+       const v=d.goal.clone().sub(p.pos);
+       C.yaw=Math.atan2(v.x,v.z);
+       C.pitch=Math.atan2(v.y-.6,Math.hypot(v.x,v.z));
+       C.computeAxes();
+     }
+     tick(1);
+   }
+   I.clear();tick(3);
+   const r=d.race,flight=r.pilot.index===4 && r.dax.index===4 && r.pilot.time>2 && r.pilot.time<3.3;
+   const transfer=d.ready && p.hp>94 && Math.round(100*r.pilot.time)===Math.round(100*g.prefs.avenueBest);
+   const col=g.world.col;
+   const best=g.prefs.avenueBest;
+   g.restart();g.locked=true;g.syncPause();
+   const reset=d.count===0 && r.pilot.index===0 && best===g.prefs.avenueBest;
+   const t=new g.TitanClass(g,new THREE.Vector3(-34,0,317),{type:'founder',instant:true});
+   g.titans.push(t);tick(1);
+   g.shifters.castFounderSummon(t);tick(9);g.post.render(g.elapsed);
+   const charge=!!r.crown.root.visible;
+   t.blind=1;tick(3);
+   const counter=t.invocation===null && !r.crown.root.visible && g.stats.silenced===1;
+   g.chapterIdx=0;g.restart();
+   const clear=!g.engineers.winches && !r.crown.root.visible && !d.group.visible &&
+     !r.arches.cols.some(o=>col.statics.includes(o));
+   return {apple,play,flight,transfer,reset,charge,counter,clear};
+ } finally {
+   g.returnToMenu();
+   [g.mode,g.arena,g.chapterIdx,g.maxWave,g.weather,C.fp,g.playerClass,g.prefs.avenueBest,g.prefs.autoCycle]=keep;
+   g.world.applyAtmosphere(g.weather);
+ }
+})()`);
+const avenueOK=Object.values(avenue).every(Boolean);
+failed ||= !avenueOK;
+console.log((avenueOK?'PASS':'FAIL')+' Dax, four gates, wheel transfer and Sovereign',JSON.stringify(avenue));
+
 const cables = await run(`(()=>{
   const g=window.game,p=g.player,I=g.input,B=g.prefs.binds;
   const comfort=g.prefs.comfort;
