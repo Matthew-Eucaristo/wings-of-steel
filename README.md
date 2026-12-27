@@ -1,48 +1,64 @@
-# WINGS OF STEEL
+# Wings of Steel
 
-First-person ODM-gear tactical action game built with Three.js and Vite. Swing through Halvard District on dual grappling cables, command an AI Survey Corps squadron, escort the Engineer Convoy, and seal the South Gate against waves of Titans.
+[**Play on GitHub Pages**](https://matthew-eucaristo.github.io/wings-of-steel/) · [Panduan bahasa Indonesia](docs/MEMULAI.md) · [Grafis dan performa](docs/TEKNIK.md)
 
-![Wings of Steel](public/og.jpg)
+Swing above a walled city on two steel cables, defend a mail ship and fight a running giant from a moving train. Wings of Steel is a desktop WebGL 2 action game built with Three.js, JavaScript, TypeScript and Vite.
 
-## Features
+![A pilot lining up a nape strike with a rescue train crossing the viaduct at sunrise](docs/valley.jpg)
 
-- **Grapple-First ODM Physics**: Smart dual or single-anchor grappling with pendulum swing momentum, mechanical winch reeling, wall-running, and apex slingshots.
-- **Momentum-Vector Gas Boost**: Gas boost amplifies existing swing speed and smoothly curves your flight vector instead of acting like a flat jetpack.
-- **Structural Destruction Physics**: Buildings fracture under impact stress and collapse into rigid-body roof slabs, walls, and timber beams.
-- **First-Person Combat & Squad AI**: Custom first-person dual-blade viewmodel, nape execution lock-on, Thunder Spears, Garrison artillery, and three autonomous AI squadmates.
-- **Full Settings & Remappable Controls**: Customize every keybind, audio channels (Master, Music, SFX), FOV, sensitivity, graphics quality, and soldier appearance.
+## First flight
 
-## Game Modes
+Use a recent desktop browser with hardware acceleration. Click **Play → Story Campaign → VIII · The Window Seat → Deploy** for the train mission. Chapters I, VII and VIII are available on a new save. Start with Chapter I and the field tutorial to learn the harness.
 
-- **Operation: South Gate (Campaign)** — 5-phase mission with cinematic breach intro. Protect Halvard District and escort the Engineer Convoy to seal the wall.
-- **Endless Defense** — Escalating Titan waves with between-wave field requisitions.
-- **ODM Proving Grounds** — Aerial ring course and sparring Titans to master grappling and nape executions.
+1. Aim high and hold **Q** or **E** to grapple. Hold both for twin anchors. **Space** pulls the winches and **Shift** adds thrust. Release both hooks on the rising arc.
+2. Aim at a giant and hold **Z** or the middle mouse button. **A** and **D** pick a side. Click the left mouse button as the rear marker turns gold. Release and hold **Z** again to chain or reverse into a cross cut.
+3. In the airship and train chapters, **B** calls the rescue cable. On the train, aim at a gold switch after clearing a wave and hold **Q + Space** to pull it. Red arcs warn of a blow to a specific car.
 
-## Default Controls
+**V** changes perspective. **Tab** opens the tactical map. **Esc** pauses. For a gentler ride, enable **Steady camera · fixed FOV** and turn off camera shake. Menus and subtitles support English and Indonesian independently. Character and radio voices are in English.
 
-| Input | Action |
+## What to play
+
+| Mode | Challenge |
 | --- | --- |
-| `Q` / `E` / Right Click | Left / Right / Dual ODM Grapple Hooks |
-| `Space` | Winch Reel / Jump / Wall-Kick |
-| `Shift` + `WASD` | Momentum Boost & Directional Vector Steer (`S`+`Shift` Air Brake) |
-| Left Click | Slash / Nape Execution (Hold airborne for Spiral Slash) |
-| `X` | Fire / Detonate Thunder Spear |
-| `T` | Squad Focus Order & Garrison Artillery / Rally & Resupply |
-| `R` / `C` | Swap Blades / Replace Gas Canister |
-| `F` / `V` / `H` | Grapple Mode / Camera View / Controls Overlay |
+| Story campaign | Eight missions with civilian rescues, artillery, gate mechanisms, airborne raiders and a rail chase. Completing chapters unlocks archive entries and equipment finishes. |
+| Endless arena | Survive waves, select field upgrades and defend a district. The Aster Airyard seed reproduces the workshop layout. |
+| Flight Trial | Eight gates per arena, split times and a gold pace pilot or your best recorded route. |
+| Nape Run | Chain five cuts before touching the ground. Perfect strikes reduce your adjusted time. |
+| Crown Duel | Learn a boss's tells and follow an armor break with a return strike. Press **P** after a blade trial to study the fight in replay. |
+| Marksman Trial | Thirty seconds at a fixed firing line. Play with a mouse or tracked controllers on supported WebXR hardware. VR is limited to this range. |
+| Multiplayer | Local skirmish, a shared five-target hunt or aerial PvP. Remote rooms need a separate WebSocket relay. |
 
-All keyboard controls can be rebound in **Settings -> Controls**. Gamepad is also supported.
+Progress and personal bests live in browser storage under the current origin. A local copy and the public site have separate saves.
 
-## Development & Static Deployment
+## Run from source
 
-```bash
-npm install
-npm run dev      # local dev server (:5173)
-npm run build    # static bundle in dist/ (works on Cloudflare Pages, GitHub Pages, Netlify, etc.)
-npm run verify   # headless Chrome verification suite
+Use Node.js 22.18+ or Node.js 24 and npm. From the repository root run the following commands.
+
+```sh
+npm ci
+npm run dev
 ```
 
-### Deploying to Cloudflare Pages / GitHub Pages
+Open [localhost on port 5173](http://localhost:5173). A browser that denies pointer lock can still turn with the arrow keys.
 
-- **Cloudflare Pages**: Connect the repository, set Build command to `npm run build` and Build output directory to `dist`.
-- **GitHub Pages**: Uses the included `.github/workflows/pages.yml` workflow automatically on push to `main`.
+| Command | Result |
+| --- | --- |
+| `npm run typecheck` | Check the TypeScript modules without emitting files. |
+| `npm test` | Run Node's test suite for movement, combat, collisions, campaign logic, graphics, saves, audio timing and relay rules. |
+| `npm run verify` | Exercise the built-in game harness in headless Chromium. Set `CHROME` to the executable if detection fails. `VERIFY_DPR=0.5` lowers the test render resolution. `SHOTS` selects an optional screenshot directory. |
+| `npm run build` | Write the static site to `dist/` with relative asset paths. |
+| `npm run preview` | Serve the existing production build on port 4173. |
+| `npm run portable` | Rebuild and inline scripts, styles, fonts, images, worker and sounds in `portable/Wings-of-Steel.html`. Browser settings can restrict direct file access and storage. |
+| `npm run relay` | Start the multiplayer relay on `127.0.0.1:8787`. |
+
+### Multiplayer
+
+For a local room, start the relay in a second terminal, then open two tabs of the local game. Choose **Multiplayer**, enter different callsigns, select the same room code and mode, and connect to `ws://127.0.0.1:8787`. A room supports up to eight players. Co-op shares stationary targets and armor. The story campaign runs locally.
+
+For a server you operate, set `HOST`, `PORT` and a comma-separated `ORIGINS` allowlist. Use a TLS reverse proxy with WebSocket upgrades and enter its `wss://` URL when playing from an HTTPS page. The default loopback relay has no origin allowlist or accounts. Room codes group players and provide no authentication. Player motion is client reported. This is intended for trusted play groups.
+
+### Deployment
+
+A push to `main` runs [Deploy to GitHub Pages](.github/workflows/pages.yml). The workflow builds with Node.js 22 and publishes `dist/` to the repository's Pages site. It also accepts a manual run. The static host does not start a relay. For another static host, publish the same directory, including `audio/` and `assets/`.
+
+See [third-party notices](public/third-party-notices.txt) for library and font credits.

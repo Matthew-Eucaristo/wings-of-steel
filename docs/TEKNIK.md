@@ -1,0 +1,55 @@
+# Grafis, performa dan pengujian
+
+[Main di GitHub Pages](https://matthew-eucaristo.github.io/wings-of-steel/) · [Panduan terbang](MEMULAI.md) · [Menjalankan kode](../README.md)
+
+## Memilih pengaturan
+
+Mulailah dengan **Resolusi adaptif** aktif dan **Target adaptif** 60 FPS. Nyalakan **Penghitung FPS** lalu coba lintasan yang sama selama beberapa putaran. Pertahankan ukuran jendela, cuaca, sudut pandang dan kode peta. Ubah satu pilihan setiap kali agar perbedaannya terlihat. Tombol **G** mengganti tingkat kualitas ketika bermain.
+
+| Prioritas | Pengaturan awal yang disarankan |
+| --- | --- |
+| Kualitas gambar | Tinggi, skala 100%, SMAA, GTAO, detail kabut Penuh dan jarak pandang Panoramik. Perhatikan biaya GPU di tengah hujan. |
+| Pertempuran cepat | Tinggi atau sedang, skala 100%, FXAA, SSAO, detail Seimbang dan jarak pandang Jauh. Aktifkan resolusi adaptif. |
+| GPU terintegrasi | Sedang, skala 80%, FXAA, detail Seimbang. Matikan pantulan ruang layar terlebih dulu. Jika masih berat, pilih Rendah dan coba target 30 FPS. |
+| Kamera nyaman | Aktifkan Kamera stabil dan FOV tetap. Matikan guncangan serta efek laju dan lensa. Coba sudut pandang orang ketiga dengan V. |
+
+Pilihan ini adalah titik awal untuk pengujian. Kemampuan GPU, driver, beban CPU dan laju penyegaran layar menentukan hasilnya. Pada tingkat Rendah, bayangan matahari, bloom, AO, pantulan ruang layar dan kabut volumetrik nonaktif. SMAA beralih ke FXAA.
+
+## Istilah yang berguna saat menilai gambar
+
+| Istilah | Cara kerjanya di Wings of Steel | Batas yang terlihat |
+| --- | --- | --- |
+| **PBR**, physically based rendering | Material standar Three.js memakai kekasaran dan sifat logam. Normal map menambahkan relief pada batu dan permukaan lain. Lingkungan langit disaring dengan PMREM untuk pantulan kasar. | Sebagian detail kecil memakai warna verteks, material sederhana, atau tekstur yang dibuat saat permainan dimuat. |
+| **Ambient occlusion** atau AO | SSAO memeriksa sepuluh sampel kedalaman dalam pola spiral. Alternatif GTAO memakai pencarian horizon dan penyaring derau Three.js. Keduanya memperjelas kontak pada lekuk dan sambungan. | Hanya satu metode aktif sekaligus. Informasi di luar layar terbatas. HBAO dan RTAO bukan pilihan di build ini. |
+| **Indirect lighting** dan GI | Kisi probe menghitung perkiraan pantulan difus pertama dan bagian langit yang tertutup pada enam ketinggian. Lingkungan sekitar diperbarui saat bangunan berubah. | Pantulan tambahan dari setiap benda bergerak tidak dihitung seperti pada path tracing. |
+| **Shadow maps** | Peta bayangan dekat mengikuti pemain atau kamera film. Peta jauh menyimpan bentuk bangunan, jembatan, pohon dan kapal dalam versi sederhana. Peralihan halus di tepi area dekat mengurangi perubahan mencolok. | Detail jauh lebih kasar. Ukuran peta dekat 2048 pada tingkat tinggi dan 1024 pada tingkat sedang. |
+| **Aerial perspective** dan **volumetric fog** | Kabut jarak mengurangi kontras objek jauh. Sepuluh langkah di sepanjang sinar kamera memperkirakan kerapatan menurut ketinggian, gerak udara, cahaya dan bayangan matahari. | Integrasi volumetrik dibatasi hingga 540 meter. Efek ini berbeda dari blur lensa yang bergantung pada jarak fokus. |
+| **Screen-space reflections**, SSR | Sinar pantulan berjalan di buffer kedalaman untuk genangan dan air. Langkah tambahan memperhalus letak perpotongan. | Pantulan akan memudar saat sumber keluar dari layar. Pencahayaan lingkungan tetap tersedia. Tidak ada akselerasi ray tracing perangkat keras. |
+| **HDR, bloom dan tone mapping** | Warna terang dipisahkan sebelum konversi ke layar. Beberapa tingkat resolusi menyebarkan pancaran, lalu kurva ACES Filmic dan konversi sRGB menjaga detail sorotan. | Jalur pengolahan internal memakai rentang dinamis tinggi. Output browser menggunakan sRGB. |
+| **Anti-aliasing** | FXAA menghaluskan tepi dengan biaya rendah. SMAA memeriksa pola tepi untuk menjaga bentuk kabel dan siluet. | Keduanya bekerja pada bingkai saat ini. Detail yang lebih kecil dari satu piksel masih bisa berkedip saat kamera bergerak. |
+| **LOD, instancing dan culling** | Derajat detail menyesuaikan jarak dan ukuran proyeksi. Geometri berulang berbagi data. Kelompok bangunan dipilih per bagian kota. Rumput berulang mengikuti posisi kamera. | Ini pendekatan WebGL 2. Nanite milik Unreal Engine menggunakan sistem geometri virtual tersendiri. |
+
+## Mengapa performa bisa berbeda
+
+- **Resolusi.** Skala 80% berarti sekitar 64% jumlah piksel pada ukuran keluaran yang sama sebelum pembatas lain diterapkan. Mode Seimbang menghitung kabut dan SSAO pada separuh lebar dan tinggi, lalu menggabungkannya memakai bobot kedalaman. Senjata orang pertama dan antialiasing tetap memakai resolusi keluaran.
+- **Anggaran bingkai.** Target 30, 60, 90, 120 dan 144 FPS memberi sekitar 33,3, 16,7, 11,1, 8,3 dan 6,9 milidetik per bingkai. Jika browser mendukung pengukuran GPU asinkron, sistem mempertimbangkan waktu GPU sebelum menurunkan resolusi. Skala adaptif pulih bertahap saat beban turun.
+- **Simulasi.** Gerakan dan kontak memakai langkah kecil sesuai kecepatan dan ukuran tubuh. Uji simulasi 144 Hz memeriksa konsistensi fisika. Untuk mengukur FPS sungguhan, hitung waktu antarbingkai yang ditampilkan pada perangkat tujuan.
+- **CPU dan memori.** Worker menyiapkan geometri tubuh untuk digunakan kembali. Panel dan atap yang hancur memanfaatkan fragmen bersama. Mengurangi skala gambar paling berguna saat waktu GPU mendominasi. Perhatikan juga nilai 1% terendah untuk melihat sentakan singkat.
+- **Peta dan fisika.** Kode Aster menghasilkan susunan bengkel yang dapat diulang. Posisi atap, titik kait, karakter dan gerbong menggunakan koordinat yang sama. Bagian tembok tertentu dapat pecah, tetapi objek latar, lereng jauh dan viaduk kereta tetap utuh.
+- **Audio.** Musik pengejaran, sulih suara dan suara roda kereta dimuat saat dibutuhkan. Takarir punya jam sendiri. Jika audio terlambat dimuat, kalimat dimulai dari posisi waktu yang sesuai. File HTML mandiri menyertakan aset di dalamnya.
+
+## Memeriksa perubahan
+
+1. Jalankan `npm ci`, `npm run typecheck` dan `npm test`. Uji gerak relatif, tebasan, sinyal dan pengereman ada di [rail.test.mjs](../tests/rail.test.mjs).
+2. Jalankan `npm run verify` dengan Chromium terpasang. Skenario ini mencakup input permainan, pembacaan piksel, penghancuran bangunan, pemutaran ulang dan alur misi. Pembacaan piksel menyinkronkan GPU sehingga waktunya kurang cocok untuk membandingkan performa.
+3. Jalankan `npm run build` dan `npm run preview`. Aktifkan penghitung FPS. Selesaikan satu putaran pemanasan, lalu ulangi pengujian. Catat GPU, browser, resolusi, pengaturan, rata-rata dan 1% terendah. Periksa juga momen hancurnya bangunan dan pertarungan di cuaca buruk.
+4. Jalankan `npm run portable` dan periksa salinan lokal dengan jaringan dimatikan. Kebijakan sebagian browser membatasi berkas lokal. Jika dibatasi, sajikan folder `portable` melalui server HTTP lokal, misalnya `python3 -m http.server 8080 --bind 127.0.0.1 --directory portable`.
+5. Untuk VR, gunakan perangkat WebXR dan kontroler fisik di **Uji Bidik**. Periksa skala sasaran, kenyamanan, pelacakan, jeda, keluar sesi, lalu kembali ke layar desktop. Simulasi input WebXR saja belum menguji kenyamanan atau laju bingkai headset.
+
+## Kode dan bacaan teknis
+
+- [Pengolahan gambar](../src/post.js), [integrasi atmosfer dan pantulan](../src/transport.js), [bloom](../src/bloom.js), [probe cahaya](../src/irradiance.js) dan [bayangan](../src/sunfield.js).
+- [Anggaran bingkai](../src/frameBudget.js), [pengukuran GPU](../src/gpuTimer.js), [gerak kabel](../src/physics/orbit.ts) dan [integrasi fisika](../src/physics/integration.ts).
+- [Three.js r170 tentang objek dalam jumlah besar](https://github.com/mrdoob/three.js/blob/r170/manual/en/optimize-lots-of-objects.html), [bayangan](https://github.com/mrdoob/three.js/blob/r170/manual/en/shadows.html), [GTAOPass](https://github.com/mrdoob/three.js/blob/r170/examples/jsm/postprocessing/GTAOPass.js) dan [SMAAPass](https://github.com/mrdoob/three.js/blob/r170/examples/jsm/postprocessing/SMAAPass.js).
+- [Epic Games tentang kabut volumetrik](https://dev.epicgames.com/documentation/en-us/unreal-engine/volumetric-fog-in-unreal-engine) dan [geometri virtual Nanite](https://dev.epicgames.com/documentation/en-us/unreal-engine/nanite-virtualized-geometry-in-unreal-engine). Referensi ini menjelaskan terminologi Unreal Engine.
+- [Glenn Fiedler tentang langkah waktu simulasi](https://gafferongames.com/post/fix_your_timestep/), [dasar WebXR di MDN](https://developer.mozilla.org/en-US/docs/Web/API/WebXR_Device_API/Fundamentals) dan [pemulihan konteks WebGL](https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/webglcontextrestored_event).

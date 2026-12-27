@@ -1,0 +1,85 @@
+# Panduan terbang di Halvard
+
+[Main di GitHub Pages](https://matthew-eucaristo.github.io/wings-of-steel/) · [Pengaturan grafis dan istilah teknis](TEKNIK.md)
+
+Gunakan browser desktop dengan WebGL 2 dan akselerasi perangkat keras aktif. Klik **ID** di sudut menu jika antarmuka masih berbahasa Inggris. Bahasa takarir bisa diatur terpisah di **Pengaturan**. Dialog menggunakan suara bahasa Inggris.
+
+## Coba dalam dua menit
+
+- **Mau belajar dulu?** Pilih **Main → Kampanye → Bab I**. Aktifkan **Latihan Awal**, lalu pilih **Pengintai** dan **Berangkat**. Rhea memperlambat waktu saat kamu berlatih mengitari sasaran.
+- **Mau langsung mengejar kereta?** Pilih **Main → Kampanye → Bab VIII · Kursi di Jendela**. Bab VII dan VIII terbuka sejak awal. Mainkan VII dulu kalau ingin mengikuti kisah surat Rhea.
+- **Mau mengejar skor?** Pilih **Main → Medan Latihan → Kejar Tengkuk**. Coba rangkai lima tebasan sebelum kakimu menyentuh tanah.
+
+### Tebasan pertama
+
+Arahkan kamera ke raksasa. Tahan **Z** atau tombol tengah mouse untuk menembakkan kait ke bagian atas punggungnya. Pilih sisi dengan **A** atau **D**. Pakai **Spasi** jika ingin lintasan lebih rapat.
+
+Begitu kamu berada di belakang leher dan cincin berubah emas, klik kiri **sekali**. Lepaskan **Z**, cari penanda berikutnya, lalu tahan **Z** lagi. Jika pelat zirah pecah, penanda biru memberi kesempatan berbalik dan melakukan tebasan silang. Cobalah menyambungnya sebelum 1,62 detik berlalu.
+
+Kalau kait tak menancap, cari sudut bebas. Atap dan dinding bisa menutupi peluncur di pinggang meski kamera sudah melihat sasaran. Coba lompat atau kaitkan kabel ke bangunan yang lebih tinggi.
+
+### Mengawal kereta
+
+1. Mulai dari atap gerbong. Kalahkan pengejar di sisi kanan. Tekan **B** saat di udara untuk kembali ke kereta. Tekan lagi untuk melepaskan kabel penyelamat.
+2. Awasi busur merah yang menuju gerbong. Putuskan serangan dengan memotong lengan yang terangkat atau menyerang tengkuk. Kereta bisa hancur meski kesehatanmu masih penuh.
+3. Setelah jalur aman, bidik roda emas di menara. Tahan **Q + Spasi** atau **E + Spasi** sampai sinyal hijau. Tetap berpijak di atap agar kabel menarik tuas. Satu sinyal memulihkan hingga 14 poin kondisi kereta.
+4. Pada ruas kedua, satu lawan berlari di tiap sisi kereta. Setelah tebasan sempurna pertama, biarkan dorongan mengangkatmu melewati atap, lalu tautkan kait ke lawan di seberang.
+5. Pecahkan zirah Penjaga Besi dan sambung tebasan silang. Kembali ke atap dan bertahan di sana sampai kereta berhenti. Sinyal memberi bonus. Kamu tetap bisa menyelesaikan perjalanan jika ada yang terlewat.
+
+## Kontrol awal
+
+Tombol keyboard dapat diubah di **Pengaturan**. Petunjuk di layar mengikuti pengaturan itu. Nama tombol gamepad mengikuti tata letak Xbox.
+
+| Aksi | Keyboard dan mouse | Gamepad |
+| --- | --- | --- |
+| Bergerak dan melihat | WASD dan mouse | Stik kiri dan kanan |
+| Kait kiri dan kanan | Q dan E, atau tahan klik kanan untuk keduanya | LT dan RT |
+| Orbit tengkuk | Tahan Z atau tombol tengah | Tahan L3 |
+| Lompat, tendang dinding, gulung kabel | Spasi | A |
+| Dorongan gas | Shift | LB atau RB |
+| Tebas, tembak pistol, atau tangkis batu | Klik kiri | X |
+| Bidikan cerdas atau fokus | F | B |
+| Ganti bilah atau isi pistol | R | D-pad atas |
+| Ganti tabung gas | C | Y |
+| Luncurkan tombak peledak, tekan lagi untuk meledakkan | X | D-pad bawah |
+| Tandai sasaran untuk regu dan meriam | T | D-pad kanan |
+| Interaksi, meriam, bantuan rekan, atau kabel penyelamat | B | R3 |
+| Ulangi latihan | Y | R3 |
+| Putar ulang latihan pedang | P | View |
+| Jeda | Esc | Menu |
+
+**V** beralih antara sudut pandang orang pertama dan ketiga. **Tab** membuka peta taktis. Klik peta untuk memasang titik tujuan. **Ctrl kiri** membantu pendaratan berguling. **H** menampilkan bantuan. Jika browser menolak penguncian kursor, gunakan tombol panah untuk melihat sekitar.
+
+### Ayunan manual dan pertahanan
+
+- **Ayun tinggi.** Tahan Q atau E pada tepi atap yang tinggi. Gulung kabel dengan Spasi dan lepaskan semua kait ketika penanda lepas berwarna emas muncul di bagian menanjak. Pelepasan sempurna mengembalikan empat unit gas dan mengaktifkan lagi dorongan singkat.
+- **Rem dan hindari.** Tahan S + Shift untuk mengerem di udara. Saat tanda menghindar berubah emas, ketuk Shift + A atau D. Hadapi batu yang mendekat dan klik kiri saat tanda tangkis muncul.
+- **Bidik bagian tubuh.** Tekan F untuk beralih ke fokus. Bidik kaki untuk menjatuhkan pengejar atau lengan untuk membebaskan diri. Dalam mode ini tombak melaju lurus. Periksa jarak sebelum meledakkannya.
+- **Kembali ke kapal.** Pada Bab VII tekan B untuk memanggil kabel Oriel. Potong sayap yang menyiapkan tembakan ke kapal. Mendaratlah di geladak untuk mengambil bekal.
+
+## Delapan bab
+
+| Bab | Tujuan | Hadiah |
+| --- | --- | --- |
+| I · Tembok Halvard Jebol | Kawal zeni agar mereka bisa mendirikan barikade. | Jubah Merah Garnisun |
+| II · Bayangan Menara Jam | Lewati lingkaran kurir lalu lingkaran markas. Ulangi sampai tiga orang selamat. | Kacamata Badai Penerbang |
+| III · Hutan Para Raksasa | Cegat Pelempar Batu di antara pohon raksasa. | Perangkat ODM Tempa Malam |
+| IV · Benteng Terkepung | Pertahankan sedikitnya satu baterai meriam dan kalahkan Penjaga Tempa. | Paduan Emas Surya |
+| V · Segel Baja | Tarik dua kerekan gerbang dan hentikan Sang Penguasa. | Lencana Sayap Emas Komandan |
+| VI · Cahaya yang Kita Janjikan | Nyalakan tiga suar dari atas atap dan amankan jalur pengungsi. | Jubah Penjaga Suar |
+| VII · Surat Terakhir | Lindungi kapal pos Oriel dari penyerbu udara. | Perangkat Kepala Pos Aster |
+| VIII · Kursi di Jendela | Antarkan kereta melewati tiga ruas lembah. | Pedang Es Lembah |
+
+Buka **Kronik** untuk membaca catatan cerita. Buka **Karakter** untuk memakai hadiah. Kemajuan disimpan di browser pada alamat tempat kamu bermain. Salinan HTML, server lokal, profil lain, dan GitHub Pages dapat memiliki simpanan berbeda. Menghapus data situs juga menghapus rekor lokal.
+
+## Jalur latihan dan pemutaran ulang
+
+**Uji Terbang** memiliki delapan gerbang di tiap arena. Waktu berjalan saat kamu menembus gerbang emas pertama. Tekan **J** untuk mengganti bayangan pacu. Pilot sian memperagakan laju emas, sedangkan pilot ungu mengikuti rekor pribadimu jika tersedia.
+
+**Kejar Tengkuk** memberi emas untuk kombo lima dengan waktu setelah bonus maksimal 14 detik. Setiap sambungan kombo terbaik mengurangi 0,45 detik. Setiap tebasan sempurna mengurangi 0,24 detik.
+
+**Duel Mahkota** memberi emas untuk sedikitnya dua tebasan silang dalam batas waktu arena setelah bonus. Satu tebasan silang mengurangi 0,4 detik sampai tiga kali. Kota memiliki batas 10 detik, hutan dan benteng 9 detik, kanal dan Aster 11 detik.
+
+Pada dua latihan pedang, tekan **P** untuk memutar ulang. **Spasi** memutar atau menjeda, **C** mengganti kamera, **H** menyembunyikan antarmuka, **J / L** melompat antarserangan, **↑ / ↓** mengatur kecepatan dan **← / →** menggeser waktu. Dalam tampilan orbit, seret mouse untuk melihat dari sudut lain.
+
+**Uji Bidik** berada di panel Uji Terbang. Pilih **Main di desktop** untuk berlatih menggunakan mouse selama 30 detik. Pilih **Masuk VR** pada perangkat WebXR yang mendukung sesi imersif melalui koneksi aman. Gunakan kontroler yang terlacak dan tarik pelatuk ke arah sasaran. Mode ini memakai posisi tetap. Kampanye dan penerbangan bebas tetap dimainkan di layar desktop.
