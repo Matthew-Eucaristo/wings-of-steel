@@ -190,8 +190,7 @@ export class FieldSchool {
       el = this.el;
     const id = g.prefs.language === 'id';
     const lang = id ? 'id' : 'en';
-    if (g.input.padActions.size || g.input.padSlash) this.pad = true;
-    else if (g.input.keys.size || g.input.mouse.l || g.input.mouse.r || g.input.mouse.m) this.pad = false;
+    this.pad = g.input.usingPad;
     const style = lang + this.pad + g.player.combatStyle;
     if (this.style !== style || this.binds !== g.prefs.binds) {
       this.style = style;

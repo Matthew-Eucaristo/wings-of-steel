@@ -1112,7 +1112,12 @@ export class Player {
     const fwd = _v3.copy(cam.forwardFlat);
     const mx = control ? (inp.action('right') ? 1 : 0) - (inp.action('left') ? 1 : 0) : 0;
     const mz = control ? (inp.action('forward') ? 1 : 0) - (inp.action('back') ? 1 : 0) : 0;
-    _wish.set(0, 0, 0).addScaledVector(fwd, mz).addScaledVector(cam.rightFlat, mx);
+    // Retain signed digital thresholds for dodges and braking. Directional
+    // steering accepts the actual radial deflection from both stick axes.
+    const analog = control && inp.move && (inp.move.x || inp.move.y);
+    const turn = analog ? inp.movementAxis('right', 'left', inp.move.x) : mx;
+    const drive = analog ? inp.movementAxis('forward', 'back', -inp.move.y) : mz;
+    _wish.set(0, 0, 0).addScaledVector(fwd, drive).addScaledVector(cam.rightFlat, turn);
     if (_wish.lengthSq() > 1) _wish.normalize();
 
     const reel = control && inp.action('reel');

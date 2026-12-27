@@ -178,12 +178,7 @@ export class Director {
   }
 
   pad(dt) {
-    let p;
-    try {
-      p = navigator.getGamepads?.()[0];
-    } catch {
-      return;
-    }
+    const p = this.g.input.devices.get();
     if (!p) {
       this.padMask = 0;
       return;
@@ -197,12 +192,19 @@ export class Director {
       return;
     }
     if (edge & ((1 << 8) | 2)) {
-      this.close(true);
+      const input = this.g.input;
+      input.controllerClick = true;
+      try {
+        this.close(true);
+      } finally {
+        input.controllerClick = false;
+      }
       return;
     }
     if (edge & 1) this.toggle();
     if (edge & 4) this.cycle();
     if (edge & 8) this.rate();
+    if (edge & (1 << 11)) this.ui.clean();
     if (edge & (1 << 4)) this.jump(-1);
     if (edge & (1 << 5)) this.jump(1);
     const x = p.axes[2] || 0,

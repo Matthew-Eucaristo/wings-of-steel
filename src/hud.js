@@ -1,4 +1,4 @@
-import {guideKeys} from './locale/controls.js';
+import {buttonName, fieldKey} from './input/prompts.js';
 import { FrameStats } from './frameBudget.js';
 import { SLING } from './physics/slingshot.ts';
 import { bodyLabel } from './combat/precision.ts';
@@ -137,8 +137,8 @@ export class HUD {
 
   syncBindHints() {
     if (this.game.story?.school) this.game.story.school.binds=null;
-    const b = this.game.prefs?.binds || {};
-    const k = (act) => formatKey(b[act]);
+    const pad = this.game.input?.usingPad;
+    const k = (act) => buttonName(this.game,act);
     const e = this.el;
     if (e.candLKey) e.candLKey.textContent = k('hookL');
     if (e.candRKey) e.candRKey.textContent = k('hookR');
@@ -149,6 +149,7 @@ export class HUD {
     if (e.spearKeyHud) e.spearKeyHud.textContent = k('spear');
     if (e.spearKeyAlert) e.spearKeyAlert.textContent = k('spear');
     if (e.cmdKeyHud) e.cmdKeyHud.textContent = k('command');
+    $('struggle-cut').textContent=pad?'X':'LMB';
     if (e.struggleKey) e.struggleKey.textContent = k('reel');
     const id = this.game.prefs.language === 'id';
     this._prev = {};
@@ -156,7 +157,7 @@ export class HUD {
     if (e.helpCloseHint) e.helpCloseHint.textContent = `[${k('help')}] ${id?'Tutup':'Close'}`;
 
     for(const el of document.querySelectorAll('#guide [data-keys]')){
-      el.textContent=guideKeys(el.dataset.keys,k,id);
+      el.textContent=fieldKey(el.dataset.keys,k,id,pad);
     }
     const sides=k('left')+' / '+k('right');
     $('radar-map-key').textContent=k('map');
@@ -177,6 +178,10 @@ export class HUD {
       ['<kbd>LMB</kbd>', 'Face rock · Slash on PARRY'],
       [`<kbd>${k('interact')}</kbd>`, 'Mount / Dismount cannon'],
     ];
+    if (pad) {
+      const prompts = ['LT / RT','L3','A','LB + LS','LB + LS ↓','LB + LS ↔','X','↓','→','↑ / Y','B','←','VIEW','X','R3'];
+      for (const [slot,key] of prompts.entries()) helpItems[slot][0]='<kbd>'+key+'</kbd>';
+    }
     if (e.helpGrid) {
       e.helpGrid.innerHTML = helpItems.map(([keys, desc]) => `<div>${keys} ${ui(this.game,desc)}</div>`).join('');
     }
@@ -216,7 +221,7 @@ export class HUD {
     const exposed = boss.state === 'kneel';
     const hits = Math.ceil(boss.hp / Math.round(boss.napeHP * BOSS_HIT_CAP));
     const state = boss.bell ? boss.status : boss.armor > 0
-      ? g.engineers.trial?.bladesOnly ? 'NAPE ARMORED · SLASH AT SPEED' : `NAPE ARMORED · THUNDER SPEAR [${formatKey(g.prefs?.binds?.spear)}]`
+      ? g.engineers.trial?.bladesOnly ? 'NAPE ARMORED · SLASH AT SPEED' : `NAPE ARMORED · THUNDER SPEAR [${buttonName(g,'spear')}]`
       : boss.guardT > 0
         ? 'GUARDING — WAIT OR HIT AT 28+ m/s'
         : exposed
@@ -449,10 +454,10 @@ export class HUD {
   }
 
   flash(kind) {
-    const b = this.game.prefs?.binds || {};
+    const swapKey = buttonName(this.game,'reloadBlade');
     const map = {
       'no-anchor': 'No anchor surface in range',
-      blades: this.game.prefs.language==='id' ? `Bilah patah! Tekan [${formatKey(b.reloadBlade)}] untuk mengganti` : `Blades shattered! Press [${formatKey(b.reloadBlade)}] to swap`,
+      blades: this.game.prefs.language==='id' ? `Bilah patah! Tekan [${swapKey}] untuk mengganti` : `Blades shattered! Press [${swapKey}] to swap`,
       swap: '',
       lowgas: 'LOW GAS PRESSURE',
     };
@@ -764,16 +769,18 @@ export class HUD {
     e.spearMini.classList.toggle('hidden',!!eng?.trial?.bladesOnly || !!g.story.school);
     e.spearAlert.classList.toggle('hidden', !activeShot && !nearCannon && !mountedCannon && !downedMate);
     if (activeShot) {
-      this.setText(e.spearKeyAlert, 'spkey', formatKey(b.spear));
+      this.setText(e.spearKeyAlert, 'spkey', buttonName(g,'spear'));
       this.setText(e.spearhint, 'sphint', shot.fuse > 0 ? `DETONATE  ·  ${shot.fuse.toFixed(2)}s` : 'AIRBURST  ·  DETONATE');
     } else if (mountedCannon) {
-      this.setText(e.spearKeyAlert, 'spkey', formatKey(b.interact));
-      this.setText(e.spearhint, 'sphint', g.cannon.reloadT > 0 ? `RELOADING CANNON (${g.cannon.reloadT.toFixed(1)}s)` : g.prefs.comfort ? 'DISMOUNT   ·   LMB FIRE' : 'DISMOUNT   ·   LMB FIRE   ·   RMB ZOOM');
+      this.setText(e.spearKeyAlert, 'spkey', buttonName(g,'interact'));
+      this.setText(e.spearhint, 'sphint', g.cannon.reloadT > 0 ? `RELOADING CANNON (${g.cannon.reloadT.toFixed(1)}s)` : g.input.usingPad ?
+        (g.prefs.comfort ? 'DISMOUNT   ·   X FIRE' : 'DISMOUNT   ·   X FIRE   ·   LT ZOOM') :
+        g.prefs.comfort ? 'DISMOUNT   ·   LMB FIRE' : 'DISMOUNT   ·   LMB FIRE   ·   RMB ZOOM');
     } else if (nearCannon) {
-      this.setText(e.spearKeyAlert, 'spkey', formatKey(b.interact));
+      this.setText(e.spearKeyAlert, 'spkey', buttonName(g,'interact'));
       this.setText(e.spearhint, 'sphint', 'MAN GARRISON CANNON');
     } else if (downedMate) {
-      this.setText(e.spearKeyAlert, 'spkey', formatKey(b.interact));
+      this.setText(e.spearKeyAlert, 'spkey', buttonName(g,'interact'));
       this.setText(e.spearhint, 'sphint', `REVIVE ${downedMate.name.toUpperCase()}`);
     }
 
@@ -791,7 +798,7 @@ export class HUD {
       e.gap.classList.toggle('ahead', ahead);
       e.gap.classList.toggle('neutral', trial.delta == null);
       this.setText(e.rival, 'rival', !trial.opponent ? 'GHOST OFF' : best ? 'MY BEST' : 'GOLD PACE');
-      this.setText(e.delta, 'delta', trial.delta == null ? '[' + formatKey(b.pacer) + ']' :
+      this.setText(e.delta, 'delta', trial.delta == null ? '[' + buttonName(g,'pacer') + ']' :
         (ahead ? '−' : '+') + Math.abs(trial.delta).toFixed(2) + 's');
     }
     if (trial?.kind==='duel'){
@@ -865,7 +872,7 @@ export class HUD {
     }
 
     const focus = p.hookMode === 'focus';
-    this.setText(e.hmode, 'hmode', `${ui(g,focus ? 'FOCUS' : 'SMART')} [${formatKey(b.hookMode)}]`);
+    this.setText(e.hmode, 'hmode', `${ui(g,focus ? 'FOCUS' : 'SMART')} [${buttonName(g,'hookMode')}]`);
     e.hmode.classList.toggle('focus', focus);
     e.hmode.classList.toggle('auto', !focus);
 
@@ -1012,10 +1019,10 @@ export class HUD {
           run.returning && !run.ready ? 'REVERSE' :
           run.returning && run.ready ? attack+' CROSS CUT' :
           active && !run.ready ? (run.side>0?'ORBIT   ››':'‹‹   ORBIT') :
-          armored ? (active && !isGun && p.speed>19 ? attack+' BREAK ARMOR' : trial?.bladesOnly ? `[${orbitKey}] FLANK` : `ARMOR [${formatKey(b.spear)}]`) :
+          armored ? (active && !isGun && p.speed>19 ? attack+' BREAK ARMOR' : trial?.bladesOnly ? `[${orbitKey}] FLANK` : `ARMOR [${buttonName(g,'spear')}]`) :
           guarded && p.speed<19 ? 'GUARDED' :
           isGun ? exposed ? attack+' NAPE' : inReach ? `[${orbitKey}] FLANK` : 'NAPE' :
-          !p.canExecute ? inReach && p.blade<=0 ? `[${formatKey(b.reloadBlade)}] BLADES` :
+          !p.canExecute ? inReach && p.blade<=0 ? `[${buttonName(g,'reloadBlade')}] BLADES` :
             inReach ? `[${orbitKey}] ORBIT` : 'NAPE' :
           weak ? `NEED ${p.execNeedSpeed} m/s` :
           p.lock.isBoss && !p.execLethal ? attack+' STRIKE!' : run.sweet ? attack+' PERFECT CUT' : attack+' EXECUTE!',

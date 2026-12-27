@@ -222,7 +222,7 @@ export class CameraRig {
     const base = this.baseFov;
     const execZoom = this.execT > 0 ? -7 * Math.sin((this.execT / this.execDur) * Math.PI) : 0;
     const speedFov = clamp(Math.max(0, sp - 9) * 0.42, 0, 19);
-    const wantFov = steady ? base : post ? (this.game.input.mouse.r ? 36 : 68) : clamp(base + speedFov + (fp ? 5 : 0), base, base + 24) + execZoom + this.impactFov * (_reducedMotion.matches ? 0.3 : 1);
+    const wantFov = steady ? base : post ? (this.game.input.mouse.r || this.game.input.padActions.has('hookL') ? 36 : 68) : clamp(base + speedFov + (fp ? 5 : 0), base, base + 24) + execZoom + this.impactFov * (_reducedMotion.matches ? 0.3 : 1);
     this.impactFov = damp(this.impactFov, 0, 11, rdt);
     this.fov = this.fovOverride ?? damp(this.fov, wantFov, 6.2, rdt);
     if (Math.abs(cam.fov - this.fov) > 0.01) { cam.fov = this.fov; cam.updateProjectionMatrix(); }

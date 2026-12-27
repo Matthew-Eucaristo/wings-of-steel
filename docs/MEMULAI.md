@@ -11,6 +11,8 @@ Gunakan browser desktop dengan WebGL 2 dan akselerasi perangkat keras aktif. Kli
 - **Mau bertarung di atas awan?** Pilih **Main → Kampanye → Bab IX · Lonceng Kesembilan**. Di tengah salju, cari pasak kuningan yang menyala.
 - **Mau mengejar skor?** Pilih **Main → Medan Latihan → Kejar Tengkuk**. Coba rangkai lima tebasan sebelum kakimu menyentuh tanah.
 
+![Panel Operasi menampilkan Bukit Lonceng, tingkat kesulitan dan pilihan kelas](operasi.jpg)
+
 ### Tingkat kesulitan kampanye
 
 Kamera awal mengikuti pengintai dari belakang. Tekan **V** untuk melihat dari matanya. Pilih kesulitan di layar kampanye sebelum berangkat. Pengaturan ini tersimpan dan tidak mengubah latihan, arena tanpa akhir, atau mode multipemain.
@@ -75,9 +77,23 @@ Tombol keyboard dapat diubah di **Pengaturan**. Petunjuk di layar mengikuti peng
 | Interaksi, meriam, bantuan rekan, atau kabel penyelamat | B | R3 |
 | Ulangi latihan | Y | R3 |
 | Putar ulang latihan pedang | P | View |
+| Sudut pandang | V | D-pad kiri |
+| Peta taktis | Tab | View |
+| Pilih peningkatan | 1, 2, 3 | D-pad kiri, bawah, kanan |
+| Lewati adegan | Spasi atau klik kiri | View |
 | Jeda | Esc | Menu |
 
 **V** beralih antara sudut pandang orang pertama dan ketiga. **Tab** membuka peta taktis. Klik peta untuk memasang titik tujuan. **Ctrl kiri** membantu pendaratan berguling. **H** menampilkan bantuan. Jika browser menolak penguncian kursor, gunakan tombol panah untuk melihat sekitar.
+
+### Bermain dengan stik
+
+Klik sekali di halaman untuk mengaktifkan suara. Tekan tombol stik agar browser mengenalinya. Pakai **D-pad** atau stik kiri untuk berpindah, **A** untuk memilih, **B** untuk kembali dan **LB / RB** untuk berganti tab. Pada layar Operasi, pilih bab dengan atas atau bawah. Lihat syarat pembukaan di panel kanan untuk bab yang terkunci. Tekan **Menu** untuk berangkat. Dengan keyboard, gunakan tombol panah, **Tab**, **Enter** dan **Esc**.
+
+- Geser stik kiri sedikit untuk berjalan pelan. Di **Pengaturan**, naikkan zona mati jika pengintai bergerak sendiri. Atur kekuatan getaran sampai nyaman atau turunkan ke 0%. Getaran membutuhkan kontroler dan browser yang mendukung dua motor.
+- Ketuk **A** saat hampir menyentuh tanah setelah jatuh cepat untuk berguling. Saat mengoperasikan meriam, tahan **LT** untuk memperbesar bidikan dan tekan **X** untuk menembak. Perbesaran mengikuti pengaturan kenyamanan kamera.
+- Tekan **View** untuk membuka peta. Gerakkan stik kanan lalu tekan **X** untuk menandai lokasi, **Y** untuk menghapusnya. **View** kembali ke layar asal.
+- Dalam latihan terbang, **View** mengganti bayangan pembanding. Setelah latihan pedang, **View** membuka tayangan ulang. Pakai stik kiri untuk menggeser waktu dan stik kanan untuk memutar kamera. **A** menjeda, **X** mengganti kamera, **Y** mengubah laju, **LB / RB** memilih tebasan dan **R3** menyembunyikan panel. Tekan **B** untuk kembali.
+- Jika stik yang dipakai terputus, penerbangan solo dijeda. Sambungkan kembali atau pilih **Lanjutkan** dengan mouse. Pertandingan daring tetap berjalan.
 
 ### Ayunan manual dan pertahanan
 
@@ -112,4 +128,4 @@ Buka **Kronik** untuk membaca catatan cerita. Buka **Karakter** untuk memakai ha
 
 Pada dua latihan pedang, tekan **P** untuk memutar ulang. **Spasi** memutar atau menjeda, **C** mengganti kamera, **H** menyembunyikan antarmuka, **J / L** melompat antarserangan, **↑ / ↓** mengatur kecepatan dan **← / →** menggeser waktu. Dalam tampilan orbit, seret mouse untuk melihat dari sudut lain.
 
-**Uji Bidik** berada di panel Uji Terbang. Pilih **Main di desktop** untuk berlatih menggunakan mouse selama 30 detik. Pilih **Masuk VR** pada perangkat WebXR yang mendukung sesi imersif melalui koneksi aman. Gunakan kontroler yang terlacak dan tarik pelatuk ke arah sasaran. Mode ini memakai posisi tetap. Kampanye dan penerbangan bebas tetap dimainkan di layar desktop.
+**Uji Bidik** berada di panel Uji Terbang. Pilih **Main di desktop** untuk berlatih menggunakan mouse atau stik selama 30 detik. Dengan stik, bidik menggunakan salah satu tuas dan tekan **RT** untuk menembak. Pilih **Masuk VR** pada perangkat WebXR yang mendukung sesi imersif melalui koneksi aman. Gunakan kontroler yang terlacak dan tarik pelatuk ke arah sasaran. Mode ini memakai posisi tetap. Kampanye dan penerbangan bebas tetap dimainkan di layar desktop.

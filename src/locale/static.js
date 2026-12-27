@@ -1,4 +1,11 @@
 export const labels = {
+  Operations: 'Operasi',
+  'Stick dead zone': 'Zona mati stik',
+  'Controller vibration': 'Getaran kontroler',
+  Mode: 'Mode',
+  Chapter: 'Bab',
+  'Mouse & stick sensitivity': 'Sensitivitas tetikus dan stik',
+  Weather: 'Cuaca',
   'Campaign difficulty': 'Tingkat kesulitan kampanye',
   'Interface language': 'Bahasa antarmuka',
   'RELOAD GAME': 'MUAT ULANG',

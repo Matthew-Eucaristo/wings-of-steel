@@ -1948,6 +1948,83 @@ const resumed=resuming.clean&&resuming.passes?.length===9;
 failed ||= !resumed;
 console.log((resumed?'PASS':'FAIL')+' checkpoint restores',JSON.stringify(resuming));
 
+// Drive the actual overlays with a gamepad in slot two. Deliberately hold
+// confirm, purchase and pause across mode changes to catch leaked edges.
+const pilot = await run(`(() => {
+ const g=game, input=g.input, find=(q)=>document.querySelector(q);
+ const before=structuredClone(g.prefs), old=[g.mode,g.arena,g.chapterIdx,g.maxWave,g.weather,g.cam.fp,g.playerClass];
+ const oldPads=Object.getOwnPropertyDescriptor(navigator,'getGamepads');
+ const pad={mapping:'standard',connected:true,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({value:0,pressed:false}))};
+ const hold=(...bits)=>pad.buttons.forEach((a,i)=>a.value=+(a.pressed=bits.includes(i)));
+ const tick=(n=1)=>{for(let i=0;i<n;i++){
+   g.menuInput(1/60);
+   if(g.locked||g.story.active)g.step(1/60);
+   input.endFrame();
+ }};
+ const press=(bit)=>{hold(bit);tick();hold();tick(2)};
+ const test={};
+ try {
+   Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[null,null,pad]});
+   g.mode='campaign';g.chapterIdx=0;g.prefs.introCutscene=true;
+   g.prefs.progress.chaptersCleared=[];g.prefs.progress.unlockAll=false;
+   g.returnToMenu();
+   find('#openplay').click();tick(2);
+   find('[data-chapter=ch2]').focus();
+   const key=(key)=>window.dispatchEvent(new KeyboardEvent('keydown',{key,code:key,bubbles:true,cancelable:true}));
+   key('Enter');
+   test.tab=!!(find('#start').disabled && !g.started && !g.story.active);
+   press(0);
+   test.locked=!!(!g.locked && g.chapterIdx===0 && find('#start').disabled);
+   press(12);press(12);
+   test.IX=g.chapterIdx===8&&!find('#start').disabled;
+   press(5);press(5);
+   test.training=g.mode==='training';
+   press(4);press(4);
+   test.restore=g.mode==='campaign'&&g.chapterIdx===8&&g.arena==='spire';
+   hold(0);tick(36);
+   test.intro=g.locked&&g.story.active&&!input.action('reel');
+   hold();tick();press(8);
+   test.skip=g.locked&&g.started&&!g.story.active;
+   if(!test.skip)return test;
+   g.offerUpgrades();
+   hold(13);tick(5);
+   test.purchase=!g.pendingUpgrades&&!input.action('spear');
+   hold();tick();
+   press(8);test.map=g.atlas.open&&!g.locked;
+   pad.axes[2]=.72;tick(14);pad.axes[2]=0;press(2);
+   test.waypoint=!!g.atlas.target&&find('#hl').textContent==='LT';
+   press(3);test.clear=!g.atlas.target;
+   press(1);press(9);
+   test.resume=g.locked;
+   key('Escape');tick(2);
+   test.pause=!g.locked&&!find('#paused').classList.contains('hidden');
+   press(9);tick(2);
+   pad.axes[0]=.48;tick();
+   test.walk=g.locked&&input.move.x>0&&input.move.x<.6;
+   pad.connected=false;tick();
+   test.disconnect=!g.locked&&!input.move.x&&!input.usingPad&&input.padActions.size===0&&find('#hl').textContent!=='LT';
+   pad.connected=true;tick(3);
+   find('#psettings').click();find('[data-tab=gameplay]').click();
+   find('[data-tab=gameplay]').focus();tick(3);
+   for(let i=0;i<5;i++)press(13);
+   test.slider=document.activeElement.id==='rumble';
+   input.controllerClick=true;
+   try { find('#closesettings').click(); } finally { input.controllerClick=false; }
+   return test;
+ } finally {
+   if(oldPads)Object.defineProperty(navigator,'getGamepads',oldPads);
+   else delete navigator.getGamepads;
+   find('#closedeploy').click();g.returnToMenu();
+   Object.assign(g.prefs,before);
+   [g.mode,g.arena,g.chapterIdx,g.maxWave,g.weather,g.cam.fp,g.playerClass]=old;
+   g.applyPrefs(false);g.world.applyAtmosphere(g.weather);
+   g.menuInput(1/60);
+ }
+})()`);
+const pilotReady=Object.keys(pilot).length===16 && Object.values(pilot).every(Boolean);
+failed ||= !pilotReady;
+console.log((pilotReady?'PASS':'FAIL')+' pilot controls',JSON.stringify(pilot));
+
 if (shotDir) {
   await run(`(() => { const g = window.game; g.mode = 'campaign'; g.returnToMenu(); g.step(1/60); g.post.render(g.elapsed); })()`);
   await snap('title');

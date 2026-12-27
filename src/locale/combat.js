@@ -72,6 +72,8 @@ export const combat = {
   '3RD': 'TP',
   AMMO: 'PELURU',
   'AIRBURST  ·  DETONATE': 'LEDAKKAN DI UDARA',
+  'DISMOUNT   ·   X FIRE': 'TURUN   ·   X TEMBAK',
+  'DISMOUNT   ·   X FIRE   ·   LT ZOOM': 'TURUN   ·   X TEMBAK   ·   LT BIDIK',
   'DISMOUNT   ·   LMB FIRE': 'TURUN   ·   KLIK KIRI TEMBAK',
   'DISMOUNT   ·   LMB FIRE   ·   RMB ZOOM': 'TURUN   ·   KIRI TEMBAK   ·   KANAN BIDIK',
   'MAN GARRISON CANNON': 'GUNAKAN MERIAM',

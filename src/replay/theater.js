@@ -112,7 +112,7 @@ export class Theater {
     const text = id ? 'Putar ulang' : 'Watch replay';
     this.entry.textContent = text.toUpperCase();
     this.hint.textContent =
-      '[' + (game.input.padActions.size ? 'View' : formatKey(game.prefs.binds.replay)) + '] ' + text;
+      '[' + (game.input.usingPad ? 'View' : formatKey(game.prefs.binds.replay)) + '] ' + text;
   }
   clean() {
     this.root.classList.toggle('clean');
@@ -170,6 +170,14 @@ export class Theater {
     el('keys').textContent = id
       ? 'Spasi  Jeda    ·    J / L  Tebasan    ·    H  Sembunyikan    ·    Esc  Menu'
       : 'Space  Play    ·    J / L  Strike    ·    H  Hide    ·    Esc  Menu';
+    if (g.input.usingPad) {
+      el('mouse').lastElementChild.textContent = id
+        ? 'LS Waktu · RS Kamera · R3 Sembunyikan'
+        : 'LS Seek · RS Orbit · R3 Hide';
+      el('keys').textContent = id
+        ? 'A Jeda · X Kamera · Y Laju · LB / RB Tebasan · B Kembali'
+        : 'A Play · X Camera · Y Speed · LB / RB Strike · B Return';
+    }
     icon(el('close'), X, id ? 'Lanjutkan permainan' : 'Return to game');
     icon(el('prev'), SkipBack, id ? 'Tebasan sebelumnya [J]' : 'Previous hit [J]');
     icon(el('next'), SkipForward, id ? 'Tebasan berikutnya [L]' : 'Next hit [L]');

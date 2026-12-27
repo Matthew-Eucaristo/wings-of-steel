@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { gallery } from './gallery.js';
 import { Drill, plateDistance, BULL_RADIUS } from './rangeModel.js';
 import { savePrefs } from './util.js';
+import { thumb } from './input/gamepad.ts';
 
 const el = (id) => document.getElementById(id);
 const gold = '#ffd594',
@@ -16,6 +17,11 @@ export class PrecisionRange {
     this.round = new Drill();
     this.raycaster = new THREE.Raycaster();
     this.pointer = new THREE.Vector2();
+    this.steer = { x: 0, y: 0 };
+    this.cross = el('gamepad-cursor');
+    el('range-ui').addEventListener('pointermove', () => {
+      this.cross.hidden = true;
+    });
     el('range-play').onclick = () => this.start(false);
     el('range-xr').onclick = () => this.start(true);
     el('range-exit').onclick = () => this.exit();
@@ -52,9 +58,11 @@ export class PrecisionRange {
       available = !!(await navigator.xr?.isSessionSupported('immersive-vr'));
     } catch {}
     el('range-xr').disabled = !available;
-    if(this.game.prefs.language==='id'){
-      el('range-xr').textContent=available?'MASUK VR':'VR TAK TERSEDIA';
-      el('range-xr').title=available?'Posisi tetap · Gunakan kontroler yang terlacak':'Memerlukan headset WebXR dan koneksi aman';
+    if (this.game.prefs.language === 'id') {
+      el('range-xr').textContent = available ? 'MASUK VR' : 'VR TAK TERSEDIA';
+      el('range-xr').title = available
+        ? 'Posisi tetap · Gunakan kontroler yang terlacak'
+        : 'Memerlukan headset WebXR dan koneksi aman';
       return;
     }
     el('range-xr').textContent = available ? 'ENTER VR' : 'VR UNAVAILABLE';
@@ -120,6 +128,8 @@ export class PrecisionRange {
       }
       this.session = session;
       this.active = true;
+      this.pointer.set(0, 0);
+      this.cross.hidden = true;
       this.key = immersive ? 'rangeBestXR' : 'rangeBest';
       el('deploy').classList.add('hidden');
       el('range-ui').classList.toggle('hidden', immersive);
@@ -171,6 +181,31 @@ export class PrecisionRange {
     el('deploy').classList.remove('hidden');
     el('range-play').focus();
   }
+  control(pad, press, dt) {
+    if (this.session || !this.active) return;
+    if (press & (1 << 11)) {
+      this.reset();
+      return;
+    }
+    const axes = pad.axes;
+    const aim = thumb(this.steer, axes[2], axes[3], true, this.game.prefs.deadZone);
+    if (!aim.x && !aim.y) thumb(aim, axes[0], axes[1], true, this.game.prefs.deadZone);
+    const shoot = press & (1 | 4 | 128);
+    if (!(aim.x || aim.y || shoot)) return;
+    const sensitivity = (0.85 + 0.15 * this.game.prefs.sensMult) * dt * 2;
+    const p = this.pointer;
+    p.x = THREE.MathUtils.clamp(p.x + (aim.x * sensitivity) / this.camera.aspect, -1, 1);
+    p.y = THREE.MathUtils.clamp(p.y - aim.y * sensitivity, -1, 1);
+    this.cross.style.left = 50 + p.x * 50 + '%';
+    this.cross.style.top = 50 - p.y * 50 + '%';
+    this.cross.hidden = false;
+    if (shoot) {
+      if (this.round.state === 'complete') return this.reset();
+      this.camera.updateWorldMatrix(true, false);
+      this.raycaster.setFromCamera(p, this.camera);
+      this.shoot(this.raycaster.ray);
+    }
+  }
   shoot(ray) {
     const q = this.round;
     if (q.state === 'complete' || document.hidden) return;
@@ -203,7 +238,18 @@ export class PrecisionRange {
   }
   drawSign() {
     const q = this.round;
-    const stamp = [q.state, q.score, q.shots, q.run, Math.ceil(q.left * 10), this.feedback].join('/');
+    const local = this.game.prefs.language === 'id';
+    const controller = !this.session && document.body.classList.contains('console-input');
+    const stamp = [
+      local,
+      controller,
+      q.state,
+      q.score,
+      q.shots,
+      q.run,
+      Math.ceil(q.left * 10),
+      this.feedback,
+    ].join('/');
     if (stamp === this.last) return;
     this.last = stamp;
     const c = this.ctx;
@@ -216,51 +262,98 @@ export class PrecisionRange {
       c.fillText(str, x, y, 1230);
     };
     const best = this.game.prefs[this.key] || 0;
+    const ident = local ? 'UJI BIDIK' : 'MARKSMAN TRIAL';
+    const hits = local ? ' KENA' : ' HITS';
+    const score = local ? 'REKOR   ' : 'BEST   ';
     if (q.state === 'complete') {
-      line((this.newBest ? 'NEW RECORD    ' : 'FINAL SCORE    ') + pad(q.score), 64, 640, 75, gold, 'Cinzel');
+      line(
+        (this.newBest
+          ? local
+            ? 'REKOR BARU    '
+            : 'NEW RECORD    '
+          : local
+            ? 'SKOR AKHIR    '
+            : 'FINAL SCORE    ') + pad(q.score),
+        64,
+        640,
+        75,
+        gold,
+        'Cinzel',
+      );
       line(
         q.hits +
           '/' +
           q.shots +
-          '   HITS     ·     ' +
+          hits +
+          '     ·     ' +
           q.accuracy +
-          '%    ACCURACY     ·     ' +
+          (local ? '%    AKURASI     ·     ' : '%    ACCURACY     ·     ') +
           q.perfect +
-          '    BULLSEYES     ·     ' +
+          (local ? '    TEPAT SASARAN     ·     ' : '    BULLSEYES     ·     ') +
           q.longest +
-          '    STREAK',
+          (local ? '    BERUNTUN' : '    STREAK'),
         42,
         640,
         145,
       );
       line(
         this.session
-          ? 'TRIGGER TO REPLAY     ·     END SESSION TO EXIT'
-          : 'R    RETRY      /      ESC    RETURN      ·      BEST    ' + pad(best),
+          ? local
+            ? 'TEKAN PELATUK UNTUK MENGULANG   ·   AKHIRI SESI UNTUK KELUAR'
+            : 'TRIGGER TO REPLAY     ·     END SESSION TO EXIT'
+          : (controller ? 'RT' : 'R') +
+              (local ? '   ULANG   /   ' : '   RETRY   /   ') +
+              (controller ? 'B' : 'ESC') +
+              (local ? '   KEMBALI    ·    ' : '   RETURN    ·    ') +
+              score +
+              pad(best),
         38,
         640,
         211,
         gold,
       );
     } else if (q.state === 'ready') {
-      line('MARKSMAN TRIAL', 65, 640, 85, gold, 'Cinzel');
+      line(ident, 65, 640, 85, gold, 'Cinzel');
       line(
-        '30 SECONDS    ·    ' + (this.session ? 'PULL TRIGGER' : 'CLICK THE TARGET') + ' TO START',
+        local
+          ? '30 DETIK   ·   ' +
+              (this.session ? 'TEKAN PELATUK' : controller ? 'BIDIK DENGAN STIK + RT' : 'KLIK SASARAN') +
+              ' UNTUK MULAI'
+          : '30 SECONDS    ·    ' +
+              (this.session ? 'PULL TRIGGER' : controller ? 'AIM WITH STICK + RT' : 'CLICK THE TARGET') +
+              ' TO START',
         47,
         640,
         153,
       );
-      line('BULLSEYE   +150      /      OUTER   +100      /      BEST   ' + pad(best), 38, 640, 212, gold);
+      line(
+        (local
+          ? 'TENGAH   +150      /      LUAR   +100      /      '
+          : 'BULLSEYE   +150      /      OUTER   +100      /      ') +
+          score +
+          pad(best),
+        38,
+        640,
+        212,
+        gold,
+      );
     } else {
-      line('SCORE', 32, 196, 52, gold);
+      line(local ? 'SKOR' : 'SCORE', 32, 196, 52, gold);
       line(pad(q.score), 94, 196, 143);
-      line('SECONDS', 32, 640, 52, gold);
+      line(local ? 'DETIK' : 'SECONDS', 32, 640, 52, gold);
       line((Math.ceil(q.left * 10) * 0.1).toFixed(1), 94, 640, 143, q.left <= 5 ? '#ff996d' : paper);
-      line('STREAK', 32, 1084, 52, gold);
+      line(local ? 'BERUNTUN' : 'STREAK', 32, 1084, 52, gold);
       line(String(q.run) + '   ×' + q.multiplier, 87, 1084, 143);
-      line(q.hits + ' / ' + q.shots + '   HITS', 37, 196, 208, gold);
-      line(this.feedback || 'MARKSMAN TRIAL', 46, 640, 211, this.feedback === 'MISS' ? '#ff957a' : gold);
-      line(q.accuracy + '%  ACCURACY', 37, 1084, 208, gold);
+      line(q.hits + ' / ' + q.shots + '  ' + hits, 37, 196, 208, gold);
+      const feedback = local
+        ? this.feedback
+            .replace('BULLSEYE', 'TEPAT')
+            .replace('HIT', 'KENA')
+            .replace('TOO SLOW', 'TERLAMBAT')
+            .replace('MISS', 'MELESET')
+        : this.feedback;
+      line(feedback || ident, 46, 640, 211, this.feedback === 'MISS' ? '#ff957a' : gold);
+      line(q.accuracy + (local ? '%  AKURASI' : '%  ACCURACY'), 37, 1084, 208, gold);
     }
     this.texture.needsUpdate = true;
   }

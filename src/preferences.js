@@ -20,6 +20,8 @@ const choices = {
 const bounds = {
   fov: [64, 96],
   sensMult: [0.3, 2.5],
+  deadZone: [0.05, 0.4],
+  rumble: [0, 1],
   volume: [0, 1],
   musicVol: [0, 1],
   sfxVol: [0, 1],

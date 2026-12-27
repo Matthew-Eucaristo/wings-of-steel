@@ -3,11 +3,13 @@
 export function bindPointer(game, canvas) {
   let requested = false;
   let free = false;
+  let padFlight = false;
 
   function change(locked, fallback = false) {
     game.input.clear();
     game.locked = locked;
     free = fallback;
+    padFlight = fallback && game.input.controllerClick;
     canvas.classList.toggle('free-look', fallback);
     game.syncPause();
   }
@@ -19,6 +21,13 @@ export function bindPointer(game, canvas) {
   }
 
   game.lock = () => {
+    // A controller click is not a trusted DOM pointer gesture. Retain
+    // keyboard and stick flight without asking Chrome for pointer lock.
+    if (game.input.controllerClick) {
+      requested = false;
+      change(true, true);
+      return;
+    }
     requested = true;
     if (!canvas.requestPointerLock) return fallback();
     try {
@@ -42,8 +51,15 @@ export function bindPointer(game, canvas) {
       change(false);
     }
   });
+  canvas.addEventListener('pointerdown', (e) => {
+    if (padFlight && e.isTrusted && e.pointerType === 'mouse') game.lock();
+  });
   addEventListener('keydown', (e) => {
-    if (free && e.code === 'Escape' && !e.defaultPrevented) game.unlock();
+    if (free && e.code === 'Escape' && !e.defaultPrevented) {
+      // The menu handler sees this same keydown after unlock.
+      e.preventDefault();
+      game.unlock();
+    }
   });
   addEventListener('blur', () => {
     if (game.locked) game.unlock();

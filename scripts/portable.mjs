@@ -20,8 +20,10 @@ function embed(file) {
 
 let html = read('index.html');
 const files = { 'sky.webp': embed('sky.webp') };
-for (const f of readdirSync(join(root, 'audio'))) {
-  if (f.endsWith('.mp3')) files['audio/' + f] = embed('audio/' + f);
+for (const [dir, type] of [['audio', '.mp3'], ['folio', '.webp']]) {
+  for (const file of readdirSync(join(root, dir))) {
+    if (file.endsWith(type)) files[dir + '/' + file] = embed(dir + '/' + file);
+  }
 }
 const code = html.match(/<script[^>]+src="([^"]+\.js)"[^>]*><\/script>/);
 assert.ok(code, 'A Vite production build is required');

@@ -7,7 +7,8 @@ import { ARENAS } from './progression.js';
 import { AIRYARD, CITY, WATERWORKS, inSector, sector } from './field.js';
 import { VIADUCT, RUNS, onRail } from './rail/service.ts';
 import { moorings } from './yardPlan.js';
-import { formatKey } from './util.js';
+import { buttonName } from './input/prompts.js';
+import { thumb } from './input/gamepad.ts';
 
 const size = 840,
   half = size / 2,
@@ -33,13 +34,15 @@ export function projection(zone) {
 }
 function objective(g) {
   const e = g.engineers;
-  if (e.trial?.goal && g.mode === 'training') return [e.trial.goal, e.trial.bladesOnly ? 'Target' : 'Next gate'];
+  if (e.trial?.goal && g.mode === 'training')
+    return [e.trial.goal, e.trial.bladesOnly ? 'Target' : 'Next gate'];
   if (e.rescue?.goal) return [e.rescue.goal, e.rescue.name];
-  if (e.dispatch?.bellMode)return [e.dispatch.deck,e.dispatch.id?'Benteng':'Bellwalker'];
-  if (e.dispatch)return [e.dispatch.deck,e.dispatch.railMode?(e.dispatch.id?'Kereta':'Valley Line'):'Oriel'];
+  if (e.dispatch?.bellMode) return [e.dispatch.deck, e.dispatch.id ? 'Benteng' : 'Bellwalker'];
+  if (e.dispatch)
+    return [e.dispatch.deck, e.dispatch.railMode ? (e.dispatch.id ? 'Kereta' : 'Valley Line') : 'Oriel'];
   if (e.batteries?.goal) return [e.batteries.goal, e.batteries.name];
   if (e.signals?.goal) return [e.signals.goal, 'Signal tower'];
-  if (e.winches?.goal) return [e.winches.goal,e.winches.name];
+  if (e.winches?.goal) return [e.winches.goal, e.winches.name];
   if (e.wagon.visible) return [e.convoyPos, 'Engineer convoy'];
   const boss = g.titans.find((t) => t.alive && t.isBoss);
   if (boss) return [boss.nape.c, 'Boss'];
@@ -48,17 +51,28 @@ function fixes(g) {
   const points = g.world.depots
     .filter((d) => inSector(d.pos, g.arena))
     .map((d) => ({ pos: d.pos, name: d.name, color: depot }));
-  if (g.engineers.batteries) for (const post of g.engineers.batteries.posts){
-    if(post.hp && post!==g.engineers.batteries.priority) points.push({pos:post.pos,name:post.name+' gun',color:gold});
+  if (g.engineers.batteries)
+    for (const post of g.engineers.batteries.posts) {
+      if (post.hp && post !== g.engineers.batteries.priority)
+        points.push({ pos: post.pos, name: post.name + ' gun', color: gold });
+    }
+  const bell = g.engineers.dispatch;
+  if (bell?.bellMode) {
+    for (const b of bell.signals.posts)
+      if (b.travel < 1)
+        points.push({
+          pos: b.point,
+          name: (bell.id ? 'Perlindungan ' : 'Shelter ') + (b.index + 1),
+          color: '#70dafa',
+          shelter: b,
+        });
   }
-  const bell=g.engineers.dispatch;
-  if(bell?.bellMode){
-    for(const b of bell.signals.posts)if(b.travel<1)points.push({pos:b.point,name:(bell.id?'Perlindungan ':'Shelter ')+(b.index+1),color:'#70dafa',shelter:b});
-  }
-  const drive=g.engineers.winches;
-  if(drive?.goal){
-    for(const post of drive.posts)if(post.travel<1&&post!==drive.priority)points.push({pos:post.point,name:post.name,color:gold});
-    points.push({pos:g.engineers.convoyPos,name:'Engineer convoy',color:gold});
+  const drive = g.engineers.winches;
+  if (drive?.goal) {
+    for (const post of drive.posts)
+      if (post.travel < 1 && post !== drive.priority)
+        points.push({ pos: post.point, name: post.name, color: gold });
+    points.push({ pos: g.engineers.convoyPos, name: 'Engineer convoy', color: gold });
   }
   const goal = objective(g);
   if (goal) points.unshift({ pos: goal[0], name: goal[1], color: gold, mission: true });
@@ -75,28 +89,11 @@ export class Atlas {
     this.panel = el('atlas');
     this.pin = el('route-pin');
     this.open = false;
+    this.pointer = el('atlas-cursor');
+    this.stick = { x: 0, y: 0 };
     this.canvas.onclick = (e) => {
       const box = this.canvas.getBoundingClientRect();
-      const pos = this.proj.toWorld(
-        ((e.clientX - box.left) * size) / box.width,
-        ((e.clientY - box.top) * size) / box.height,
-      );
-      if (!inSector(pos, game.arena)) return;
-      let selected = null,
-        snap = 14 / this.proj.scale;
-      for (const item of this.fixes) {
-        const d = Math.hypot(item.pos.x - pos.x, item.pos.z - pos.z);
-        if (d >= snap) continue;
-        snap = d;
-        selected = item;
-      }
-      if (!selected) {
-        pos.y = 250;
-        const hit = game.world.col.raycast(pos, down, 260, { dynamics: false });
-        pos.y = hit ? hit.point.y + 1.5 : 1.5;
-        selected = { pos, name: 'Waypoint' };
-      }
-      this.select(selected);
+      this.markAt(((e.clientX - box.left) * size) / box.width, ((e.clientY - box.top) * size) / box.height);
     };
     this.canvas.oncontextmenu = (e) => {
       e.preventDefault();
@@ -136,13 +133,55 @@ export class Atlas {
       else this.show(true);
     });
   }
+  markAt(u, v) {
+    const game = this.g;
+    const pos = this.proj.toWorld(u, v);
+    if (!inSector(pos, this.region)) return;
+    let selected = null,
+      snap = 14 / this.proj.scale;
+    for (const item of this.fixes) {
+      const d = Math.hypot(item.pos.x - pos.x, item.pos.z - pos.z);
+      if (d >= snap) continue;
+      snap = d;
+      selected = item;
+    }
+    if (!selected) {
+      pos.y = 250;
+      const hit = game.world.col.raycast(pos, down, 260, { dynamics: false });
+      pos.y = hit ? hit.point.y + 1.5 : 1.5;
+      selected = { pos, name: 'Waypoint' };
+    }
+    this.select(selected);
+  }
+  positionCursor(u, v) {
+    // Limit the reticle to the same round playable area used for pinning.
+    const dx = u - half,
+      dy = v - half;
+    const scale = Math.min(1, (half - border - 0.1) / Math.max(1, Math.hypot(dx, dy)));
+    this.u = half + dx * scale;
+    this.v = half + dy * scale;
+    this.pointer.style.left = (this.u * 100) / size + '%';
+    this.pointer.style.top = (this.v * 100) / size + '%';
+  }
+  moveCursor(pad, dt) {
+    const { x, y } = thumb(this.stick, pad.axes[2], pad.axes[3], true, this.g.prefs.deadZone);
+    if (!(x || y)) return false;
+    const speed = dt * size * 0.62;
+    this.positionCursor(this.u + x * speed, this.v + y * speed);
+    return true;
+  }
+  markCursor() {
+    if (this.open) this.markAt(this.u, this.v);
+  }
   show(autoResume) {
     const g = this.g;
     if (!g.started || g.player.dead || g.story.active || (g.won && !g.endless) || g.contextLost) return;
     this.open = true;
     this.autoResume = autoResume;
-    this.zone = sector(g.engineers.dispatch?.railMode?'rail':g.arena);
+    this.region = g.engineers.dispatch?.railMode ? 'rail' : g.arena;
+    this.zone = sector(this.region);
     this.proj = projection(this.zone);
+    this.positionCursor(...this.proj.toMap(this.target || g.player.pos));
     this.fixes = fixes(g);
     const options = this.fixes.filter((f) => f.color === depot);
     options.sort((a, b) => a.pos.distanceToSquared(g.player.pos) - b.pos.distanceToSquared(g.player.pos));
@@ -165,6 +204,7 @@ export class Atlas {
     this.fix = fix;
     this.target = fix.pos;
     this.label = fix.name;
+    this.positionCursor(...this.proj.toMap(fix.pos));
     this.draw();
   }
   clearPin() {
@@ -186,7 +226,10 @@ export class Atlas {
       this.clearPin();
       return;
     }
-    if(this.fix.shelter?.travel>=1){this.clearPin();return}
+    if (this.fix.shelter?.travel >= 1) {
+      this.clearPin();
+      return;
+    }
     if (this.fix.mission) {
       const goal = objective(this.g);
       if (!goal) {
@@ -336,27 +379,34 @@ export class Atlas {
         );
       }
     }
-    if(g.engineers.dispatch?.bellMode){
-      const r=g.engineers.dispatch;
-      for(const b of r.signals.posts){
-        const [x,y]=toMap(b.point);
-        const done=b.travel>=1;
-        circle(x,y,11,done?'#61d592':'#96e4ff','#1c373e',2);
-        text(x,y+4,done?'✓':String(b.index+1),'#142132','bold 14px Rajdhani');
+    if (g.engineers.dispatch?.bellMode) {
+      const r = g.engineers.dispatch;
+      for (const b of r.signals.posts) {
+        const [x, y] = toMap(b.point);
+        const done = b.travel >= 1;
+        circle(x, y, 11, done ? '#61d592' : '#96e4ff', '#1c373e', 2);
+        text(x, y + 4, done ? '✓' : String(b.index + 1), '#142132', 'bold 14px Rajdhani');
       }
     }
-    if(g.engineers.dispatch?.railMode){
-      const ride=g.engineers.dispatch;
-      circle(half,half,VIADUCT.radius*scale,null,'#d5bd86',7);
-      circle(half,half,VIADUCT.radius*scale,null,'#464146',4);
-      for(const [j,signal] of RUNS.entries()){
-        const [x,y]=toMap(onRail(new Vector3(),signal.marker));
-        circle(x,y,8,j+1<ride.path.phase?'#51d897':j+1===ride.path.phase?gold:'#c3755d','#131c27',2);
-        text(x,y+4,String(j+1),'#142132','bold 13px Rajdhani');
+    if (g.engineers.dispatch?.railMode) {
+      const ride = g.engineers.dispatch;
+      circle(half, half, VIADUCT.radius * scale, null, '#d5bd86', 7);
+      circle(half, half, VIADUCT.radius * scale, null, '#464146', 4);
+      for (const [j, signal] of RUNS.entries()) {
+        const [x, y] = toMap(onRail(new Vector3(), signal.marker));
+        circle(
+          x,
+          y,
+          8,
+          j + 1 < ride.path.phase ? '#51d897' : j + 1 === ride.path.phase ? gold : '#c3755d',
+          '#131c27',
+          2,
+        );
+        text(x, y + 4, String(j + 1), '#142132', 'bold 13px Rajdhani');
       }
-      for(const [i,at] of ride.track.deck.entries()){
-        const color=i===0?'#fbca6c':'#79e5e7';
-        rectangle(at.x,at.z,14,7,ride.track.frames[i].rotation.y,color,'#121819');
+      for (const [i, at] of ride.track.deck.entries()) {
+        const color = i === 0 ? '#fbca6c' : '#79e5e7';
+        rectangle(at.x, at.z, 14, 7, ride.track.frames[i].rotation.y, color, '#121819');
       }
     }
     if (g.arena === 'airyard')
@@ -380,7 +430,7 @@ export class Atlas {
         line(...toMap(route.points[i - 1]), ...toMap(route.points[i]), i <= route.index ? '#558e92' : gold, 2);
       for (const [i, pt] of route.points.entries()) {
         const [x, y] = toMap(pt);
-        const past=route.bladesOnly ? !route.targets[i].alive : i<route.index;
+        const past = route.bladesOnly ? !route.targets[i].alive : i < route.index;
         circle(x, y, 10, '#16202b', past ? '#558e92' : gold, 2);
         text(x, y + 5, i + 1);
       }
@@ -423,7 +473,7 @@ export class Atlas {
         circle(...toMap(peer.pos), 6, g.net.dueling ? danger : ally, '#061622', 2);
     for (const f of this.fixes) {
       const [x, y] = toMap(f.pos);
-      if(f.shelter) continue;
+      if (f.shelter) continue;
       if (f.color === danger) {
         circle(x, y, 6, danger, '#311615', 2);
         continue;
@@ -459,19 +509,35 @@ export class Atlas {
     ctx.stroke();
     ctx.restore();
 
+    this.legend();
+  }
+  legend() {
+    const g = this.g,
+      zone = this.zone,
+      pad = g.input.usingPad,
+      id = g.prefs.language === 'id';
     const arena = ARENAS.find((a) => a.id === g.arena);
-    el('atlas-name').textContent = arena ? place(arena,g.prefs.language).name : 'Halvard';
+    el('atlas-name').textContent = arena ? place(arena, g.prefs.language).name : 'Halvard';
     el('atlas-mode').textContent = g.net.active
       ? ui(g, 'ROOM SNAPSHOT  /  ONLINE')
       : zone === AIRYARD
-        ? g.prefs.language==='id'?'KODE ' + g.world.airyard.seed + '  /  JEDA' : 'SEED ' + g.world.airyard.seed + '  /  PAUSED'
+        ? g.prefs.language === 'id'
+          ? 'KODE ' + g.world.airyard.seed + '  /  JEDA'
+          : 'SEED ' + g.world.airyard.seed + '  /  PAUSED'
         : ui(g, 'FIELD SURVEY  /  PAUSED');
     el('atlas-legend').textContent = el('obj').textContent;
     el('atlas-status').textContent = this.target
-      ? ui(g,this.label) + ' · ' + Math.round(this.target.distanceTo(g.player.pos)) + ' m'
-      : ui(g,'Click the map to place a waypoint.');
+      ? ui(g, this.label) + ' · ' + Math.round(this.target.distanceTo(g.player.pos)) + ' m'
+      : pad
+        ? id
+          ? 'Geser stik kanan dan tekan X.'
+          : 'Use right stick and X to mark.'
+        : ui(g, 'Click the map to place a waypoint.');
     el('atlas-clear').disabled = !this.target;
     el('atlas-back').textContent =
-      formatKey(g.prefs.binds.map) + ' · ' + ui(g,this.autoResume ? 'Return to flight' : 'Back to pause');
+      (pad ? (id ? 'X Tandai · Y Hapus · ' : 'X Mark · Y Clear · ') : '') +
+      buttonName(g, 'map') +
+      ' · ' +
+      ui(g, this.autoResume ? 'Return to flight' : 'Back to pause');
   }
 }

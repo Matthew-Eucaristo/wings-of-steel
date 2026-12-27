@@ -1,0 +1,130 @@
+#settings .pad-calibration {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.2em;
+}
+.console-input :is(button, input, select):focus {
+  outline: 2px solid #ffeab3 !important;
+  outline-offset: 2px;
+  z-index: 2;
+}
+.console-input #title nav button:focus {
+  outline: none !important;
+}
+#gamepad-cursor {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  border: 1.7px solid white;
+  border-radius: 50%;
+  box-shadow:
+    0 0 1px 1.5px #071224,
+    0 0 8px #0b162997,
+    inset 0 0 1px 1px #071224;
+}
+#gamepad-cursor:before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  transform: translate(-50%, -50%);
+  background: #fff1b0;
+  border-radius: 50%;
+  box-shadow: 0 0 1px 1px #091628;
+}
+.console-input #range-ui {
+  cursor: none;
+}
+.pad-legend,
+.console-input #foot > span,
+.console-input .ops-arrows,
+.console-input #closedeploy kbd:first-child,
+.console-input #closestory kbd:first-child {
+  display: none;
+}
+.console-input .pad-legend,
+.console-input #foot .pad-legend {
+  display: flex;
+  align-items: center;
+  gap: 0.61em;
+}
+#foot .pad-legend {
+  display: none;
+}
+#deploy .pad-legend,
+#storybook .pad-legend {
+  font: 600 0.95em/1 var(--label);
+  letter-spacing: 0.07em;
+  color: var(--paper);
+  text-transform: uppercase;
+}
+.console-input #title .pad-legend kbd,
+.console-input #deploy .pad-legend kbd,
+.console-input #storybook .pad-legend kbd {
+  height: 1.84em;
+  display: inline-grid;
+  place-items: center;
+  background: #0f2030;
+  border: 1px solid #deb887;
+  border-radius: 5px;
+  letter-spacing: 0.06em;
+}
+.console-input #closedeploy:before,
+.console-input #closestory:before {
+  content: 'B';
+  display: grid;
+  place-items: center;
+  width: 1.79em;
+  height: 1.79em;
+  color: #ffbaa6;
+  background: #471c16;
+  border: 1px solid #ff9072;
+  border-radius: 50%;
+  font-weight: 700;
+}
+@media (max-width: 765px) {
+  #deploy .ops-footer .pad-legend,
+  #storybook .ops-footer .pad-legend,
+  #title #foot .pad-legend {
+    display: none;
+  }
+}
+.console-input #skip .kb-legend {
+  display: none;
+}
+.console-input #skip .pad-legend {
+  display: inline-flex;
+}
+.atlas-board {
+  position: relative;
+  align-self: center;
+}
+#atlas-cursor {
+  display: none;
+  pointer-events: none;
+  position: absolute;
+  width: 23px;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border: 2px solid #f3d698;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1px #10141c,
+    inset 0 0 0 1px #10141c;
+}
+.console-input #atlas-cursor {
+  display: grid;
+  place-items: center;
+}
+#atlas-cursor::before {
+  content: '';
+  background: white;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #0f1d2b;
+  width: 3px;
+  aspect-ratio: 1;
+}

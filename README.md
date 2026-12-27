@@ -21,6 +21,23 @@ Choose **Story**, **Standard** or **Veteran** before deployment. The first six c
 
 From phase two onward, use **Retry Phase** on the pause or defeat screen to return with full health. The checkpoint preserves mission progress, vehicle condition, damaged terrain, upgrades and inventory at phase entry. The clock includes failed attempts. Going back to the title, restarting a chapter or reloading the page clears the current checkpoint.
 
+## Controller flight
+
+Click the page once to enable sound, then press a controller button. On a standard Xbox-style layout use **LS or D-pad** to move, **A** to confirm, **B** to go back, and **LB / RB** to change tabs. Choose a chapter with up or down. Press **Menu** to deploy from the briefing. Arrow keys, Tab, Enter and Esc also work.
+
+| Action | Controller |
+| --- | --- |
+| Move, look, attach left and right cables | LS, RS, LT and RT |
+| Orbit, reel or jump, boost, strike | Hold L3, A, LB or RB, X |
+| Toggle smart aim, gas, blades, spear, squad | B, Y, D-pad up, down, right |
+| Camera, interact, rescue, retry a drill | D-pad left, R3 for contextual actions |
+| Choose an upgrade | D-pad left, down or right |
+| Skip scene, tactical map, pace ghost or replay | View, depending on mode |
+| Mark or clear a waypoint on the map | RS then X to mark, Y to clear |
+| Pause or resume | Menu |
+
+Change stick dead zone and vibration strength under **Settings → Gameplay**. The browser and controller must support dual rumble. Losing the active controller pauses solo flight. The desktop Marksman Trial accepts either stick and RT to shoot.
+
 ## What to play
 
 | Mode | Challenge |
@@ -30,7 +47,7 @@ From phase two onward, use **Retry Phase** on the pause or defeat screen to retu
 | Flight Trial | Eight gates per arena, split times and a gold pace pilot or your best recorded route. |
 | Nape Run | Chain five cuts before touching the ground. Perfect strikes reduce your adjusted time. |
 | Crown Duel | Learn a boss's tells and follow an armor break with a return strike. Press **P** after a blade trial to study the fight in replay. |
-| Marksman Trial | Thirty seconds at a fixed firing line. Play with a mouse or tracked controllers on supported WebXR hardware. VR is limited to this range. |
+| Marksman Trial | Thirty seconds at a fixed firing line. Play with a mouse, a gamepad or tracked controllers on supported WebXR hardware. VR is limited to this range. |
 | Multiplayer | Local skirmish, a shared five-target hunt or aerial PvP. Remote rooms need a separate WebSocket relay. |
 
 Progress and personal bests live in browser storage under the current origin. A local copy and the public site have separate saves.

@@ -5,10 +5,10 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>WINGS OF STEEL — ODM Tactical Action</title>
-<meta name="description" content="First-person ODM-gear action in the browser: swing on dual grappling cables, command an AI Survey Corps squadron, and defend Halvard District." />
+<meta name="description" content="Swing on twin cables, strike from the sky and protect a city on the run. Nine playable chapters in first or third person, built for desktop browsers." />
 <meta name="theme-color" content="#0a0e14" />
 <meta property="og:title" content="WINGS OF STEEL — ODM Tactical Action" />
-<meta property="og:description" content="First-person ODM-gear action in the browser: swing on dual grappling cables, command an AI Survey Corps squadron, and defend Halvard District." />
+<meta property="og:description" content="Swing on twin cables, strike from the sky and protect a city on the run. Nine playable chapters in first or third person, built for desktop browsers." />
 <meta property="og:type" content="website" />
 <meta property="og:image" content="./og.jpg" />
 <link rel="preload" as="image" href="./citadel.webp" />
@@ -24,6 +24,7 @@
 </dialog>
 <noscript>Wings of Steel requires JavaScript and WebGL 2 in a desktop browser.</noscript>
 <div id="range-ui" class="hidden" aria-label="Marksman trial">
+  <i id="gamepad-cursor" hidden></i>
   <div><button type="button" class="ghost sm" id="range-exit">ESC &nbsp; RETURN</button>
   <button type="button" class="sm hidden" id="range-retry">R &nbsp; RETRY</button></div>
 </div>
@@ -179,7 +180,7 @@
   </div>
 
   <div id="struggle" class="hidden">
-    <div>GRABBED! Mash <kbd>LMB</kbd> / <kbd id="struggle-key">SPACE</kbd> to sever fingers!</div>
+    <div>GRABBED! Mash <kbd id="struggle-cut">LMB</kbd> / <kbd id="struggle-key">SPACE</kbd> to sever fingers!</div>
     <div class="bar"><i id="strb"></i></div>
   </div>
 
@@ -207,24 +208,42 @@
     </nav>
   </div>
   <div id="utilities"><button type="button" id="switch-language" title="Ganti ke bahasa Indonesia" lang="id">ID</button><button id="sound"></button><button id="fullscreen"></button></div>
-  <footer id="foot"><span><kbd>↑</kbd><kbd>↓</kbd> Navigate</span><span><kbd>Enter</kbd> Select</span><small id="bestbanner"></small><small id="loading">Preparing Halvard…</small></footer>
+  <footer id="foot"><span><kbd>↑</kbd><kbd>↓</kbd> Navigate</span><span><kbd>Enter</kbd> Select</span><span class="pad-legend"><kbd>LS</kbd> Navigate <kbd>A</kbd> Select</span><small id="bestbanner"></small><small id="loading">Preparing Halvard…</small></footer>
 </div>
 
-<div id="deploy" class="hidden">
-  <div class="modal-card xwide">
-    <div class="modal-head">
-      <small>OPERATIONS COMMAND</small>
-      <h2>SELECT OPERATION</h2>
-    </div>
+<div id="deploy" class="hidden" role="dialog" aria-modal="true" aria-labelledby="ops-title">
+  <div class="ops-sheet">
+    <header class="ops-top">
+      <div class="ops-heading">
+        <img src="./crest.svg" alt="">
+        <h2 id="ops-title">Operations</h2>
+      </div>
     <div id="modes" class="tab-bar tri">
       <button type="button" data-mode="campaign" class="active selected">STORY CAMPAIGN</button>
       <button type="button" data-mode="endless">ENDLESS ARENA</button>
       <button type="button" data-mode="training">PROVING GROUNDS</button>
     </div>
-
-    <div id="pane-campaign" class="deploy-pane active">
-      <div class="section-label">CAMPAIGN CHAPTERS · CLEAR TO UNLOCK STORYBOOK &amp; GEAR</div>
-      <div id="chapter-list" class="chapter-grid"></div>
+    </header>
+    <div id="ops-stage">
+      <section id="ops-side">
+        <div class="ops-eyebrow">
+          <span id="ops-list-title"></span><span id="ops-count"></span>
+        </div>
+        <div id="chapter-list" class="sector-list" aria-labelledby="ops-list-title"></div>
+        <div id="arena-list" class="sector-list hidden" aria-labelledby="ops-list-title"></div>
+      </section>
+      <section class="ops-main">
+        <article id="ops-scene" aria-live="polite" aria-atomic="true">
+          <div class="painting" aria-hidden="true"></div>
+          <div id="ops-meta"></div>
+          <div class="scene-caption">
+            <div id="ops-tag"></div>
+            <h3 id="ops-name"></h3>
+            <p id="ops-objective"></p>
+            <div id="ops-reward"></div>
+          </div>
+        </article>
+        <div id="pane-campaign" class="deploy-pane active">
       <div id="deploy-opts" class="deploy-opts">
         <div id="difficulty">
           <div class="seg-btns" role="group" aria-label="Campaign difficulty" aria-describedby="difficulty-tip">
@@ -237,18 +256,14 @@
         <button type="button" id="opt-intro" class="ghost sm toggle-on">INTRO CUTSCENE: ON</button>
         <button type="button" id="opt-tut" class="ghost sm">FIELD TUTORIAL: OFF</button>
       </div>
-    </div>
-
-    <div id="pane-arena" class="deploy-pane">
+        </div>
+        <div id="pane-arena" class="deploy-pane">
+          <div id="weather-list" aria-label="Weather"></div>
       <div id="trial-switch" class="hidden" role="group" aria-label="Exercise">
         <button data-exercise="flight" type="button"><b>Flight Trial</b> <small>8 gates · Free sparring</small></button>
         <button data-exercise="nape" type="button"><b>Nape Run</b> <small>5 targets · Air chains</small></button>
         <button data-exercise="duel" type="button"><b>Crown Duel</b> <small>Boss · Cross cuts</small></button>
       </div>
-      <div class="section-label">BATTLEFIELD ARENA</div>
-      <div id="arena-list" class="card-row quad"></div>
-      <div class="section-label">ATMOSPHERE &amp; WEATHER</div>
-      <div id="weather-list" class="chip-row weather-row"></div>
       <div id="yard-options" class="hidden">
         <label for="yard-seed">AIRYARD SEED</label>
         <input id="yard-seed" type="number" min="1" max="999999" step="1" value="7319">
@@ -271,9 +286,10 @@
         <button class="ghost sm" type="button" id="range-xr" disabled>VR UNAVAILABLE</button>
         <small id="range-feedback" role="status"></small>
       </div>
+        </div>
+      </section>
     </div>
-
-    <div class="section-label" id="class-label">CORPS CLASS &amp; ODM LOADOUT</div>
+    <div class="ops-eyebrow" id="class-label">CORPS CLASS &amp; ODM LOADOUT</div>
     <div id="classes" class="card-row quad">
       <button type="button" data-class="light">
         <b>SURVEY VANGUARD</b>
@@ -292,26 +308,32 @@
         <small>Heavy Ordnance &amp; Cannons · 6 Gas · 8 Blades · 5 Spears</small>
       </button>
     </div>
-
-    <div class="btns">
+    <footer class="ops-footer">
+      <button id="closedeploy" type="button"><kbd>Esc</kbd> BACK</button>
+      <div class="ops-arrows"><kbd>↑</kbd><kbd>↓</kbd> Navigate</div>
+      <span class="pad-legend"><kbd>LB</kbd><kbd>RB</kbd> Mode <kbd>A</kbd> Select <kbd>Menu</kbd> DEPLOY</span>
       <button id="start" class="primary-btn">DEPLOY</button>
-      <button id="closedeploy" class="ghost">BACK</button>
-    </div>
+    </footer>
   </div>
 </div>
 
-<div id="storybook" class="hidden">
-  <div class="modal-card xwide">
-    <div class="modal-head">
-      <small>SURVEY CORPS ARCHIVES</small>
-      <h2>WAR CHRONICLE</h2>
+<div id="storybook" class="hidden" role="dialog" aria-modal="true" aria-labelledby="ledger-heading">
+  <div class="ledger">
+    <header class="ops-heading">
+      <img src="./crest.svg" alt="">
+      <h2 id="ledger-heading">WAR CHRONICLE</h2>
+      <div class="ops-eyebrow">SURVEY CORPS ARCHIVES</div>
+    </header>
+    <div id="story-tabs" class="ledger-tabs"></div>
+    <div class="folio-leaf">
+      <div id="story-scene"><div class="painting" aria-hidden="true"></div><div id="story-date"></div></div>
+      <article id="story-page" aria-live="polite" aria-atomic="true"></article>
     </div>
-    <div id="story-tabs" class="story-tabs"></div>
-    <div id="story-page" class="story-page"></div>
-    <div class="btns">
+    <footer class="ops-footer">
+      <button id="closestory" type="button"><kbd>Esc</kbd> CLOSE</button>
+      <span class="pad-legend"><kbd>LB</kbd><kbd>RB</kbd> Chapter <kbd>A</kbd> Select</span>
       <button id="story-deploy" class="primary-btn">PLAY CHAPTER</button>
-      <button id="closestory" class="ghost">CLOSE</button>
-    </div>
+    </footer>
   </div>
 </div>
 
@@ -432,8 +454,18 @@
         </div>
       </div>
       <div class="set-row">
-        <label>Mouse Sensitivity <b id="sens-val">1.00×</b></label>
+        <label for="sens-range">Mouse &amp; stick sensitivity <b id="sens-val">1.00×</b></label>
         <input id="sens-range" type="range" min="0.3" max="2.5" step="0.05" value="1" />
+      </div>
+      <div class="set-row pad-calibration">
+        <div>
+          <label for="pad-deadzone">Stick dead zone <b id="pad-deadzone-val">17%</b></label>
+          <input id="pad-deadzone" type="range" min="5" max="40" step="1" value="17" />
+        </div>
+        <div>
+          <label for="rumble">Controller vibration <b id="rumble-val">65%</b></label>
+          <input id="rumble" type="range" min="0" max="100" step="5" value="65" />
+        </div>
       </div>
       <div class="set-row toggles">
         <button type="button" id="invy-btn" class="ghost sm">INVERT Y-AXIS: OFF</button>
@@ -522,7 +554,7 @@
     <div class="guide-grid">
       <div class="guide-col">
         <h3>ODM GRAPPLING</h3>
-        <p>Your steel cables are your primary engine. Anchor high onto eaves, clocktowers, or trees with <b data-keys="hookL hookR">Q / E</b> for pendulum swings, or hold <b>Right-Click</b> for twin-cable pull.</p>
+        <p>Your steel cables are your primary engine. Anchor high onto eaves, clocktowers, or trees with <b data-keys="hookL hookR">Q / E</b> for pendulum swings, or hold <b data-keys="twin">Right-Click</b> for twin-cable pull.</p>
         <p>Hold <b data-keys="reel">Space</b> to reel in. On the upswing, let go of all hooks at the gold <b>RELEASE</b> cue. A perfect slingshot restores 4 gas and resets boost. Toggle <b data-keys="hookMode">F</b> for Focus. Aim at legs to bring a giant down or at arms to break a grab. Spears fly unguided in Focus.</p>
       </div>
       <div class="guide-col">
@@ -534,7 +566,7 @@
         <h3>COMBAT &amp; SQUAD</h3>
         <p>Aim at a Titan and hold <b data-keys="orbit middle">Z or Middle Mouse</b> to circle its shoulders. Choose a side with <b data-keys="left right">A / D</b>. Tighten your arc with <b data-keys="reel">Space</b>. Slash from behind when <b>EXECUTE</b> lights up. A fast gold cut refunds gas and dash. Release and press <b data-keys="orbit">Z</b> again to chain kills. When armor breaks, re-hook at the blue marker and slash for a <b>CROSS CUT</b>.</p>
         <p>Strike toward another attacker to knock it down. A <b>TOPPLED</b> foe drops its guard and gives you more time to chain. Stone towers stop the fall.</p>
-        <p>Face an incoming rock and tap <b>Left-Click</b> on PARRY to send it back. Mark a Titan with <b data-keys="command">T</b> for squad and cannon support. Use <b data-keys="spear">X</b> to fire a Thunder Spear, then tap again to detonate.</p>
+        <p>Face an incoming rock and tap <b data-keys="slash">Left-Click</b> on PARRY to send it back. Mark a Titan with <b data-keys="command">T</b> for squad and cannon support. Use <b data-keys="spear">X</b> to fire a Thunder Spear, then tap again to detonate.</p>
       </div>
     </div>
     <div class="btns">
@@ -547,7 +579,7 @@
 <div id="bars"><i></i><i></i></div>
 <div id="cap"></div>
 <div id="subtitles" role="status" hidden><b></b><span></span></div>
-<div id="skip" class="hidden"><kbd>SPACE</kbd> / <kbd>CLICK</kbd> Skip Cutscene</div>
+<div id="skip" class="hidden"><span class="kb-legend"><kbd>SPACE</kbd> / <kbd>CLICK</kbd></span><span class="pad-legend"><kbd>VIEW</kbd></span> Skip Cutscene</div>
 <div id="tut" class="hidden"></div>
 
 <div id="win" class="hidden">
@@ -579,7 +611,7 @@
 
 <section id="atlas" class="hidden" role="dialog" aria-modal="true" aria-labelledby="atlas-name">
   <div class="atlas-paper">
-    <canvas id="atlas-sheet" width="840" height="840" aria-label="Tactical map, north at top. Click to mark a location."></canvas>
+    <div class="atlas-board"><canvas id="atlas-sheet" width="840" height="840" aria-label="Tactical map, north at top. Click to mark a location."></canvas><i id="atlas-cursor" aria-hidden="true"></i></div>
     <div class="atlas-orders">
       <small id="atlas-mode"></small>
       <h1 id="atlas-name">Tactical map</h1>

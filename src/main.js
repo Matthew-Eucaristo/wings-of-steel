@@ -1,18 +1,18 @@
 import { checkpoint, available, showCheckpoint, regroup, claimKills } from './campaign/checkpoint.js';
 import { objective } from './locale/mission.js';
-import { chapter, place, sky, outcomes, falls, tactics } from './locale/archive.js';
+import { chapter, outcomes, falls, tactics } from './locale/archive.js';
 import { Interface, clientLanguage, ui, toggle } from './locale/interface.js';
 import { GpuTimer } from './gpuTimer.js';
 import { FrameBudget, drawingRatio } from './frameBudget.js';
 import ForgeWorker from './entities/forge.worker.js?worker&inline';
 import { RigLibrary } from './entities/rigLibrary.js';
 import { skinTextures } from './textures.js';
-import { challengers } from './combat/runScore.js';
-import { RACE_SEED, yardSeed } from './yardPlan.js';
+import { bindOperations } from './ops/operations.js';
+import { RACE_SEED } from './yardPlan.js';
 import { launch } from './recovery.js';
 import { Wardrobe } from './wardrobe.js';
 import { PrecisionRange } from './range.js';
-import { campaignOptions } from './campaign/options.js';
+import { bindArchive } from './ops/archive.js';
 import { rules, fieldResupply } from './campaign/rules.js';
 import { deployment } from './campaign/formation.js';
 import { sector, reinforcementSite } from './field.js';
@@ -23,6 +23,7 @@ import { Atlas } from './atlas.js';
 import { bindPointer } from './controls.js';
 import { defaults, bindGraphics } from './graphics.js';
 import { bindMenu } from './menu.js';
+import { Input } from './input/input.js';
 import * as THREE from 'three';
 import { World } from './world.js';
 import { Player } from './player.js';
@@ -37,7 +38,7 @@ import { HUD } from './hud.js';
 import { Post } from './post.js';
 import { Story } from './story.js';
 import { createRayHit } from './collision.js';
-import { STORY_CHAPTERS, ARENAS, WEATHERS, BOSS_TYPES, defaultProgress, isChapterUnlocked, isCosmeticUnlocked, unlockHint, buildWavePlan, suggestedChapter } from './progression.js';
+import { STORY_CHAPTERS, BOSS_TYPES, defaultProgress, isCosmeticUnlocked, unlockHint, buildWavePlan, suggestedChapter } from './progression.js';
 import { MultiplayerClient } from './net/multiplayer.js';
 import { ShifterAbilities } from './entities/shifters.ts';
 import { canCounter, reflect } from './combat/counters.ts';
@@ -63,132 +64,14 @@ const DEATH_TIPS = {
   district: (k) => `Bring titans down before they wade through the houses. Mark big ones with ${k('command')} for artillery support.`,
 };
 
-class Input {
-  constructor(canvas, game) {
-    this.game = game;
-    this.keys = new Set();
-    this.edge = new Set();
-    this.padKeys = new Set();
-    this.padActions = new Set();
-    this.usingPad = false;
-    this.padEdge = new Set();
-    this.rebinding = null;
-    this.mouse = { l: false, r: false, lPressed: false, dx: 0, dy: 0 };
-    addEventListener('keydown', (e) => {
-      if (this.rebinding) {
-        e.preventDefault();
-        e.stopPropagation();
-        this.rebinding(e.code);
-        return;
-      }
-      if (!game.locked && !game.story?.active) return;
-      if (['Space', 'Tab', 'KeyQ', 'KeyE'].includes(e.code)) e.preventDefault();
-      this.usingPad = false;
-      if (!this.keys.has(e.code)) this.edge.add(e.code);
-      this.keys.add(e.code);
-    });
-    addEventListener('keyup', (e) => this.keys.delete(e.code));
-    addEventListener('mousedown', (e) => {
-      if (!game.locked) return;
-      this.usingPad = false;
-      if (e.button === 1) {
-        e.preventDefault();
-        if (!this.mouse.m) this.mouse.mPressed = true;
-        this.mouse.m = true;
-      }
-      if (e.button === 0) { this.buttonDown = this.mouse.l = true; this.mouse.lPressed = true; }
-      if (e.button === 2) this.mouse.r = true;
-    });
-    addEventListener('mouseup', (e) => { if (e.button === 0) this.buttonDown = this.mouse.l = false; if (e.button === 1) this.mouse.m = false; if (e.button === 2) this.mouse.r = false; });
-    addEventListener('contextmenu', (e) => { if (game.locked) e.preventDefault(); });
-    addEventListener('mousemove', (e) => { if (game.locked) { this.mouse.dx += e.movementX; this.mouse.dy += e.movementY; } });
-  }
-  clear() {
-    this.keys.clear();
-    this.padActions.clear();
-    this.padKeys.clear();
-    this.buttonDown = this.padSlash = this.mouse.l = this.mouse.m = this.mouse.r = false;
-    this.endFrame();
-  }
-  pollGamepad(dt) {
-    const dx = +this.key('ArrowRight') - +this.key('ArrowLeft');
-    const dy = +this.key('ArrowDown') - +this.key('ArrowUp');
-    this.mouse.dx += dx * 1060 * dt;
-    this.mouse.dy += dy * 860 * dt;
-    let p;
-    try { p = navigator.getGamepads?.()[0]; }
-    catch { return; } // Unavailable if the frame's permissions policy disallows gamepads.
-    if (!p) this.usingPad = false;
-    if (!p && !this.padActions.size && !this.padKeys.size && !this.padSlash) return;
-    const nextK = new Set();
-    const nextA = new Set();
-    if (p) {
-      const ax = p.axes, bt = p.buttons, dead = 0.22;
-      if (ax[0] < -dead) nextA.add('left'); if (ax[0] > dead) nextA.add('right');
-      if (ax[1] < -dead) nextA.add('forward'); if (ax[1] > dead) nextA.add('back');
-      if (bt[6]?.value > 0.25) nextA.add('hookL'); if (bt[7]?.value > 0.25) nextA.add('hookR');
-      if (bt[4]?.pressed || bt[5]?.pressed) nextA.add('boost');
-      if (bt[10]?.pressed) nextA.add('orbit');
-      if (bt[11]?.pressed && this.game.mode!=='training' && !this.game.story.school) nextA.add('interact');
-      if (bt[0]?.pressed) nextA.add('reel');
-      if (bt[1]?.pressed) nextA.add('hookMode');
-      if (bt[3]?.pressed) nextA.add('reloadGas');
-      if (bt[12]?.pressed) nextA.add('reloadBlade');
-      if (bt[13]?.pressed) nextA.add('spear');
-      if (bt[15]?.pressed) nextA.add('command');
-      if (bt[9]?.pressed) nextK.add('Escape');
-      if (this.game.story.school || this.game.mode==='training') {
-        if (bt[11]?.pressed) nextA.add('retryTrial');
-        if (this.game.story.school && bt[8]?.pressed) nextK.add('Enter');
-        else if (bt[8]?.pressed) nextA.add('replay');
-      }
-      if (this.game.pendingUpgrades) {
-        if (bt[14]?.pressed) nextK.add('Digit1');
-        if (bt[13]?.pressed) { nextA.delete('spear'); nextK.add('Digit2'); }
-        if (bt[15]?.pressed) { nextA.delete('command'); nextK.add('Digit3'); }
-      }
-      this.mouse.dx += Math.abs(ax[2] || 0) > dead ? ax[2] * 1020 * dt : 0;
-      this.mouse.dy += Math.abs(ax[3] || 0) > dead ? ax[3] * 840 * dt : 0;
-      const slash = !!bt[2]?.pressed;
-      if (slash && !this.padSlash) this.mouse.lPressed = true;
-      this.mouse.l = !!this.buttonDown || slash;
-      this.padSlash = slash;
-    } else {
-      this.mouse.l = !!this.buttonDown;
-      this.padSlash = false;
-    }
-    for (const k of nextK) if (!this.padKeys.has(k)) this.edge.add(k);
-    for (const a of nextA) if (!this.padActions.has(a)) this.padEdge.add(a);
-    this.padKeys = nextK;
-    if(nextA.size || this.padSlash || nextK.size || Math.abs(p?.axes[2])>.22 || Math.abs(p?.axes[3])>.22)this.usingPad=true;
-    else if(this.keys.size || this.mouse.l || this.mouse.r || this.mouse.m)this.usingPad=false;
-    this.padActions = nextA;
-  }
-  key(c) { return this.keys.has(c) || this.padKeys.has(c); }
-  pressed(c) { return this.edge.has(c); }
-  action(name) {
-    if (name === 'orbit' && this.mouse.m) return true;
-    const code = this.game.prefs?.binds?.[name] || DEFAULT_BINDS[name];
-    if (this.keys.has(code) || this.padActions.has(name)) return true;
-    if (name === 'boost' && code === 'ShiftLeft' && this.keys.has('ShiftRight')) return true;
-    return false;
-  }
-  actionPressed(name) {
-    if (name === 'orbit' && this.mouse.mPressed) return true;
-    const code = this.game.prefs?.binds?.[name] || DEFAULT_BINDS[name];
-    if (this.edge.has(code) || this.padEdge.has(name)) return true;
-    if (name === 'boost' && code === 'ShiftLeft' && this.edge.has('ShiftRight')) return true;
-    return false;
-  }
-  endFrame() { this.edge.clear(); this.padEdge.clear(); this.mouse.lPressed = this.mouse.mPressed = false; this.mouse.dx = this.mouse.dy = 0; }
-}
-
 class Game {
   constructor() {
     this.prefs = loadPrefs({
       ...defaults,
       quality: 2,
       sensMult: 1.0,
+      rumble: .65,
+      deadZone: .17,
       fov: 75,
       volume: 0.8,
       musicVol: 0.65,
@@ -313,156 +196,8 @@ class Game {
     this.atlas=new Atlas(this);
     this.replay=new Director(this);
 
-    const deployEl = document.getElementById('deploy');
-    const titleEl = document.getElementById('title');
+    this.renderDeployOptions = bindOperations(this);
     const guideEl = document.getElementById('guide');
-    const optIntro = document.getElementById('opt-intro');
-    const optTut = document.getElementById('opt-tut');
-
-    const seed = document.getElementById('yard-seed');
-    seed.onchange = () => { this.yardSeed = yardSeed(seed.value); seed.value = this.yardSeed; };
-    document.getElementById('yard-shuffle').onclick = () => {
-      this.yardSeed = 1 + Math.floor(Math.random()*999999);
-      seed.value = this.yardSeed;
-    };
-    const updateDifficulty = campaignOptions(this);
-    const renderDeployOptions = () => {
-      updateDifficulty();
-      document.getElementById('yard-options').classList.toggle('hidden', this.arena!=='airyard' || this.mode!=='endless');
-      seed.value=this.yardSeed;
-      const local = this.prefs.language === 'id';
-      const isCamp = this.mode === 'campaign';
-      const training = this.mode==='training';
-      const duel=training && this.exercise==='duel';
-      const cutting = training && (duel || this.exercise==='nape');
-      document.getElementById('trial-switch').classList.toggle('hidden',!training);
-      document.getElementById('nape-options').classList.toggle('hidden',!cutting);
-      document.getElementById('range-options').classList.toggle('hidden', !training || cutting);
-      document.getElementById('race-options').classList.toggle('hidden', !training || cutting);
-      if (training && !cutting) {
-        for (const button of document.querySelectorAll('[data-race]')) {
-          const selected = button.dataset.race === this.prefs.race;
-          button.classList.toggle('selected', selected);
-          button.setAttribute('aria-pressed', String(selected));
-        }
-        const best = this.prefs.trialBests?.[this.arena];
-        const hint = this.prefs.race === 'off' ? 'Solo flight. Your best time and route are still recorded.' :
-          this.prefs.race === 'gold' ? 'Follow the cyan pilot to match the gold medal time.' :
-          best ? 'Best ' + clockTime(best.time) + ' · Race your violet ghost. Cyan guide if no replay.' :
-            'Chase the gold pace until you set your first record.';
-        document.getElementById('race-tip').textContent = local && best && this.prefs.race==='best'
-          ? 'Rekor '+clockTime(best.time)+' · Kejar bayangan ungu milikmu. Biru muda jika rekaman belum ada.' : ui(this,hint);
-      }
-      document.getElementById('classes').classList.toggle('hidden',cutting);
-      document.getElementById('class-label').classList.toggle('hidden',cutting);
-      document.getElementById('start').textContent=ui(this,duel ? 'START CROWN DUEL' : cutting ? 'START NAPE RUN' : 'DEPLOY');
-      for (const btn of document.querySelectorAll('[data-exercise]')){
-        const on=btn.dataset.exercise===this.exercise;
-        btn.classList.toggle('selected',on);
-        btn.setAttribute('aria-pressed',String(on));
-      }
-      if (cutting) {
-        document.getElementById('run-orbit').textContent=formatKey(this.prefs.binds.orbit);
-        const challenger=challengers[this.arena];
-        document.getElementById('run-name').textContent=ui(this,duel?challenger.title:'Nape Run').toUpperCase();
-        document.getElementById('run-tip').textContent=local ? (duel
-          ? 'Tebas saat emas. Kait lagi saat penanda biru muncul. Untuk emas, lakukan dua tebasan silang dalam '+challenger.gold+' dtk termasuk bonus.'
-          : 'Klik saat emas. Rangkai 5 tebasan dalam 14 dtk termasuk bonus. Tiap sambungan memangkas 0,45 dtk dan tebasan sempurna 0,24 dtk.') : duel?
-          'Slash on gold. Re-hook at the blue marker for a cross cut. Gold needs two cross cuts in '+challenger.gold+'s after bonuses.' :
-          'Click on gold. Gold needs a chain of five in 14s after bonuses. Each link saves 0.45s and each perfect cut saves 0.24s.';
-        const rec=(duel?this.prefs.duelBests:this.prefs.napeBests)?.[this.arena];
-        document.getElementById('run-best').textContent=rec ? (local?'REKOR ':'BEST ')+clockTime(rec.score) : ui(this,'SCOUT · DUAL BLADES');
-      }
-      document.getElementById('pane-campaign').classList.toggle('active', isCamp);
-      document.getElementById('pane-arena').classList.toggle('active', !isCamp);
-      document.querySelectorAll('#modes button').forEach((x) => {
-        const active = x.dataset.mode === this.mode;
-        x.classList.toggle('active', active);
-        x.classList.toggle('selected', active);
-      });
-
-      const chList = document.getElementById('chapter-list');
-      chList.innerHTML = '';
-      STORY_CHAPTERS.forEach((entry, idx) => {
-        const ch = chapter(entry,this.prefs.language);
-        const unlocked = isChapterUnlocked(this.prefs.progress, idx);
-        const rank = this.prefs.progress.chapterRanks?.[ch.id] || '';
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'chapter-card' + (ch.dispatch?' post-runner':'') + (this.chapterIdx === idx ? ' selected' : '') + (!unlocked ? ' locked' : '');
-        const prefix = local ? 'BAB' : 'CH.';
-        const hint = unlocked ? ch.subtitle : local ? `Tuntaskan Bab ${STORY_CHAPTERS[idx-1].num} dulu` : `Clear Chapter ${STORY_CHAPTERS[idx-1].num} to unlock`;
-        const reward = unlocked ? (local?'Hadiah · ':'Reward: ')+ch.unlockReward.label : (local?'TERKUNCI':'LOCKED');
-        b.innerHTML = `<span class="ch-num">${prefix} ${ch.num}</span>${rank ? `<span class="ch-rank">${rank}</span>` : ''}<b>${ch.title}</b><small>${hint}</small><div class="ch-rew">${reward}</div>`;
-        if(ch.dispatch)b.querySelector('.ch-num').textContent = ch.dispatch==='bell' ? (local?'BAB IX · BENTENG':'CH. IX · SIEGE') : ch.dispatch==='express' ? (local?'BAB VIII · KERETA':'CH. VIII · RAIL CHASE') : local ? 'BAB VII · SERBUAN UDARA' : 'CH. VII · AIR RAID';
-        b.onclick = () => {
-          if (!unlocked) return;
-          if(ch.dispatch==='bell') this.audio.samples?.carillon();
-          else if(ch.dispatch==='express') this.audio.samples?.express();
-          else if(ch.dispatch) this.audio.samples?.airmail();
-          this.chapterIdx = idx;
-          this.arena = ch.arena;
-          this.weather = ch.weather;
-          this.maxWave = ch.waves;
-          this.world.applyAtmosphere(this.weather);
-          renderDeployOptions();
-        };
-        chList.appendChild(b);
-      });
-
-      const arList = document.getElementById('arena-list');
-      arList.innerHTML = '';
-      for (const ar of ARENAS) {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.dataset.arena=ar.id;
-        b.classList.toggle('selected', this.arena === ar.id);
-        const card = place(ar,this.prefs.language);
-        b.innerHTML = `<b>${card.name}</b><small>${card.desc}</small>`;
-        b.onclick = () => { this.arena = ar.id; renderDeployOptions(); };
-        arList.appendChild(b);
-      }
-
-      const wList = document.getElementById('weather-list');
-      wList.innerHTML = '';
-      for (const w of WEATHERS) {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.textContent = sky(w,this.prefs.language);
-        b.classList.toggle('selected', this.weather === w.id);
-        b.onclick = () => { this.weather = w.id; this.world.applyAtmosphere(this.weather); renderDeployOptions(); };
-        wList.appendChild(b);
-      }
-
-      optIntro.textContent = toggle(this, 'INTRO CUTSCENE', this.prefs.introCutscene);
-      optIntro.classList.toggle('toggle-on', !!this.prefs.introCutscene);
-      optTut.classList.toggle('hidden',isCamp && !!STORY_CHAPTERS[this.chapterIdx]?.dispatch);
-      optTut.textContent = toggle(this, 'FIELD TUTORIAL', this.prefs.fieldTutorial);
-      optTut.classList.toggle('toggle-on', !!this.prefs.fieldTutorial);
-    };
-    for (const btn of document.querySelectorAll('[data-race]')) {
-      btn.onclick = () => {
-        this.prefs.race = btn.dataset.race;
-        savePrefs(this.prefs);
-        renderDeployOptions();
-      };
-    }
-    for (const btn of document.querySelectorAll('[data-exercise]')){
-      btn.onclick=()=>{this.exercise=btn.dataset.exercise;renderDeployOptions();};
-    }
-    this.renderDeployOptions = renderDeployOptions;
-
-    document.getElementById('openplay').onclick = () => {
-      this.audio.init();
-      renderDeployOptions();
-      document.querySelectorAll('#classes button').forEach(x=>x.classList.toggle('selected',x.dataset.class===this.playerClass));
-      titleEl.classList.add('hidden');
-      deployEl.classList.remove('hidden');
-    };
-    document.getElementById('closedeploy').onclick = () => {
-      deployEl.classList.add('hidden');
-      titleEl.classList.remove('hidden');
-    };
     document.getElementById('openguide').onclick = () => {
       this.audio.init();
       guideEl.classList.remove('hidden');
@@ -470,43 +205,8 @@ class Game {
     document.getElementById('closeguide').onclick = () => {
       guideEl.classList.add('hidden');
     };
-    optIntro.onclick = () => { this.prefs.introCutscene = !this.prefs.introCutscene; savePrefs(this.prefs); renderDeployOptions(); };
-    optTut.onclick = () => { this.prefs.fieldTutorial = !this.prefs.fieldTutorial; savePrefs(this.prefs); renderDeployOptions(); };
 
-    for (const b of document.querySelectorAll('#modes button')) {
-      b.onclick = () => {
-        this.mode = b.dataset.mode;
-        this.endless = this.mode === 'endless';
-        if (this.mode === 'campaign') {
-          const ch = STORY_CHAPTERS[this.chapterIdx] || STORY_CHAPTERS[0];
-          this.arena = ch.arena;
-          this.weather = ch.weather;
-          this.maxWave = ch.waves;
-          this.world.applyAtmosphere(this.weather);
-        }
-        renderDeployOptions();
-      };
-    }
-    for (const b of document.querySelectorAll('#classes button')) {
-      b.onclick = () => {
-        this.playerClass = b.dataset.class;
-        document.querySelectorAll('#classes button').forEach((x) => x.classList.toggle('selected', x === b));
-        this.player.applyClass(this.playerClass, true);
-      };
-    }
-
-    document.getElementById('start').onclick = () => {
-      const ch = STORY_CHAPTERS[this.chapterIdx] || STORY_CHAPTERS[0];
-      if (this.mode === 'campaign') {
-        this.arena = ch.arena;
-        this.weather = ch.weather;
-        this.maxWave = ch.waves;
-      }
-      this.startSession(this.mode === 'campaign' && !!this.prefs.introCutscene, this.mode === 'campaign' && !!this.prefs.fieldTutorial);
-      lock();
-    };
-
-    this.bindStorybookUI();
+    bindArchive(this);
     this.bindMultiplayerUI();
     document.getElementById('cont').onclick = () => {
       showCheckpoint(this, null);
@@ -573,69 +273,6 @@ class Game {
     this.player.model.applyAppearance(app);
     const aura = APPEARANCE_PRESETS.bladeAuras.find((a) => a.id === app.bladeAura) || APPEARANCE_PRESETS.bladeAuras[0];
     this.vfx.setBladeColor(aura.id, aura.trail2);
-  }
-
-  bindStorybookUI() {
-    const modal = document.getElementById('storybook');
-    const tabsEl = document.getElementById('story-tabs');
-    const pageEl = document.getElementById('story-page');
-    const playBtn = document.getElementById('story-deploy');
-    let sel = 0;
-
-    const render = () => {
-      const lang = this.prefs.language, local = lang==='id';
-      const prefix = local ? 'BAB' : 'CHAPTER';
-      tabsEl.innerHTML = '';
-      STORY_CHAPTERS.forEach((ch, idx) => {
-        const unlocked = isChapterUnlocked(this.prefs.progress, idx);
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.textContent = `${local?'BAB':'CH.'} ${ch.num}${unlocked ? '' : ' 🔒'}`;
-        b.classList.toggle('active', idx === sel);
-        b.onclick = () => { sel = idx; render(); };
-        tabsEl.appendChild(b);
-      });
-      const ch = chapter(STORY_CHAPTERS[sel],lang);
-      const unlocked = isChapterUnlocked(this.prefs.progress, sel);
-      const cleared = this.prefs.progress.chaptersCleared.includes(ch.id);
-      const rank = this.prefs.progress.chapterRanks?.[ch.id];
-      const arenaName = place(ARENAS.find((a) => a.id === ch.arena),lang).name;
-      const weatherName = sky(WEATHERS.find((w) => w.id === ch.weather),lang);
-      if (unlocked) {
-        pageEl.innerHTML = `
-          <div class="st-meta"><span>${prefix} ${ch.num} · ${arenaName} · ${weatherName}</span><span>${ch.loreDate}${rank ? ` · ${local?'PERINGKAT':'RANK'} ${rank}` : ''}</span></div>
-          <h3>${ch.loreTitle}</h3>
-          <blockquote>${ch.loreQuote}</blockquote>
-          <p>${ch.loreBody}</p>
-          <div class="st-reward">${local ? (cleared?'DIPEROLEH · ':'HADIAH · ') : cleared ? 'UNLOCKED REWARD: ' : 'CLEAR REWARD: '}${ch.unlockReward.label}</div>`;
-        playBtn.classList.remove('hidden');
-      } else {
-        pageEl.innerHTML = `
-          <div class="st-meta"><span>${prefix} ${ch.num} · ${local?'ARSIP TERSEGEL':'ARCHIVE SEALED'}</span><span>${local?'RAHASIA':'CLASSIFIED'}</span></div>
-          <h3>${ch.title}</h3>
-          <p>${local ? `Tuntaskan Bab ${STORY_CHAPTERS[sel-1].num} (${chapter(STORY_CHAPTERS[sel-1],lang).title}) untuk membuka kronik dan memainkan bab ini.` : `Complete Chapter ${STORY_CHAPTERS[sel - 1].num} (${STORY_CHAPTERS[sel - 1].title}) to unseal this chapter's War Chronicle and unlock deployment.`}</p>
-          <div class="st-reward">${local?'HADIAH TERKUNCI · ':'LOCKED REWARD: '}${ch.unlockReward.label}</div>`;
-        playBtn.classList.add('hidden');
-      }
-    };
-
-    document.getElementById('openstory').onclick = () => {
-      this.audio.init();
-      render();
-      modal.classList.remove('hidden');
-    };
-    document.getElementById('closestory').onclick = () => modal.classList.add('hidden');
-    playBtn.onclick = () => {
-      const ch = chapter(STORY_CHAPTERS[sel],lang);
-      this.mode = 'campaign';
-      this.chapterIdx = sel;
-      this.arena = ch.arena;
-      this.weather = ch.weather;
-      this.maxWave = ch.waves;
-      modal.classList.add('hidden');
-      this.startSession(!!this.prefs.introCutscene, false);
-      this.lock();
-    };
   }
 
   bindMultiplayerUI() {
@@ -723,7 +360,6 @@ class Game {
     faceBtn.onclick = () => { this.cam.wardrobeZoom = 1.08; faceBtn.classList.add('toggle-on'); fullBtn.classList.remove('toggle-on'); };
 
     let dragging = false, lastX = 0;
-    this.locale = new Interface(this);
     const canvas = document.getElementById('c');
     canvas.addEventListener('pointerdown', (e) => {
       if (!this.cam.customizing) return;
@@ -920,8 +556,21 @@ class Game {
       }
     };
 
+    const calibrate = [['pad-deadzone','deadZone'],['rumble','rumble']].map(([id,key])=>{
+      const field = document.getElementById(id), label = document.getElementById(id+'-val');
+      field.oninput=()=>{
+        this.prefs[key]=Number(field.value)/100;
+        label.textContent=field.value+'%';
+        if(key==='rumble'&&!this.prefs.rumble)this.input.haptics.stop();
+      };
+      return ()=>{
+        field.value=Math.round(this.prefs[key]*100);
+        label.textContent=field.value+'%';
+      };
+    });
     const syncGraphics = bindGraphics(this, savePrefs);
     const syncModal = () => {
+      for(const update of calibrate)update();
       syncGraphics();
       document.querySelectorAll('#qual-btns button').forEach((b) => b.classList.toggle('selected', +b.dataset.q === this.prefs.quality));
       sensR.value = this.prefs.sensMult;
@@ -1173,6 +822,7 @@ class Game {
       if (b.pos.y <= b.r * 0.6) { b.pos.y = b.r * 0.6; hit = true; }
       const pDist = p.pos.distanceTo(b.pos);
       if (!hit && !this.cannon.mounted && canCounter(p,b,this.cam.forward)) {
+        this.input.pulse('parry');
         reflect(b,this.cam.forward,b.source?.alive ? b.source.nape.c : undefined,b.source?.runner?.velocity??b.source?.flight?.velocity);
         b.age = 0;
         b.rv.multiplyScalar(-1.6);
@@ -1562,6 +1212,7 @@ class Game {
   }
 
   onHookHit(h) {
+    this.input.pulse('latch');
     const flesh = !!h.owner && !h.owner.bell;
     this.audio.hookHit(h.tip, flesh);
     if (flesh) this.vfx.bloodSpray(h.tip, _v.set(0, 1, 0), 6, 0.5);
@@ -1571,6 +1222,7 @@ class Game {
   }
 
   onStrike(t, result, dmg, point, source = 'blade', cut = null) {
+    this.input.pulse(result==='kill' || result==='armor-break' ? 'finish' : result==='deflect'|| result==='armor' ? 'scrape':'cut');
     if(t.bell)return t.bell.feedback(t,result,dmg,point,source,cut);
     if(source==='blade')this.replay?.note(t,result,dmg,point,cut);
     const p = this.player;
@@ -1841,8 +1493,8 @@ class Game {
     }
     return n;
   }
-  onDash(dir) { this.audio.dash(); this.vfx.burst(this.player.pos, dir, 12); this.cam.shake(0.09); this.cam.impactFov = Math.max(this.cam.impactFov, 1.5); }
-  onPlayerHurt(d) { this.hud.hurt(d); this.audio.hurt(); this.cam.shake(0.38); }
+  onDash(dir) { this.input.pulse('evade'); this.audio.dash(); this.vfx.burst(this.player.pos, dir, 12); this.cam.shake(0.09); this.cam.impactFov = Math.max(this.cam.impactFov, 1.5); }
+  onPlayerHurt(d) { this.input.pulse('stagger'); this.hud.hurt(d); this.audio.hurt(); this.cam.shake(0.38); }
   onGrabbed() { this.audio.roar(this.player.pos, 10, 0.6); this.cam.shake(0.5); }
 
   recordScore(rank = '') {
@@ -2003,6 +1655,7 @@ class Game {
     const raw = this.clock.getDelta();
     const rdt = Math.min(raw, 1 / 20);
     if (this.frozen || this.contextLost) return;
+    this.menuInput(rdt);
     if (this.drill.active) { this.drill.frame(raw); return; }
     if (this.replay.active) { this.replay.frame(rdt); return; }
     if (!this.started && !this.story.active && !this.cam.customizing) {
@@ -2038,6 +1691,7 @@ class Game {
       this.step(rdt / steps, i === steps - 1 ? rdt : 0);
       this.input.endFrame();
     }
+    this.input.sendHaptics();
     if (this.replay.active) { this.replay.frame(0); return; }
     const measure = !paused && this.started && this.locked && !this.story.active &&
       (this.prefs.dynamicScale || this.prefs.showFps);
@@ -2070,6 +1724,10 @@ class Game {
     if (this.locked) {
       inp.pollGamepad(rdt);
       if (inp.actionPressed('replay') && this.replay.open()) return;
+      if (inp.padEdge.has('map') && !this.story.active && !this.player.dead && this.started) {
+        this.atlas.show(true);
+        return;
+      }
       if (inp.padKeys.has('Escape') && inp.pressed('Escape')) this.unlock();
     }
     if(this.won && !this.endless && !this.story.active){
