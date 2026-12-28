@@ -157,7 +157,11 @@ export function regroup(g, mark, elapsed, restarts) {
     e.signals.wave = g.wave;
     e.signals.updateLights(0);
     const last = e.signals.points[mark.beacons - 1];
-    if (last) p.pos.set(last.x + 2.8, last.y - 4.75, last.z + 2.8);
+    if (last) {
+      // Keep the starting camera boom clear of the tall central beacon.
+      const west = mark.beacons === 1;
+      p.pos.set(last.x + (west ? 6.2 : -5.8), last.y - 4.66, last.z - 1.45);
+    }
   } else if (e.batteries) {
     const line = e.batteries;
     line.posts.forEach((post, i) => (post.hp = mark.guns[i]));

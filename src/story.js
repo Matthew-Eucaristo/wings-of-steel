@@ -312,7 +312,7 @@ export class Story {
       if (flight.freeFlight && !g.wave) {
         // Start on the west parapet, clear of the signal brazier.
         const west = flight.points[0];
-        g.player.pos.set(west.x + 2.8, west.y - 4.66, west.z + 2.8);
+        g.player.pos.set(west.x + 6.2, west.y - 4.66, west.z - 1.45);
         g.cam.target.copy(g.player.pos);
       }
     }
