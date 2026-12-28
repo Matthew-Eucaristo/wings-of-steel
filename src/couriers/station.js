@@ -248,7 +248,7 @@ export function lantern() {
   return { lamp, core, halo };
 }
 
-export function station() {
+export function station(withPages = true) {
   const group = new T.Group(),
     wood = new Masonry(),
     rng = mulberry32(145);
@@ -292,7 +292,7 @@ export function station() {
   const lamp = lantern();
   group.add(lamp.lamp);
   const folio = new T.Group();
-  folio.add(...pages());
+  if (withPages) folio.add(...pages());
   folio.rotation.y = Math.PI;
   group.add(folio);
   return { group, folio, ...lamp };

@@ -5,7 +5,7 @@ import { readSave } from '../src/preferences.js';
 
 test('one Indonesian and one English subtitle for each cut on all twelve voice takes', () => {
   const last = {};
-  assert.equal(lines.size, 188);
+  assert.equal(lines.size, 208);
   for (const [cue, line] of lines) {
     assert.ok(line.start > (last[line.track] ?? 0));
     assert.ok(line.duration > 2);
@@ -19,7 +19,7 @@ test('one Indonesian and one English subtitle for each cut on all twelve voice t
     assert.notEqual(subtitle(cue, 'id'), subtitle(cue, 'en'));
   }
   assert.deepEqual(Object.keys(last).sort(), ['airmail', 'apple', 'coach', 'command', 'express', 'flight', 'garrison', 'ledger', 'lookout', 'operations', 'toll', 'veya']);
-  assert.equal(chapterTitle('sealed', 'Chapter', 'id'), 'SATU JAM SETELAH GERBANG DITUTUP');
+  assert.equal(chapterTitle('seam', 'Chapter', 'id'), 'VI  ·  SUAR FAJAR');
   assert.equal(chapterTitle('blades', 'WINGS OF STEEL', 'off'), 'WINGS OF STEEL');
   assert.equal(subtitle('missing', 'id'), '');
 });
@@ -52,7 +52,7 @@ test('gameplay subtitles survive missing audio, handle priorities and react to s
   dialogue.update();
   assert.equal(elem.hidden, true);
   audio.ok = () => false;
-  dialogue.say('family', true, true);
+  dialogue.say('coat', true, true);
   assert.equal(elem.hidden, true);
   dialogue.say('second', true);
   assert.equal(elem.firstElementChild.textContent, 'VEYA');

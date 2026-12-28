@@ -14,6 +14,7 @@ import { engineer, animateEngineer, reinforceWagon, convoyPhase } from './entiti
 import * as THREE from 'three';
 import { RescueTeam, BatteryDefense } from './operations.js';
 import { Hunt } from './forest/hunt.js';
+import { Course } from './sail/rig.js';
 import { SignalTowers } from './signals.js';
 import { TimeTrial, clockTime } from './trials.js';
 import { clamp, damp } from './util.js';
@@ -192,13 +193,25 @@ export class Engineers {
       this.line.group.visible=!!this.batteries;
       this.line.decks.mount(!!this.batteries);
     }
-    if(mode==='signals'){
+    // The arena shares the glider and wind wheels with the campaign.
+    // Only a mission owns beacon objectives, wave locks and rewards.
+    const freeFlight = mode === 'endless' && this.game.arena === 'aqueduct';
+    if (mode === 'signals' || freeFlight) {
       this.towers ??= new SignalTowers(this.group);
       this.towers.reset();
+      this.towers.freeFlight = freeFlight;
+      if (freeFlight) this.towers.lit = 1;
+      this.towers.course??=new Course(this.towers.group,this.game);
+      this.towers.sortie = {};
+      this.towers.school.reset(this.game.player);
       this.towers.updateLights(0);
     }
-    this.signals=mode==='signals'?this.towers:null;
-    if(this.towers)this.towers.group.visible=!!this.signals;
+    this.signals = mode === 'signals' ? this.towers : null;
+    this.flight = freeFlight ? this.towers : this.signals;
+    if (this.towers) {
+      this.towers.group.visible = !!this.flight;
+      this.towers.course.mount(!!this.flight);
+    }
     this.convoyPos = new THREE.Vector3(0, 0, 52);
     this.convoyTargetZ = 348;
     this.convoyHP = 100;
@@ -326,9 +339,11 @@ export class Engineers {
     const g = this.game, p = g.player;
     if (this.mode === 'network') return;
     if(this.dispatch){this.dispatch.update();return}
-    if(this.signals){
-      this.signals.update(g);
-      return;
+    if (this.flight) {
+      if (this.signals) this.signals.update(g);
+      else this.flight.updateLights(g.elapsed);
+      this.flight.school.update(dt);
+      if (this.signals) return;
     }
     this.hunt?.update(dt);
     this.rescue?.update(g,dt);

@@ -1,0 +1,147 @@
+/* The instrument is part of the left stack, clear of the reticle,
+   subtitles and the prompt for an approaching boulder. */
+#sail-meter {
+  --ink: #a8fff2;
+  color: var(--ink);
+  padding: 6px 12px 9px;
+  border-left: 2px solid currentColor;
+  background: linear-gradient(106deg, #061723ed, #0b1829c4);
+  font:
+    600 15px/1.1 Rajdhani,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+#sail-meter[data-state='gold'] {
+  --ink: #ffda8a;
+}
+#sail-meter[data-state='low'] {
+  --ink: #ff9271;
+}
+#sail-meter header,
+#sail-meter footer,
+.sail-alt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#sail-meter header b {
+  font-size: 12px;
+  letter-spacing: 0.105em;
+}
+#sail-meter header svg {
+  width: 30px;
+  height: 28px;
+  flex-shrink: 0;
+}
+#sail-wind {
+  margin-left: auto;
+  display: flex;
+  gap: 5px;
+}
+#sail-wind i {
+  width: 9px;
+  height: 9px;
+  border: 1px solid #ffffff73;
+  border-radius: 50%;
+}
+#sail-wind .lit {
+  border-color: currentColor;
+  background: currentColor;
+  box-shadow: 0 0 6px currentColor;
+}
+.sail-alt {
+  justify-content: space-between;
+  color: #f5f3e5;
+  font-size: 16px;
+  margin: 2px 0 4px;
+}
+.sail-alt span:first-child:before {
+  content: '▲';
+  font-size: 9px;
+  margin-right: 4px;
+  color: var(--ink);
+}
+.sail-scale {
+  background: #f0fbff2b;
+  height: 3px;
+  mask: repeating-linear-gradient(90deg, #000 0 calc(5% - 1px), transparent calc(5% - 1px) 5%);
+}
+#sail-spark {
+  display: block;
+  background: var(--ink);
+  transform-origin: left;
+  height: 100%;
+}
+#sail-meter footer {
+  font-size: 13px;
+  margin-top: 6px;
+  line-height: 1.2;
+}
+#sail-meter kbd,
+#sail-launch kbd {
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font:
+    700 12px/1 Rajdhani,
+    sans-serif;
+  padding: 3px 6px;
+}
+#objm.wind {
+  color: #c1fff8;
+}
+#objm.wind i {
+  background: #84ffeb;
+  filter: drop-shadow(0 0 4px #64ffe6);
+}
+#objm.wind span {
+  background: #061923c9;
+  padding: 2px 6px;
+  letter-spacing: 0.06em;
+}
+#sail-launch {
+  position: absolute;
+  bottom: max(164px, 23vh);
+  left: 50%;
+  transform: translate(-50%, 0);
+  text-align: center;
+  line-height: 1.18;
+  font-size: 15px;
+  font-weight: 700;
+  color: #ffedbd;
+  background: linear-gradient(90deg, transparent, #07131ad9 12%, #0b1323e6 88%, transparent);
+  padding: 9px 52px 8px;
+  max-width: min(485px, 55vw);
+}
+#sail-launch span {
+  margin-left: 10px;
+  letter-spacing: 0.12em;
+}
+#sail-launch small {
+  display: block;
+  color: #fff;
+  margin-top: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+@media (max-width: 880px) {
+  #sail-meter header b {
+    letter-spacing: 0;
+  }
+  #sail-meter {
+    padding: 6px 7px;
+  }
+  #sail-launch {
+    padding: 8px 28px;
+  }
+}
+@media (max-height: 520px) {
+  #sail-launch {
+    bottom: 124px;
+  }
+  #sail-launch small {
+    display: none;
+  }
+  #sail-meter {
+    padding: 4px 8px;
+  }
+}

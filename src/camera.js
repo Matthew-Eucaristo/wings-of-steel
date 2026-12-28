@@ -50,6 +50,7 @@ export class CameraRig {
   look(dx, dy) {
     const sy = dx * this.sens;
     const sp = dy * this.sens * (this.invertY ? 1 : -1);
+    this.game.engineers?.flight?.school.lean(Math.hypot(sy,sp));
     this.yaw -= sy;
     this.pitch = clamp(this.pitch + sp, -1.45, 1.35);
     this.swayYaw = clamp(this.swayYaw - sy * 0.45, -0.22, 0.22);
@@ -85,6 +86,10 @@ export class CameraRig {
     this.t += rdt;
     this.swayYaw = damp(this.swayYaw, 0, 9.5, rdt);
     this.swayPitch = damp(this.swayPitch, 0, 9.5, rdt);
+    const school=this.game.engineers?.flight?.school;
+    const sail=school?.canopy;
+    const wings=sail?.reef || 0;
+    school?.look(this,dt);
     const focus=p.run.target || (p.execLungeT>0 && p.run.cutSide && p.run.chosen===p.execTarget ? p.execTarget:null);
     if (focus?.alive && !this.game.cannon.mounted && dt>0) {
       _v.subVectors(focus.nape.c,p.pos);
@@ -104,11 +109,11 @@ export class CameraRig {
     const cam = this.camera;
 
     const sp = p.speed;
-    const tgt = _t.copy(p.pos); tgt.y += 0.55;
+    const tgt = _t.copy(p.pos); tgt.y += 0.55 + wings*.48;
     if (p.grabbedBy) { p.grabbedBy.head.getWorldPosition(_v); tgt.lerp(_v, 0.4); }
     if (!this.game.started) tgt.y += 2.2;
     followHarness(this.target, tgt, rdt);
-    let wantDist = clamp(4.2 + sp * 0.04, 4.2, 6.0);
+    let wantDist = clamp(4.2 + sp * 0.04, 4.2, 6.0) + 1.03*wings;
     if (p.grabbedBy) wantDist = 6 + p.grabbedBy.height * 0.9;
     if (p.dead) wantDist = 10;
     if (!this.game.started) wantDist = 13.5;
@@ -117,7 +122,7 @@ export class CameraRig {
     // Keep the harness to one side of steep upward shots. Shortening a
     // pitched boom against the ground used to put the lens inside the cape.
     const up = THREE.MathUtils.smoothstep(this.pitch, .25, 1.16);
-    this.shoulder = damp(this.shoulder, orbitSide ? 2.72*orbitSide : .55 + up * 1.21, 8, rdt);
+    this.shoulder = damp(this.shoulder, orbitSide ? 2.72*orbitSide : .55*(1-wings) + up * 1.21, 8, rdt);
     this.dist = damp(this.dist, wantDist, 4.5, rdt);
 
     const lat = p.vel.dot(this.rightFlat);
@@ -125,14 +130,14 @@ export class CameraRig {
     const wantRoll = p.grounded ? clamp(-lat * 0.0025, -0.04, 0.04) : clamp(-lat * 0.0062 - accLat * 0.0022, -0.24, 0.24);
     const steady = this.game.prefs.comfort;
     if (steady) this.execT = this.trauma = this.hitJoltT = 0;
-    this.roll = steady ? 0 : damp(this.roll, wantRoll, 5.5, rdt);
+    this.roll = steady ? 0 : damp(this.roll, wings ? wantRoll*(1-wings) + sail.bank*wings*.087 : wantRoll, 5.5, rdt);
 
     if (p.grounded && !this.wasGrounded) this.dip = clamp(-this.lastVy * 0.012, 0, 0.28);
     this.wasGrounded = p.grounded; this.lastVy = p.vel.y;
     this.dip = damp(this.dip || 0, 0, 7.5, rdt);
     const fp = this.isFP();
-    p.model.hideCape = fp;
-    if (p.model.cape) p.model.cape.visible = p.model.root.visible && !fp && !p.model.noCape;
+    p.model.hideCape = fp || wings > .08;
+    if (p.model.cape) p.model.cape.visible = p.model.root.visible && !p.model.hideCape && !p.model.noCape;
     if (cam.near !== (fp ? 0.04 : 0.1)) { cam.near = fp ? 0.04 : 0.1; cam.updateProjectionMatrix(); }
 
     const post=this.game.cannon.mounted;
@@ -154,7 +159,7 @@ export class CameraRig {
       if(p.contact?.weight && p.run.cutSide && !p.dead && !p.grabbedBy) this.frameCut(cam,p,steady);
     } else {
       const desired = _v.copy(this.target).addScaledVector(this.forward, -this.dist).addScaledVector(this.right, this.shoulder);
-      desired.y += 0.35;
+      desired.y += 0.35 + wings*(steady?.92:1.94);
       // Clip only the vertical part at the ground plane. Keep the side
       // arm intact and let protectCamera test the shortened diagonal.
       desired.y = Math.max(.38, desired.y);

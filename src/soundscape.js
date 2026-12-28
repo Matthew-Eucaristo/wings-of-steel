@@ -17,7 +17,6 @@ export class Soundscape {
     this.lineMix = { gain: 0, pan: 0 };
     for (const id of [
       'command',
-      'veya',
       'operations',
       'flight',
       'coach',
@@ -44,6 +43,12 @@ export class Soundscape {
     if (this.forestLoading) return;
     this.forestLoading = true;
     this.load('redwood').catch(() => console.warn('Unavailable game audio: redwood'));
+  }
+  waterworks() {
+    if (this.waterworksLoading) return;
+    this.waterworksLoading = true;
+    for (const id of ['veya', 'sundial', 'rigging', 'spillway'])
+      this.load(id).catch(() => console.warn('Unavailable game audio:', id));
   }
   avenue() {
     if (this.avenueLoading) return;
@@ -151,7 +156,7 @@ export class Soundscape {
       this.motor = { s, gain: gain.gain, pan: pan.pan };
       return;
     }
-    if (!['rain', 'redwood', 'venery', 'eaves', 'foundry', 'avenue', 'wind', 'score', 'vigil', 'market', 'viaduct', 'pursuit', 'carillon'].includes(id)) {
+    if (!['rain', 'redwood', 'venery', 'eaves', 'foundry', 'avenue', 'sundial', 'wind', 'score', 'vigil', 'market', 'viaduct', 'spillway', 'pursuit', 'carillon'].includes(id)) {
       this.buffers.set(id, buffer);
       this.resumeVoice(id);
       return;
@@ -159,11 +164,12 @@ export class Soundscape {
     const { start, end } = wrapLoop(id, buffer);
     const gain = ctx.createGain();
     gain.gain.value = 0;
-    if (id === 'viaduct') {
+    if (id === 'viaduct' || id === 'spillway') {
       const pan = ctx.createStereoPanner();
       gain.connect(pan);
       pan.connect(this.audio.master);
-      this.linePan = pan.pan;
+      if (id === 'viaduct') this.linePan = pan.pan;
+      else this.waterPan = pan.pan;
     } else gain.connect(this.audio.master);
     const source = ctx.createBufferSource();
     source.buffer = buffer;
@@ -286,7 +292,13 @@ export class Soundscape {
       this.startEncounter('avenue');
       this.match = run.match;
     }
-    const combat = !duelling && !siege && !saving && !tracking && !chase && !carillon && encounterMix(g, active) && bed.has('vigil');
+    const river = g.engineers.flight;
+    const soaring = river && (active || g.story.active) && !g.player.dead && (!g.won || g.story.active) && bed.has('sundial');
+    if (soaring && river.sortie !== this.waterway) {
+      this.startEncounter('sundial');
+      this.waterway = river.sortie;
+    }
+    const combat = !soaring && !duelling && !siege && !saving && !tracking && !chase && !carillon && encounterMix(g, active) && bed.has('vigil');
     if (combat !== this.combat) {
       this.combat = combat;
       if (combat) this.startEncounter();
@@ -306,9 +318,28 @@ export class Soundscape {
     bed.get('foundry')?.setTargetAtTime(guns * music, t, .26);
     const sprint = duelling ? (g.story.active ? .93 : run.racing ? 1.46 : 1.17) : 0;
     bed.get('avenue')?.setTargetAtTime(sprint * music, t, .28);
-    bed.get('score')?.setTargetAtTime(combat || duelling || siege || saving || chase || carillon || tracking ? 0 : music, t, 0.22);
+    const sunrise = soaring ? (g.story.active ? .93 : river.school.canopy.open ? 1.32 : 1.08) : 0;
+    bed.get('sundial')?.setTargetAtTime(sunrise * music, t, .32);
+    bed.get('score')?.setTargetAtTime(combat || soaring || duelling || siege || saving || chase || carillon || tracking ? 0 : music, t, 0.22);
     bed.get('vigil')?.setTargetAtTime(combat ? music : 0, t, 0.22);
     bed.get('market')?.setTargetAtTime(city * amb * 1.38, t, 0.56);
+    if (this.waterPan) {
+      // Treat each sheet of falling water as a vertical line. Sum both
+      // contributions so the stereo image stays continuous over the middle.
+      let power = 0, side = 0;
+      if (g.arena === 'aqueduct' && (active || g.story.active)) {
+        const {x,y,z} = g.cam.camera.position, right = g.cam.rightFlat;
+        for (let i = -1; i <= 1; i += 2) {
+          const dx = 18 * i - x, dz = 570 - z;
+          const d2 = dx * dx + dz * dz + Math.max(0, y - 41, -y) ** 2;
+          const strength = 900 / (900 + d2);
+          power += strength;
+          side += strength * (right.x * dx + right.z * dz) / Math.sqrt(81 + d2);
+        }
+      }
+      bed.get('spillway')?.setTargetAtTime(amb * power * .8, t, .24);
+      this.waterPan.setTargetAtTime(.82 * side / Math.max(power, .001), t, .086);
+    }
     if (this.linePan) {
       const rail = railMix(g, active, this.lineMix);
       bed.get('viaduct')?.setTargetAtTime(rail.gain * amb * (chase ? .29 : combat ? 0.38 : 0.82), t, 0.28);

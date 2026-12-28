@@ -56,6 +56,8 @@ export function checkpoint(g, plan = null) {
     catches: e.rescue?.catches,
     farthest: e.rescue?.farthest,
     beacons: e.signals?.lit,
+    flight: e.signals?.school?.trial.save(),
+    shortcut: e.signals?.school?.shortcut,
     forest: e.hunt?.snapshot(),
     guns: e.batteries?.posts.map((p) => p.hp),
     wheels: travel(e.winches),

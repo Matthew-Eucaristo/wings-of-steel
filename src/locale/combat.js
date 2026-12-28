@@ -1,4 +1,8 @@
 export const combat = {
+  'Beacon lights': 'Suar menyala',
+  'Wind wheels': 'Kincir angin',
+  'Glide distance': 'Jarak melayang',
+  'Diving cuts': 'Tebasan menukik',
   'Blue gates': 'Gapura biru',
   Winches: 'Kerekan',
   'Calls stopped': 'Raungan dicegah',

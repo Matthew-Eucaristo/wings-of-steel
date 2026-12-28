@@ -822,8 +822,10 @@ export class Player {
 
     this.orbitControl(dt);
     const run=this.run;
-    const want0 = run.target ? run.hook === 0 : inp.action('hookL') || inp.mouse.r;
-    const want1 = run.target ? run.hook === 1 : inp.action('hookR') || inp.mouse.r;
+    const school=g.engineers?.flight?.school;
+    const left=inp.action('hookL') || inp.mouse.r, right=inp.action('hookR') || inp.mouse.r;
+    const want0 = run.target ? run.hook === 0 : school ? school.cable(0,left) : left;
+    const want1 = run.target ? run.hook === 1 : school ? school.cable(1,right) : right;
     this.autoCycleT = Math.max(0, this.autoCycleT - dt);
     const autoCycleOn = g.prefs.autoCycle !== false;
     const dual = !run.target && want0 && want1 && this.hookMode === 'auto' && autoCycleOn &&
@@ -975,6 +977,7 @@ export class Player {
     for (let i = 0; i < 2; i++) this.updateHook(this.hooks[i], dt);
     this.strikeSpeed = Math.max(this.vel.length(), (this.strikeSpeed || 0) - dt * 32);
     if (inp.actionPressed('reel') && !this.hooked && !this.hooks.some(h=>h.winch?.signal)) this.jumpBuffer = 0.12;
+    g.engineers?.flight?.school?.before(this);
     const sub = substeps(dt, this.vel.length(), TUNE.radius);
     for (let i = 0; i < sub; i++) {
       this.strikeSpeed = Math.max(this.strikeSpeed, this.vel.length());
@@ -1241,6 +1244,14 @@ export class Player {
       g.hud.toast('<span style="font-size:17px">SWAPPING GAS CANISTER…</span>', this.gasReload);
     }
 
+    const sail = g.engineers?.flight?.school;
+    if (control && sail?.canopy.open) {
+      sail.fly(dt,this,cam,TUNE.gravity,turn,drive);
+      this.integrate(dt);
+      if(this.grounded||this.wallT>0||this.impactT>0||this.grabbedBy||this.dead)sail.land(true);
+      else sail.clearance(this);
+      return;
+    }
     const attCount = this.attachedCount;
     const lockDist = this.lock?.alive ? this.pos.distanceTo(this.lock.nape.c) : Infinity;
     const relay = lane && (lane.marked || lane.transfer) && control && reel && !orbit && !turn && drive>=0 && !this.braking &&
@@ -1509,6 +1520,11 @@ export class Player {
     const sp = v.length();
     if (!this.grounded) v.multiplyScalar(airDrag(sp, dt));
     else if (sp > 64) v.multiplyScalar(1 - Math.min(0.5, (sp - 64) * 0.03 * dt));
+    this.integrate(dt);
+  }
+
+  integrate(dt) {
+    const g=this.game,p=this.pos,v=this.vel;
     p.addScaledVector(v, dt);
 
     if (returnForce(p,v,g.engineers.dispatch?.railMode?'rail':g.arena,dt)) {
@@ -1753,10 +1769,14 @@ export class Player {
         const timed = t===run.chosen && run.timed && confirmed;
         const perfect = !this.grounded && ((relV >= 28 && (rear>ORBIT.sweet || timed)) ||
           (timed && run.crossed));
-        const { dmg } = this.napeDamage(t, relV, this.spin > 0);
+        const flight=g.engineers.flight?.school;
+        const dive=!this.grounded && flight?.trial.spend();
+        const base=this.napeDamage(t, relV, this.spin > 0).dmg;
+        const dmg=dive?Math.round(base*1.36):base;
         const cross = run.crossed && t===run.chosen && confirmed;
         const heavy = relV > 28 || this.spin > 0 || cross;
-        const r = t.hit('nape', dmg, t.nape.c, this.vel, 0, { heavy });
+        const r = t.hit('nape', dmg, t.nape.c, this.vel, 0, { heavy:heavy || dive, dive });
+        if(dive) flight.cut(t,r);
         this.useBlade(r.result === 'kill' ? 11 : r.result === 'armor' ? 14 : 8);
         if (cross && r.result!=='deflect') {
           const duel=g.engineers.trial;
@@ -1899,6 +1919,23 @@ export class Player {
     if (this.grabbedBy) { fwd.set(Math.sin(this.grabbedBy.heading), 0, Math.cos(this.grabbedBy.heading)).negate(); up.copy(UP); }
     else if (this.climbing && this.wallN) { fwd.set(-this.wallN.x, 0, -this.wallN.z).normalize(); up.copy(UP); }
     else if (this.wallRun && this.wallN) { up.copy(UP).addScaledVector(this.wallN, 0.4).normalize(); }
+    const sail=this.game.engineers?.flight?.school.canopy;
+    const lift=sail && !fpView && !this.dead && !this.grabbedBy ? sail.reef : 0;
+    if(lift){
+      // Bank about the flight path, then pitch the harness forward. Leave
+      // a slight bend at the waist for visibility above the leading edge.
+      const weight=THREE.MathUtils.smoothstep(lift,0,1);
+      _m.makeRotationY(sail.yaw);
+      _q.setFromRotationMatrix(_m);
+      _v3.set(0,0,1).applyQuaternion(_q);
+      _v4.set(Math.cos(sail.yaw),0,-Math.sin(sail.yaw));
+      _v3.applyAxisAngle(_v4,-sail.pitch);
+      _v4.applyAxisAngle(_v3,sail.bank);
+      _n.crossVectors(_v3,_v4).normalize();
+      _n.applyAxisAngle(_v4,.87);
+      up.lerp(_n,weight).normalize();
+      fwd.lerp(_v3.applyAxisAngle(_v4,.87),weight).normalize();
+    }
     const right = _n.crossVectors(up, fwd);
     if (right.lengthSq() < 1e-4) right.set(1, 0, 0);
     right.normalize();
@@ -1930,6 +1967,8 @@ export class Player {
       lookSwayY: this.game.cam.swayPitch || 0,
       bank: this.run.target && att ? this.run.side : this.swingBank,
       cross: this.run.sweep && this.slashT>=0,
+      sail:lift,
+      trim:sail?.bank??0,
       flyby: spread || this.run.exitSide * Math.sin(Math.PI*this.run.exit/.49),
       charge: this.charge,
       wall: this.climbing ? 'climb' : this.wallRun ? 'run' : null,

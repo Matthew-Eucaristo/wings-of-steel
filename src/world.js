@@ -466,6 +466,19 @@ float townMask(){ float r = length(vWPos.xz); float road = (1.-smoothstep(7.0,14
   vec3 g = mix(grassC.rgb, grassC2.rgb, 0.45) * mix(0.75, 1.2, macro);
   float dirt = smoothstep(0.55, 0.75, fbm2(vWPos.xz * 0.03 + 7.0));
   g = mix(g, vec3(0.42, 0.34, 0.22) * (0.8 + macro*0.4), dirt * 0.6);
+  if (length(aq)<228.) {
+    vec2 plots=mat2(.9427,.3335,-.3335,.9427)*aq;
+    vec2 rim=abs(fract(plots/vec2(55.,33.))-.5);
+    float verge=smoothstep(.4,.49,max(rim.x,rim.y));
+    float stripe=.5+.5*sin(plots.x*2.82+.35*macro);
+    float ochre=smoothstep(.36,.72,fbm2(floor(plots/vec2(55.,33.))*.841+6.));
+    float crop=smoothstep(85.,170.,length(aq))*(1.-smoothstep(192.,228.,length(aq)));
+    vec3 grain=mix(vec3(.83,1.09,.74),vec3(1.66,1.24,.56),ochre);
+    g*=mix(vec3(1.),mix(grain*(.91+.14*stripe),vec3(.51,.72,.53),verge),crop*.88);
+    float bridge=max(abs(aq.x)-162.,abs(aq.y+26.));
+    float piers=max(abs(aq.x)-162.,max(abs(aq.y+26.),abs(mod(aq.x,36.)-18.)));
+    g*=mix(.69,1.,smoothstep(2.,16.,bridge))*mix(.37,1.,smoothstep(4.,8.4,piers));
+  }
   ${redwoodFloor}
   // Pine shade under the outer line. The soft margin follows its tree belt.
   float depotR=length(yard);

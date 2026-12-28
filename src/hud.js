@@ -1,3 +1,4 @@
+import {Clinometer,windMarker} from './sail/instruments.js';
 import {showLifeline} from './combat/lifelineHud.js';
 import {buttonName, fieldKey} from './input/prompts.js';
 import { FrameStats } from './frameBudget.js';
@@ -181,7 +182,7 @@ export class HUD {
       [`<kbd>${k('viewToggle')}</kbd> / <kbd>${k('help')}</kbd>`, 'Camera View / Controls'],
       [`<kbd>${k('map')}</kbd>`, 'Tactical Map & Waypoint'],
       ['<kbd>LMB</kbd>', 'Face rock · Slash on PARRY'],
-      [`<kbd>${k('interact')}</kbd>`, 'Rescue cable / cannon'],
+      [`<kbd>${k('interact')}</kbd>`, 'Wings / rescue cable / cannon'],
     ];
     if (pad) {
       const prompts = ['LT / RT','L3','A','LB + LS','LB + LS ↓','LB + LS ↔','X','↓','→','↑ / Y','B','←','VIEW','X','R3'];
@@ -417,10 +418,12 @@ export class HUD {
   updateObjective() {
     const g = this.game, eng = g.engineers, e = this.el, p = g.player;
     const beacon = eng.signals?.goal;
+    const updraft=windMarker(g);
+    e.objm.classList.toggle('wind',!!updraft);
     const race=eng.winches?.race;
     const op=race?.marked?race:eng.dispatch||eng.hunt||eng.rescue || eng.batteries || eng.winches;
     const lesson = g.story.school;
-    const gate = lesson ? lesson.guide : (!eng.trial?.bladesOnly && eng.trial?.goal) || beacon || op?.goal;
+    const gate = lesson ? lesson.guide : (!eng.trial?.bladesOnly && eng.trial?.goal) || updraft || beacon || op?.goal;
     const show = (eng.activeConvoy || !!gate) && !p.dead;
     e.objm.classList.toggle('hidden', !show);
     if (!show) return;
@@ -440,17 +443,18 @@ export class HUD {
     const hint = eng.rescue?.cue(g) || race?.wheelHint(g);
     const gutter = Math.min(innerWidth*.29, hint ? 141 : 92);
     e.objm.style.left = Math.min(innerWidth-gutter,Math.max(gutter,sx)) + 'px';
-    e.objm.style.top = (gate ? Math.max(96,sy - (race?.marked ? 92 : 36)) : sy) + 'px';
+    e.objm.style.top = (gate ? Math.max(96,sy - (race?.marked ? 92 : updraft ? 80:36)) : sy) + 'px';
     e.objm.classList.toggle('alert', !!(eng.pinned||eng.batteries?.priority?.danger));
     const id = g.prefs.language==='id';
     const origin = lesson ? (id?'SASARAN ':'TARGET ') :
       race?.marked ? (id?'GAPURA ':'GATE ')+(race.pilot.index+1)+' · ' :
       op?.goal ? ui(g,op.name).toUpperCase()+' · ' :
+      updraft ? (id?'ARUS NAIK':'UPDRAFT')+' · ' :
       beacon ? (id?'SUAR '+ui(g,eng.signals.name).toUpperCase():eng.signals.name.toUpperCase()+' LIGHT')+' · ' :
       gate ? eng.ringsCleared===0 ? (id?'MULAI ':'START ') : (id?'GERBANG ':'GATE ')+(eng.ringsCleared+1)+' · ' :
       eng.pinned ? (id?'KONVOI TERKEPUNG ':'CONVOY PINNED ') : (id?'KONVOI ':'CONVOY ');
     this.setText(e.objtxt,'objtxt',origin+dist+'m');
-    const climbing = beacon && !p.run.target && !p.grabbedBy && (p.cand[0].eye || p.cand[1].eye || p.hooks.some(h=>h.eye));
+    const climbing = beacon && !updraft && !p.run.target && !p.grabbedBy && (p.cand[0].eye || p.cand[1].eye || p.hooks.some(h=>h.eye));
     e.lineCue.classList.toggle('hidden', !climbing && !hint);
     if (hint) this.setText(e.lineCue, 'towerCue', hint);
     else if (climbing) {
@@ -522,6 +526,7 @@ export class HUD {
     if (e.spearAlert) e.spearAlert.classList.add('hidden');
     if (e.rebound) e.rebound.classList.add('hidden');
     e.sling.classList.add('hidden');
+    this.sail?.hide();
     if (e.spinbar) e.spinbar.classList.remove('on');
     e.pops.innerHTML = '';
     e.killfeed.innerHTML = '';
@@ -1147,6 +1152,8 @@ export class HUD {
 
     this.updateThreats();
     this.updateObjective();
+    this.sail??=new Clinometer();
+    this.sail.update(g);
     this.updateBoss();
     g.atlas?.update();
     this.drawRadar();

@@ -62,6 +62,14 @@ Dax offers a race at the start of **V · Seal of Steel**. With Smart Aim and Aut
 
 Keep reeling through the fourth arch to catch the first wheel. When the pawl locks, swing the camera towards the other gold wheel and keep pulling. A green ring marks a locked wheel. Bring the wagon home, even if you skipped the race or lost it. In the last wave, watch the ring contract around the Sovereign's eyes. Stagger him or strike his head or nape before he calls in a pair of reinforcements.
 
+## The Light We Owe
+
+Try the wings from a new save in **Play → Endless Arena → The Lost Aqueduct**. Press **B** or **R3** on the west roof to launch. Return to that roof for another launch at any time.
+
+In Chapter VI, climb the western tower with **W + RMB + Space**. When the catapult lights up, press **B** or **R3**, release your cables and let the launch line up. Fly through all three wind wheels in one glide to light the eastern beacon a wave early. The northern beacon still needs the last wave. You can also finish the entire mission with cables.
+
+Steer with the camera and **A/D**. **Shift** burns gas for thrust. Lower the nose to recover from a stall. Press **B** again to fold, or fire a cable. Dive behind a target at 43 m/s or faster until **DIVE ARMED** lights up. Hit the nape with **LMB** or **X** within 1.38 seconds to split a plate and refresh your dash.
+
 ## Controller flight
 
 Click the page once to enable sound, then press a controller button. On a standard Xbox-style layout use **LS or D-pad** to move, **A** to confirm, **B** to go back, and **LB / RB** to change tabs. Choose a chapter with up or down. Press **Menu** to deploy from the briefing. Arrow keys, Tab, Enter and Esc also work.

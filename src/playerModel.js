@@ -609,6 +609,26 @@ export class PlayerModel {
     D(this.head.rotation, 'x', -this.spine.rotation.x * 0.6);
     D(this.pelvis.rotation,'y',steps.arms * run * -.092 + idle*.093,16);
     this.pelvis.position.y=st.showcase ? .024 : lerp(.02, steps.offset, footBlend);
+    if(st.sail && sl<0 && !st.wall){
+      const q=st.sail;
+      const fly=(node,axis,to)=>{node.rotation[axis]=lerp(node.rotation[axis],to,q)};
+      fly(this.spine,'x',.16);
+      fly(this.spine,'y',-.11*st.trim);
+      fly(this.head,'x',-.68);
+      fly(this.head,'y',-.38*st.trim);
+      for(let i=0;i<2;i++){
+        const s=i?1:-1, inside=Math.max(0,s*st.trim),pull=Math.max(0,-s*st.trim);
+        const flutter=.045*Math.sin(this.animTime*5.8+s);
+        fly(this.th[i],'x',-.16+flutter-.44*inside);
+        fly(this.th[i],'z',.205*s);
+        fly(this.kn[i],'x',.37+.47*inside-flutter);
+        fly(this.foot[i],'x',.52);
+        fly(this.sh[i],'z',s*(1.33-.21*inside+.085*pull));
+        fly(this.sh[i],'x',-.42+pull*.43);
+        fly(this.el[i],'x',-.38-.74*inside);
+        fly(this.hand[i],'x',-1.56+pull*.51);
+      }
+    }
     if(st.kneel){
       const q=st.kneel;
       const pose=(node,axis,to)=>{node.rotation[axis]=lerp(node.rotation[axis],to,q)};

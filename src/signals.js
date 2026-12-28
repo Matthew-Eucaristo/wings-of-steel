@@ -1,3 +1,4 @@
+import { School } from './sail/school.js';
 import { fittings, eyelets, findEye } from './campaign/climb.js';
 import { ui } from './locale/interface.js';
 import { objective } from './locale/mission.js';
@@ -13,7 +14,8 @@ const UP = new THREE.Vector3(0, 1, 0);
 const crossing = new THREE.Vector3();
 const contact = new THREE.Vector3();
 const pulse = new THREE.Color();
-const radius = 11;
+// The ledge can be climbed diagonally, a little outside the tower corner.
+const radius = 12.25;
 export const towerNames = ['West', 'East', 'North'];
 const captions = ['first', 'second', 'last'];
 
@@ -31,8 +33,13 @@ export class BeaconRun {
   get done() {
     return this.lit === this.points.length;
   }
+  get relay() {
+    // The three wheels in one continuous glide form an optional shortcut.
+    // It activates the east beacon early, never the enemy wave or the reward.
+    return this.wave === 1 && this.lit === 1 && this.school?.canopy.open && this.school.trial.chain === 3;
+  }
   get goal() {
-    return this.wave > this.lit ? this.points[this.lit] : null;
+    return this.wave > this.lit || this.relay ? this.points[this.lit] : null;
   }
   get name() {
     return towerNames[this.lit];
@@ -40,7 +47,7 @@ export class BeaconRun {
   get objective() {
     const count = this.lit + ' / ' + this.points.length;
     if (this.done) return count + ' lit · Clear the bridge.';
-    if (this.lit === this.wave && this.wave > 0) return count + ' lit · Hold off the Titans.';
+    if (this.lit >= this.wave && this.wave > 0) return count + ' lit · Hold off the Titans.';
     return count + ' lit · Fly over the ' + this.name + ' tower to signal the refugees.';
   }
   get pending() {
@@ -136,13 +143,14 @@ export class SignalTowers extends BeaconRun {
     super();
     const group = (this.group = new THREE.Group());
     group.name = 'The light we owe';
+    this.school = new School(this);
     const frame = towerFrame();
     const metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.68 });
     const band = new THREE.TorusGeometry(7.45, 0.085, 6, 72);
     const column = new THREE.CylinderGeometry(3, 0.85, 37, 24, 1, true);
     const core = new THREE.OctahedronGeometry(1.17, 1);
     const rack = fittings();
-    this.lamps = this.points.map((pos,i) => {
+    this.lamps = this.points.map((pos, i) => {
       const mount = new THREE.Group();
       group.add(mount);
       mount.position.copy(pos).y -= 6;
@@ -171,7 +179,7 @@ export class SignalTowers extends BeaconRun {
     for (let i = 0; i < this.lamps.length; i++) {
       const { beam, lamp, marker } = this.lamps[i];
       const lit = i < this.lit;
-      const ready = i === this.lit && i < Math.max(1, this.wave);
+      const ready = i === this.lit && (i < Math.max(1, this.wave) || this.relay);
       beam.visible = lit || ready;
       lamp.visible = lit || ready;
       marker.visible = ready;
@@ -191,13 +199,16 @@ export class SignalTowers extends BeaconRun {
   update(g) {
     this.updateLights(g.elapsed);
     const p = g.player;
-    if (!this.pending || p.dead || p.grabbedBy || !g.story.allowWaves()) {
+    if ((!this.pending && !this.relay) || p.dead || p.grabbedBy || !g.story.allowWaves()) {
       this.tracking = false;
       return;
     }
+    const bonus = this.relay;
     if (!this.advance(p.pos)) return;
+    if (bonus) this.school.shortcut = true;
     const i = this.lit - 1;
     const pos = this.points[i];
+    this.school?.tower();
     p.gas = 100;
     p.gasReload = 0;
     p.treat?.();
@@ -219,14 +230,18 @@ export class SignalTowers extends BeaconRun {
     g.audio.samples?.play('bell', null, 2.3);
     g.audio.dialogue?.say(captions[i], true);
     g.hud.toast(
-      g.prefs?.language === 'id' ?
-      'MENARA '+ui(g,towerNames[i]).toUpperCase()+' MENYALA<br><span style="font-size:17px">Bekal terisi'+(down?' · '+down+' terhuyung':'')+'</span>' :
-      towerNames[i].toUpperCase() +
-        ' LIT<br><span style="font-size:17px">Resupplied' +
-        (down ? ' · ' + down + ' staggered' : '') +
-        '</span>',
+      g.prefs?.language === 'id'
+        ? 'MENARA ' +
+            ui(g, towerNames[i]).toUpperCase() +
+            ' MENYALA<br><span style="font-size:17px">Bekal terisi' +
+            (down ? ' · ' + down + ' terhuyung' : '') +
+            '</span>'
+        : towerNames[i].toUpperCase() +
+            ' LIT<br><span style="font-size:17px">Resupplied' +
+            (down ? ' · ' + down + ' staggered' : '') +
+            '</span>',
       2.3,
     );
-    document.getElementById('obj').textContent = objective(g,this);
+    document.getElementById('obj').textContent = objective(g, this);
   }
 }

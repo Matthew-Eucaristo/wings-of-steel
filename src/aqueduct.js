@@ -1,6 +1,9 @@
 // The aqueduct is modelled around its actual openings. Every arch has a
 // segmented underside, a walkable deck and matching hookable collision.
 import * as THREE from 'three';
+import { Grove } from './foliage.js';
+import { Undergrowth } from './forest/undergrowth.js';
+import { spillways, meadow } from './sail/river.js';
 import { mulberry32 } from './util.js';
 import { Masonry } from './district.js';
 import { boxPlanes, Convex, VCylinder } from './collision.js';
@@ -22,9 +25,10 @@ export function buildAqueduct(world) {
   const trig = Math.PI;
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86 });
   // World-space triplanar detail does not stretch across tapered stonework.
-  material.customProgramCacheKey = () => 'aqueduct_lime_v1';
+  material.customProgramCacheKey = () => 'aqueduct_lime_v2';
   material.onBeforeCompile = (sh) => {
     sh.uniforms.lime = { value: world.textures.stone.map };
+    sh.uniforms.relief = { value: world.textures.stone.normalMap };
     sh.uniforms.wet = world.wet;
     sh.vertexShader =
       'varying vec3 locale,face;\n' +
@@ -37,10 +41,11 @@ export function buildAqueduct(world) {
     `,
       );
     sh.fragmentShader =
-      'varying vec3 locale,face; uniform float wet; uniform sampler2D lime;\n' +
-      sh.fragmentShader.replace(
-        '#include <color_fragment>',
-        `
+      'varying vec3 locale,face; uniform float wet; uniform sampler2D lime,relief;\n' +
+      sh.fragmentShader
+        .replace(
+          '#include <color_fragment>',
+          `
       #include <color_fragment>
       vec3 wt=pow(abs(face),vec3(3.));
       wt/=max(.0001,wt.x+wt.y+wt.z);
@@ -48,7 +53,18 @@ export function buildAqueduct(world) {
       float edge=smoothstep(0.,6.,locale.y+sin(locale.x*2.6+locale.z)*.34);
       diffuseColor.rgb *= (.29 + 1.32*dirt) * mix(vec3(.28,.37,.23),vec3(1.),edge)*(1.-.21*wet);
     `,
-      );
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          `
+      #include <normal_fragment_maps>
+      vec2 yz=2.*texture2D(relief,locale.zy/6.5).xy-1.;
+      vec2 xz=2.*texture2D(relief,locale.xz/6.5).xy-1.;
+      vec2 xy=2.*texture2D(relief,locale.xy/6.5).xy-1.;
+      vec3 detail=wt.x*vec3(0.,yz.yx)+wt.y*vec3(xz.x,0.,xz.y)+wt.z*vec3(xy,0.);
+      normal=normalize(normal+mat3(viewMatrix)*detail*.71);
+    `,
+        );
   };
   const solids = [];
   function solid(x, y, z, w, h, d, angle = 0) {
@@ -224,6 +240,7 @@ export function buildAqueduct(world) {
     }
   }
   props.basis(0, 0, 0);
+  const falls = spillways(world, props);
   const walls = new THREE.Mesh(masonry.geometry(), material);
   walls.castShadow = walls.receiveShadow = true;
   const ornaments = new THREE.Mesh(
@@ -233,7 +250,11 @@ export function buildAqueduct(world) {
   ornaments.receiveShadow = true;
   world.scene.add(walls, ornaments);
   const water = cistern(world);
-  const trees = plant(world, rnd);
+  water.add(falls);
+  const grove = new Grove(world);
+  const trees = plant(world, rnd, grove);
+  let meadowBeds;
+  let near = false;
   const eye = new THREE.Vector3(0, 22, WATERWORKS.z);
   return {
     walls,
@@ -245,6 +266,24 @@ export function buildAqueduct(world) {
       const d = eye.distanceTo(camera);
       ornaments.visible = d < 350 * (settings.range || 1);
       water.visible = d < 450 * (settings.range || 1);
+      falls.visible = d < 370;
+      if (d < 426 && settings.foliage) {
+        if (!meadowBeds) {
+          grove.build();
+          meadowBeds = new Undergrowth(world, [], meadow());
+        }
+        grove.update(camera, world.gameRef);
+        for (const { mesh } of grove.batches) {
+          const sphere = mesh.boundingSphere;
+          mesh.visible = camera.distanceTo(sphere.center) - sphere.radius < 248 * world.viewRange;
+        }
+        meadowBeds.update(camera, world.gameRef);
+        near = true;
+      } else if (near) {
+        for (const { mesh } of grove.batches) mesh.visible = false;
+        for (const { mesh } of meadowBeds.cells) mesh.visible = false;
+        near = false;
+      }
       for (const batch of trees)
         batch.visible = camera.distanceToSquared(batch.position) < Math.pow(385 * (settings.range || 1), 2);
     },
@@ -253,7 +292,7 @@ export function buildAqueduct(world) {
 
 // Poplars are clustered in instanced rows. Each silhouette has a varied
 // crown, shadowed base, and a small physical trunk for cables.
-function plant(world, random) {
+function plant(world, random, grove) {
   const groups = new Map();
   const green = new THREE.Color(),
     dummy = new THREE.Object3D();
@@ -276,9 +315,9 @@ function plant(world, random) {
   }
   const geo = new Masonry();
   geo.piece(new THREE.CylinderGeometry(0.026, 0.04, 0.8, 6), 0, 0.4, 0, 1, 1, 1, 0x63402b);
-  geo.piece(canopy, 0, 0.49, 0, 0.164, 0.27, 0.14, 0x618242);
-  geo.piece(canopy, 0.03, 0.69, 0, 0.119, 0.26, 0.128, 0x97ae5b);
-  geo.piece(canopy, -0.017, 0.863, 0, 0.084, 0.17, 0.082, 0xa8bb65);
+  geo.piece(canopy, 0, 0.49, 0, 0.164, 0.27, 0.14, 0x496534);
+  geo.piece(canopy, 0.03, 0.69, 0, 0.119, 0.26, 0.128, 0x799148);
+  geo.piece(canopy, -0.017, 0.863, 0, 0.084, 0.17, 0.082, 0x96a758);
   const geometry = geo.geometry();
   for (const list of groups.values()) {
     const mesh = new THREE.InstancedMesh(geometry, wood, list.length);
@@ -289,6 +328,16 @@ function plant(world, random) {
       dummy.position.set(x - ref.x, 0, z - ref.z);
       dummy.rotation.y = random() * 6.283;
       dummy.scale.set(h * 0.81, h, h * 0.81);
+      const orchard = new THREE.Color(i % 7 === 3 ? 0xe29a3f : i % 3 === 2 ? 0x909849 : 0x6f8634);
+      for (const height of [0.47, 0.661, 0.839]) {
+        grove.crown({
+          center: new THREE.Vector3(x, h * height, z),
+          size: h * (0.288 - height * 0.128),
+          spin: dummy.rotation.y + height,
+          high: true,
+          orchard,
+        });
+      }
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
       mesh.setColorAt(i, green.setHSL(0.09 + random() * 0.12, 0.18 + random() * 0.23, 0.54 + random() * 0.25));

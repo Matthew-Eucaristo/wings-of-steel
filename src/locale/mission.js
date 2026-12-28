@@ -27,7 +27,7 @@ export function objective(game, op) {
   if (op.lit !== undefined) {
     const count = op.lit + ' / ' + op.points.length + ' menyala  ·  ';
     if (op.done) return count + 'Amankan jembatan.';
-    if (op.lit === op.wave && op.wave > 0) return count + 'Tahan serangan raksasa.';
+    if (op.lit >= op.wave && op.wave > 0) return count + 'Tahan serangan raksasa.';
     return count + 'Lintasi menara ' + ui(game, op.name) + ' untuk memberi tanda kepada pengungsi.';
   }
   if (op.posts) {

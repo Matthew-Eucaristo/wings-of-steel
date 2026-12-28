@@ -109,6 +109,21 @@ Di **Bab V · Segel Baja**, Dax mempertaruhkan apel terakhirnya. Balapan ini ops
 
 ![Dax dan pemain berayun menuju gapura biru pertama di atas Halvard](gapura.jpg)
 
+### Menyeberangi akuaduk dengan sayap
+
+Untuk mencoba tanpa membuka bab cerita, pilih **Main → Arena Tanpa Akhir → Akuaduk Tua**. Tekan **B** atau **R3** di pelontar barat. Biarkan pilot melintasi ketiga kincir sebelum berbelok. Kembali ke atap barat untuk meluncur lagi.
+
+Di **Bab VI · Cahaya yang Kita Janjikan**, Veya memasang dua sayap lipat di sabukmu. Semua suar bisa dijangkau dengan kabel. Jalur kincir memberi kesempatan untuk menyalakan suar timur lebih awal.
+
+1. Dari posisi awal, arahkan kamera ke suar barat. Tahan **W + klik kanan + Spasi** untuk naik. Saat pelontar aktif, tekan **B** atau **R3** dalam 5,8 detik. Lepaskan tombol kabel.
+2. Biarkan pelontar meluruskan arah. Lewati tiga kincir tanpa melipat sayap, lalu lintasi atap timur. Setiap kincir memulihkan 16 gas dan menyiapkan gerak hindar. Kunci menara utara terbuka di fase terakhir.
+3. Saat terbang bebas, arahkan kamera ke tujuan dan gunakan **A/D** untuk membelok. Tekan **Shift** untuk mendorong. Saat daya angkat hilang, arahkan hidung ke bawah. Tekan **B** lagi untuk melipat sayap atau tembakkan kabel.
+4. Untuk menyerang, tukik dari atas dan belakang lawan. Saat **TUKIK SIAP** muncul, arahkan tebasan ke tengkuk dengan **klik kiri** atau **X**. Satu tebasan tukik bisa memecah zirah. Cepat belok untuk menuntaskan serangan sebelum lawan pulih.
+
+Jika mudah mual, aktifkan kamera stabil di pengaturan dan gunakan perspektif orang ketiga dengan **V**.
+
+![Pilot menembus arus naik di atas akuaduk](sayap.jpg)
+
 ### Mengawal kereta
 
 1. Mulai dari atap gerbong. Kalahkan pengejar di sisi kanan. Tekan **B** saat di udara untuk kembali ke kereta. Tekan lagi untuk melepaskan kabel penyelamat.
@@ -142,7 +157,7 @@ Tombol keyboard dapat diubah di **Pengaturan**. Petunjuk di layar mengikuti peng
 | Ganti tabung gas | C | Y |
 | Luncurkan tombak peledak, tekan lagi untuk meledakkan | X | D-pad bawah |
 | Tandai sasaran untuk regu dan meriam | T | D-pad kanan |
-| Interaksi, meriam, bantuan rekan, atau kabel penyelamat | B | R3 |
+| Interaksi, sayap, meriam, bantuan rekan, atau kabel penyelamat | B | R3 |
 | Ulangi latihan | Y | R3 |
 | Putar ulang latihan pedang | P | View |
 | Sudut pandang | V | D-pad kiri |

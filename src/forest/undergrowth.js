@@ -109,7 +109,7 @@ function underbrush(w) {
       float t=uv.y;
       transformed.z+=t*t*(fern*.84+.08)+t*t*(.063+.14*rain)*gust;
       transformed.y*=1.-.54*t*fern;
-      float pressure=textureLod(uTracks,trackUV(foot.xz),0.).r;
+      float pressure=foot.z<0.?textureLod(uTracks,trackUV(foot.xz),0.).r:0.;
       vec3 delta=foot-harness;
       float pilot=1.-smoothstep(.49,2.4,length(delta));
       float fold=max(pressure,pilot);
@@ -156,11 +156,11 @@ export function bladeDetail(distance, past) {
 // Stable instance order inside a patch keeps the same plants when the
 // observer crosses a tile boundary. Only visible patches are submitted.
 export class Undergrowth {
-  constructor(w, trees) {
+  constructor(w, trees, plants = null) {
     this.world = w;
     const cells = new Map();
-    for (const p of sow(trees, w.trails)) {
-      w.trails.stamp(p.x, p.z, p.size * (p.kind === 0 ? 1.37 : 0.81), 0.83);
+    for (const p of plants ?? sow(trees, w.trails)) {
+      if (!plants) w.trails.stamp(p.x, p.z, p.size * (p.kind === 0 ? 1.37 : 0.81), 0.83);
       const key = Math.floor(p.x / 37) + ':' + Math.floor(p.z / 39);
       if (!cells.has(key)) cells.set(key, []);
       cells.get(key).push(p);
@@ -173,7 +173,7 @@ export class Undergrowth {
     for (const patch of cells.values()) {
       const n = patch.reduce((n, p) => n + (p.kind === 0 ? 5 : 2), 0);
       const mesh = new T.InstancedMesh(geo, mat, n);
-      mesh.name = 'Forest floor · bracken and bellflowers';
+      mesh.name = plants ? 'Meadow flowers' : 'Forest floor · bracken and bellflowers';
       mesh.receiveShadow = true;
       let m = 0;
       for (const p of patch) {

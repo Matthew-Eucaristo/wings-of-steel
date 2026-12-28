@@ -106,6 +106,20 @@
       <div class="bar hp-bar"><i id="hpb"></i></div>
       <div id="injury" class="hidden"><span></span><i></i></div>
     </div>
+    <section id="sail-meter" hidden>
+      <header>
+        <svg viewBox="-16 -14 32 28" aria-hidden="true">
+          <circle r="12" fill="none" stroke="currentColor" stroke-opacity=".45" />
+          <path d="M0 -13v4 M0 9v4 M-16 0h4 M12 0h4" stroke="currentColor" />
+          <path id="sail-roll" d="M-13 -4 -4 -2 0 1 4 -2 13 -4 9 0 3 1 0 5 -3 1 -9 0Z" fill="currentColor" />
+        </svg>
+        <b id="sail-title"></b>
+        <span id="sail-wind"><i></i><i></i><i></i></span>
+      </header>
+      <div class="sail-alt"><span id="sail-height"></span><span id="sail-speed"></span></div>
+      <div class="sail-scale"><i id="sail-spark"></i></div>
+      <footer><kbd id="sail-bind"></kbd><span id="sail-cue"></span></footer>
+    </section>
     <div id="spear-alert" class="hidden">
       <kbd id="spear-key-alert">X</kbd>
       <span id="spearhint">DETONATE THUNDER SPEAR</span>
@@ -140,6 +154,9 @@
     <div id="killfeed"></div>
   </div>
 
+  <div id="sail-launch" hidden>
+    <kbd></kbd><span></span><small></small>
+  </div>
   <div id="odm-bar">
     <div id="gas-pod" class="inst-wing left">
       <div class="wing-meta">

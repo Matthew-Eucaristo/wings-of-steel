@@ -701,11 +701,59 @@ const epilogue = await run(`(() => {
   skip();
   const panel=!document.getElementById('win').classList.contains('hidden') && !g.story.crossing.group.visible;
   click('cont');g.locked=true;
-  const endless=g.mode==='endless' && !g.engineers.signals && !g.engineers.towers.group.visible &&
+  const endless=g.mode==='endless' && !g.engineers.signals && g.engineers.flight?.freeFlight && g.engineers.towers.group.visible &&
     g.started && !g.won && !g.cam.override && !!g.pendingUpgrades;
+  g.returnToMenu();
+  g.mode='campaign';g.chapterIdx=5;g.arena='aqueduct';g.maxWave=3;g.prefs.introCutscene=false;
+  g.startSession(false,false);g.locked=true;g.syncPause();
+  g.waveT=0;advance(1);g.spawnGroupT=18;
+  const route=g.engineers.signals, school=route.school;
+  g.input.keys.add('KeyW');g.input.mouse.r=true;g.input.edge.add('KeyW');
+  i=0;
+  while(!route.lit && i++<280)advance(1);
+  g.input.edge.add(g.prefs.binds.interact);advance(1);g.input.clear();
+  const catapult=school.canopy.open && school.onRail;
+  i=0;
+  while(route.lit<2 && i++<365)advance(1);
+  const relay=route.lit===2 && school.trial.best===3 && school.shortcut &&
+    p.hp===100 && g.wave===1 && g.spawnQueue.length>0 && !g.pendingUpgrades;
+  const before=g.prefs.progress.chaptersCleared.join();
+  g.returnToMenu();
+  g.mode='endless';g.arena='aqueduct';g.weather='dawn';
+  g.startSession(false,false);g.locked=true;g.syncPause();
+  const free=g.engineers.flight;
+  advance(65);
+  g.input.edge.add(g.prefs.binds.interact);advance(1);g.input.clear();advance(270);
+  const arena=free.school.trial.best===3 && free.school.canopy.open && g.wave===1 &&
+    g.prefs.progress.chaptersCleared.join()===before && !g.engineers.signals;
+  const cols=free.course.cols;
+  const mounted=cols.length>0 && cols.every(c=>g.world.col.statics.includes(c));
+  g.returnToMenu();
+  const clean=!g.engineers.flight && !free.group.visible && cols.every(c=>!g.world.col.statics.includes(c));
+  // Isolate the final approach so the hit goes through real input, flight,
+  // attack selection and collision detection on an intact armored target.
+  g.mode='campaign';g.chapterIdx=5;g.arena='aqueduct';g.maxWave=3;
+  g.startSession(false,false);g.locked=true;g.syncPause();
+  g.waveT=40;advance(1);
+  const t=new g.TitanClass(g,new THREE.Vector3(40,0,538),{type:'armored',height:20,instant:true,seed:12749,passive:true});
+  t.heading=t.root.rotation.y=0;t.update(.016);g.titans.push(t);
+  p.pos.copy(t.nape.c).add(new THREE.Vector3(0,13,-23));p.grounded=false;
+  p.vel.set(0,-26,46);p.gas=38;p.dashCD=2;
+  g.cam.yaw=0;g.cam.pitch=-.47;g.input.edge.add(g.prefs.binds.interact);
+  let cut=false;
+  const attack=g.engineers.flight.school.trial;
+  for(let j=0;j<46 && !attack.strikes;j++){
+    if(!cut && p.pos.distanceTo(t.nape.c)<10 && attack.charged){
+      g.input.mouse.lPressed=g.input.mouse.l=true;
+      cut=true;
+    }else if(cut)g.input.mouse.l=false;
+    advance(1);
+  }
+  const dive=attack.cracked===1 && attack.strikes===1 && !attack.charged && !t.armor &&
+    t.alive && t.hp<t.napeHP && t.hp>=t.napeHP-Math.round(t.napeHP*.24) && !p.dashCD && p.gas>=62;
   g.prefs.introCutscene=old;
   g.returnToMenu();g.chapterIdx=0;g.maxWave=3;g.mode='campaign';
-  return {sealed,play,assisted,gear,towerPending,second,finalBoss,noWin,ending,panel,endless};
+  return {sealed,play,assisted,gear,towerPending,second,finalBoss,noWin,ending,panel,endless,catapult,relay,arena,mounted,clean,dive};
 })()`);
 const epilogueOK=Object.values(epilogue).every(Boolean);
 failed ||= !epilogueOK;

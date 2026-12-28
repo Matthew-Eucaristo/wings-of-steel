@@ -788,6 +788,9 @@ class Game {
   spawnBoulder(from, targetPos, radius = 1.4, source = null, quiet = false) {
     if (source?.flight) this.audio.wireBend(from,36);
     else if (quiet) this.audio.whoosh(from, .65);
+    else if (source && this.engineers.flight?.school.canopy.open && !this.engineers.flight.school.heard.has('watchRocks')) {
+      this.engineers.flight.school.song('watchRocks',true);
+    }
     else if (source && this.mode === 'campaign' && !this.stats.rockWarning && this.player.combatStyle !== 'pistols') {
       this.audio.dialogue.say('sendBack');
       this.stats.rockWarning = this.audio.dialogue.key === 'sendBack';
@@ -1050,6 +1053,7 @@ class Game {
     this.waveT = 3;
     this.story.reset('title');
     this.clearTransientState();
+    this.arena = 'town';
     this.engineers.reset('endless');
     this.squad.reset(false);
     document.getElementById('dead').classList.add('hidden');
@@ -1061,7 +1065,6 @@ class Game {
     document.getElementById('guide').classList.add('hidden');
     document.getElementById('storybook').classList.add('hidden');
     document.getElementById('multiplayer').classList.add('hidden');
-    this.arena = 'town';
     this.weather = 'dusk';
     this.world.applyAtmosphere('dusk');
     this.player.pos.copy(this.world.playerSpawn);
@@ -1154,7 +1157,8 @@ class Game {
     if (relay) {
       relay.wave = this.wave;
       document.getElementById('obj').textContent = objective(this,relay);
-      this.hud.radio(this.prefs.language==='id'?'VEYA · Terbang di atas menara '+ui(this,relay.name)+'. Kilatan cahayanya melumpuhkan musuh dalam radius 92 m dan mengisi perlengkapanmu.':'VEYA · Fly over the '+relay.name+' tower. The flash stuns enemies within 92 m and refills your gear.');
+      if (!relay.pending) this.hud.radio(this.prefs.language==='id'?'VEYA · Suar timur sudah menyala. Tahan mereka di jembatan!':'VEYA · The east light is already burning. Hold the bridge!');
+      else this.hud.radio(this.prefs.language==='id'?'VEYA · Terbang di atas menara '+ui(this,relay.name)+'. Kilatan cahayanya melumpuhkan musuh dalam radius 92 m dan mengisi perlengkapanmu.':'VEYA · Fly over the '+relay.name+' tower. The flash stuns enemies within 92 m and refills your gear.');
     }
     this.spawnQueue = plan.boss ? [plan.boss, ...plan.types] : plan.types.slice();
     this.spawnBurst = 0;
@@ -1621,7 +1625,11 @@ class Game {
     const team = this.engineers.rescue;
     const line = this.engineers.batteries;
     const drive = this.engineers.winches;
-    const rows = drive ? [
+    const signals=this.engineers.signals, flight=signals?.school.trial;
+    const rows = flight ? [
+      ['Beacon lights',signals.lit+'/3'], ['Wind wheels',flight.best+'/3'], ['Glide distance',Math.round(flight.distance)+' m'],
+      ['Diving cuts',flight.strikes],['Titans',this.kills],['Time',clockTime(s.time)],
+    ] : drive ? [
       ['Blue gates',s.avenue ? s.avenue.toFixed(2)+' s':'—'],['Winches',drive.count+'/2'],['Calls stopped',s.silenced || 0],
       ['Titans',this.kills],['Squad Kills',this.squadKills],['Time',clockTime(s.time)],
     ] : line ? [
@@ -1856,7 +1864,7 @@ class Game {
     if (inp.actionPressed('interact') && !this.story.school && this.started && !this.player.dead) {
       if (this.engineers.dispatch) this.engineers.dispatch.grab();
       else if (this.cannon.mounted || (!this.squad.tryLifeline() && !this.engineers.rescue?.shoot(this))) {
-        this.cannon.toggleMount();
+        if(!this.engineers.flight?.school.toggle(this)) this.cannon.toggleMount();
       }
     }
     if (inp.actionPressed('viewToggle') && this.started) {
@@ -1970,6 +1978,8 @@ class Game {
       this.cam.pitch = 0.06 + Math.sin(this.elapsed * 0.14) * 0.05;
     }
     this.cam.update(dt, rdt);
+    const flight = this.engineers.flight;
+    if (flight) flight.course.update(this, flight.school, dt);
     if(this.started && !this.story.active) {
       this.engineers.batteries?.decks.illuminate(this);
       this.engineers.winches?.race?.crown.update(this.cam.camera,this.prefs.comfort);

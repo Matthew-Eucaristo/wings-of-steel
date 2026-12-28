@@ -73,6 +73,7 @@ function ready(g, ch) {
   if (ch === STORY_CHAPTERS[0]) g.audio.samples?.southGate();
   else if (ch.batteries) g.audio.samples?.bastion();
   else if (ch.winches) g.audio.samples?.avenue();
+  else if (ch.signals) g.audio.samples?.waterworks();
   else if (ch.rescue) g.audio.samples?.couriers();
   else if (ch === STORY_CHAPTERS[2]) g.audio.samples?.hunters();
   else if (ch.dispatch === 'bell') g.audio.samples?.carillon();
@@ -212,7 +213,9 @@ export function bindOperations(g) {
     caption({
       art: landscape(ar.id),
       name: region.name,
-      text: region.desc,
+      text: !training && ar.id === 'aqueduct' ? (local
+        ? 'Mulai di pelontar barat. Terbang melewati tiga kincir dan tukik untuk memecah zirah.'
+        : 'Launch from the west roof. Ride three updrafts and dive to split armor.') : region.desc,
       tag: training
         ? ui(g, { flight: 'Flight Trial', nape: 'Nape Run', duel: 'Crown Duel' }[g.exercise])
         : ui(g, 'ENDLESS ARENA'),

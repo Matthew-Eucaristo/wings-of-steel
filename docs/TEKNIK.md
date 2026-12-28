@@ -88,6 +88,13 @@ Cincin biasa memakai uji lintasan sepanjang gerak per frame dengan pemeriksaan a
 - [Bantuan arah](../src/avenue/challenge.js) membelokkan kecepatan tanpa menambah besar vektornya. Pemain masih mengatur pelepasan dan bisa berbelok sendiri. Untuk memindahkan kabel ke kerekan, kedua pelontar harus punya jalur yang bebas. Cincin kembali terbuka saat bab dimulai ulang. Mengulang fase tidak memulai balapan baru.
 - [Peringatan raungan](../src/avenue/crown.js) mengikuti kedua sendi mata. Ketiga bidang transparan memakai dua shader dan pengujian kedalaman. [Serangan](../src/entities/shifters.ts) bisa digagalkan selama 2,83 detik di Bab V. Setelah pelepasan, serangan tetap mengenai sasaran dalam radius 32 m yang tidak terlindung.
 
+## Penerbangan di akuaduk
+
+- [Model sayap](../src/sail/flight.ts) membagi tarikan gravitasi ke awal dan akhir langkah fisika. Kecepatan, sudut kemiringan dan lebar bukaan sayap menentukan daya angkat dan hambatan. Pelontar, kincir dan gas menambah energi. Di bawah 13 m/s, turunkan hidung untuk memulihkan kecepatan.
+- Setiap kincir menguji titik potong lintasan dengan lingkaran berjari-jari 14 m. Satu kincir memberi dorongan sekali dalam satu penerbangan dan perlu 4,5 detik untuk pulih. [Benturan kedua ujung sayap](../src/sail/school.js) melipat rangka sebelum simulasi melanjutkan gerak tubuh.
+- Tebasan tukik membutuhkan sayap terbuka lebih dari 91%, sudut turun lebih dari 0,24 radian dan kecepatan minimal 43 m/s. Tersedia 1,38 detik untuk mengenai tengkuk. Bonus serangan sebesar 36%. Saat pelat pecah, kerusakan yang lolos dibatasi 24% dari HP maksimum dan menyisakan minimal satu HP.
+- [Batu akuaduk](../src/aqueduct.js) memakai proyeksi tekstur dan peta normal dari tiga sumbu. [Pancuran](../src/sail/river.js) memakai satu mesh untuk aliran, busa dan percikan. Suara air mengikuti jarak kamera ke kedua pancuran. Jumlah lapisan daun dan bilah rumput mengikuti jarak dan kualitas grafis.
+
 ## Regu udara
 
 [Pengendali lintasan](../src/physics/wingman.ts) memeriksa permukaan yang terlihat, memilih lintasan di atas atap atau di samping batang, lalu menguji dua bola tubuh setiap 42 cm atau kurang. Posisi kait ikut bergerak bersama lawan. Kabel dilepas saat tumpuan hancur atau ada penghalang di antara pilot dan kait. [Serangan regu](../src/combat/formation.js) memakai sendi yang dituju serta waktu kontak pukulan lawan.

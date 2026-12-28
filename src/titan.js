@@ -261,14 +261,22 @@ export class Titan {
       }
       if (this.armor > 0) {
         const armorMult = opts.explosive ? 2.8 : opts.heavy ? 1.55 : 0.55;
-        const armorDmg = Math.round(dmg * armorMult);
+        const armorDmg = Math.max(opts.dive ? this.armor : 0, Math.round(dmg * armorMult));
         this.armor -= armorDmg;
         if (this.armor <= 0) {
           this.armor = 0;
           if (this.napePlateMesh) this.napePlateMesh.visible = false;
           if(this.runner)this.runner.breakGuard();
           else this.stagger(5.5);
-          return { result: 'armor-break', armorDmg };
+          // A full-speed dive drives a blade through the split plate. Leave
+          // the last cut to the player and respect the boss damage ceiling.
+          const pierce = opts.dive ? Math.max(0,Math.min(this.hp-1,Math.round(this.napeHP*.24),dmg)) : 0;
+          if (pierce) {
+            this.hp-=pierce;
+            this.regen=this.isBoss?7:3.5;
+            if (this.napeScar) this.napeScar.visible=true;
+          }
+          return { result: 'armor-break', armorDmg, dealt:pierce };
         }
         return { result: 'armor', armorDmg };
       }

@@ -12,6 +12,10 @@ export function flightTip(g) {
     return local
       ? `Bidik tinggi. Tahan ${k('hookL')} atau ${k('hookR')} lalu ${k('reel')} untuk menarik diri ke gerbang emas.`
       : `Aim high. Hold ${k('hookL')} or ${k('hookR')}, then ${k('reel')} to reel towards the gold gate.`;
+  if (g.mode === 'endless' && g.arena === 'aqueduct')
+    return local
+      ? `Tekan ${k('interact')} di atap untuk meluncur. Lewati ketiga kincir dan tukik ke tengkuk lawan.`
+      : `Press ${k('interact')} on the roof to launch. Ride the wind wheels and dive at a nape.`;
   const ch = g.mode === 'campaign' && STORY_CHAPTERS[g.chapterIdx];
   switch (ch?.id) {
     case 'ch2':
@@ -34,8 +38,8 @@ export function flightTip(g) {
         : `Aim at a gold wheel. Hold ${k('hookL')} and ${k('reel')} to turn the winch and seal the gate.`;
     case 'ch6':
       return local
-        ? `Lintasi puncak menara untuk menyalakan suar. Tekan ${k('map')} untuk mencari menara berikutnya.`
-        : `Fly over the tower to light its beacon. Press ${k('map')} to find the next tower.`;
+        ? `Tahan ${k('hookL')} atau ${k('hookR')} dan ${k('reel')} ke menara barat. Saat suar menyala, tekan ${k('interact')} untuk membuka sayap.`
+        : `Hold ${k('hookL')} or ${k('hookR')} and ${k('reel')} to climb the west tower. Press ${k('interact')} to open your wings when it lights.`;
     case 'ch7':
       return local
         ? `Tahan ${k('orbit')} untuk mengejar penyerang. Jika terjatuh, tekan ${k('interact')} untuk naik ke geladak Oriel.`

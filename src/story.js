@@ -3,6 +3,7 @@ import { ui } from './locale/interface.js';
 import { objective } from './locale/mission.js';
 import { subtitle, chapterTitle } from './dialogue.js';
 import { Breach, CUTS, END_T } from './campaign/breach.js';
+import { RedThread } from './sail/film.js';
 import { Crossing } from './entities/crossing.js';
 import { FieldSchool } from './fieldSchool.js';
 import { STORY_CHAPTERS } from './progression.js';
@@ -10,23 +11,12 @@ import { WALL_R } from './world.js';
 import { clamp, savePrefs } from './util.js';
 
 const $ = (id) => document.getElementById(id);
-const ease = (t) => t * t * (3 - 2 * t);
 
 const CAPS = [
   [0.3, 3.55, 'HALVARD DISTRICT', 'home'],
   [4.96, 7.86, 'THE SOUTH GATE', 'gate'],
   [8.34, 11.23, 'BREACH DETECTED', 'engineers'],
   [11.57, 14.22, 'WINGS OF STEEL', 'blades'],
-];
-
-const APPROACH = [
-  [.22,3.42,'AN HOUR AFTER THE SEAL', 'sealed'],
-  [3.82,7.29,'SIGNAL WARDEN VEYA', 'family'],
-  [7.75,11.34,'THE LIGHT WE OWE', 'torches'],
-];
-const CROSSING = [
-  [.24,3.53,'THE HIGH BRIDGE', 'crossing'],
-  [3.93,8.1,'VEYA', 'sister'],
 ];
 
 export class Story {
@@ -71,6 +61,7 @@ export class Story {
     g.engineers.dispatch?.preload();
     if (g.engineers.batteries) g.audio.samples?.bastion();
     if (g.engineers.winches) g.audio.samples?.avenue();
+    if (g.engineers.flight) g.audio.samples?.waterworks();
     if (g.engineers.rescue) g.audio.samples?.couriers();
     if (g.engineers.hunt) g.audio.samples?.hunters();
     this.wantTutorial = withTutorial = !!withTutorial && !g.engineers.dispatch;
@@ -144,62 +135,26 @@ export class Story {
     else this.toPlay(false);
   }
 
-  startApproach() {
-    const g=this.game;
-    this.phase='approach';
-    this.t=0;
-    this.el.bars.classList.add('on');
-    this.el.skip.classList.remove('hidden');
-    this.ring(1.6);
-    g.cam.override=(cam)=>{
-      const t=this.t;
-      const k=ease(clamp(t/3.6,0,1));
-      if(t<3.6){
-        cam.position.set(13+19*k,42+17*k,439+k*19);
-        cam.lookAt(-3,29,384);
-        g.cam.fovOverride=52;
-      }else if(t<7.55){
-        const u=ease((t-3.6)/3.95);
-        cam.position.set(-31+28*u,9+18*u,523+16*u);
-        cam.lookAt(-8+11*u,25,580);
-        g.cam.fovOverride=55;
-      }else{
-        const u=ease(clamp((t-7.55)/4,0,1));
-        cam.position.set(-140+15*u,70+3*u,492+19*u);
-        cam.lookAt(-111+7*u,61+u,490);
-        g.cam.fovOverride=50;
-      }
-    };
+  startApproach(){
+    this.stageWaterworks(false);
   }
 
-  startCrossing() {
-    const g=this.game;
-    this.phase='crossing';
+  startCrossing(){
+    this.crossing??=new Crossing(this.game.scene);
+    this.crossing.group.visible=true;
+    this.stageWaterworks(true);
+  }
+
+  stageWaterworks(end) {
+    const g=this.game, signals=g.engineers.signals;
+    this.phase=end?'crossing':'approach';
     this.t=0;
     this.cap=null;
-    // Victory is recorded before the cut. Freeze combat during the crossing.
-    g.started=false;
-    g.cam.trauma=g.cam.execT=g.cam.hitJoltT=0;
-    this.crossing??=new Crossing(g.scene);
-    this.crossing.group.visible=true;
-    this.crossing.update(0);
+    signals.film??=new RedThread(g);
+    this.letters=signals.film.begin(end ? this.crossing : null);
     this.el.bars.classList.add('on');
     this.el.skip.classList.remove('hidden');
-    g.cam.override=(cam)=>{
-      const t=this.t;
-      const x=1.68*t;
-      if(t<3.7){
-        const u=ease(t/3.7);
-        cam.position.set(x+5,54-6*u,562+8*u);
-        cam.lookAt(x-8,43.6,578);
-        g.cam.fovOverride=56;
-      }else{
-        const u=ease(clamp((t-3.7)/4.7,0,1));
-        cam.position.set(x+2.7+u*1.89,43.52+.93*u,579.22+.65*u);
-        cam.lookAt(x-.51-u*.73,43.05+u*.21,578);
-        g.cam.fovOverride=43+u*7;
-      }
-    };
+    g.cam.override=cam=>this.letters.camera(cam,this.t);
   }
 
   captions(cuts, captions){
@@ -230,11 +185,12 @@ export class Story {
     const g=this.game, inp=g.input;
     const end=this.phase==='crossing';
     this.t+=rdt;
-    if(end)this.crossing.update(this.t);
+    this.letters.pose(this.t,rdt);
     g.engineers.signals.updateLights(g.elapsed);
-    this.captions(end?[3.7]:[3.6,7.55],end?CROSSING:APPROACH);
-    const skip=this.t>.4 && (inp.pressed('Space')||inp.pressed('Enter')||inp.mouse.lPressed);
-    if(!skip && this.t<(end?8.42:11.61))return;
+    this.captions(this.letters.cuts,this.letters.caps);
+    const skip=this.t>.4 && (inp.pressed('Space')||inp.pressed('Enter')||inp.mouse.lPressed||inp.actionPressed('reel'));
+    if(!skip && this.t<this.letters.duration)return;
+    inp.clear();
     this.reset('play');
     if(end){
       g.started=true;
@@ -350,6 +306,16 @@ export class Story {
   toPlay(quick,mark = null, keepFormation = false) {
     const g = this.game;
     this.phase = 'play';
+    const flight = g.engineers.flight;
+    if (flight) {
+      flight.school.begin(g, mark);
+      if (flight.freeFlight && !g.wave) {
+        // Start on the west parapet, clear of the signal brazier.
+        const west = flight.points[0];
+        g.player.pos.set(west.x + 2.8, west.y - 4.66, west.z + 2.8);
+        g.cam.target.copy(g.player.pos);
+      }
+    }
     // Place the launchers before accepting input on the first simulation
     // step. A restart can leave the model on the far side of the map.
     g.player.model.root.position.copy(g.player.pos);
@@ -388,7 +354,7 @@ export class Story {
       g.cam.computeAxes();
     }else if(g.engineers.signals) {
       const pos=g.player.pos;
-      const tower=g.engineers.signals.points[mark?.beacons ?? 0];
+      const tower=g.engineers.signals.points[Math.min(2, mark?.beacons ?? 0)];
       g.cam.yaw=Math.atan2(tower.x-pos.x,tower.z-pos.z);
       g.cam.pitch=Math.atan2(tower.y-pos.y-4,Math.hypot(tower.x-pos.x,tower.z-pos.z));
       g.cam.computeAxes();
@@ -418,8 +384,9 @@ export class Story {
         return;
       }
       if (g.arena === 'aqueduct') {
-        g.cam.yaw = .36;
-        g.cam.pitch = -.11;
+        const east = flight.points[1];
+        g.cam.yaw = Math.atan2(east.x-g.player.pos.x,east.z-g.player.pos.z);
+        g.cam.pitch = .028;
         g.cam.computeAxes();
       }
     }
