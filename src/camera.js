@@ -139,6 +139,8 @@ export class CameraRig {
     p.model.hideCape = fp || wings > .08;
     if (p.model.cape) p.model.cape.visible = p.model.root.visible && !p.model.hideCape && !p.model.noCape;
     if (cam.near !== (fp ? 0.04 : 0.1)) { cam.near = fp ? 0.04 : 0.1; cam.updateProjectionMatrix(); }
+    const roofLift = !fp && p.grounded && p.groundSurface === 'roof' ? 1 : 0;
+    this.roofLift = damp(this.roofLift || 0, roofLift, 7, rdt);
 
     const post=this.game.cannon.mounted;
     if (post && !p.dead && !p.grabbedBy) {
@@ -159,7 +161,7 @@ export class CameraRig {
       if(p.contact?.weight && p.run.cutSide && !p.dead && !p.grabbedBy) this.frameCut(cam,p,steady);
     } else {
       const desired = _v.copy(this.target).addScaledVector(this.forward, -this.dist).addScaledVector(this.right, this.shoulder);
-      desired.y += 0.35 + wings*(steady?.92:1.94);
+      desired.y += 0.35 + this.roofLift * 0.95 + wings*(steady?.92:1.94);
       // Clip only the vertical part at the ground plane. Keep the side
       // arm intact and let protectCamera test the shortened diagonal.
       desired.y = Math.max(.38, desired.y);

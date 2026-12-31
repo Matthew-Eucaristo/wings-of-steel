@@ -282,6 +282,7 @@ class Game {
 
     this.drill = new PrecisionRange(this);
     this.bindCustomizeUI();
+    this.bindUIFoley();
     if(renderer.getContext().isContextLost()) throw Error('Context lost during preparation');
     this.preparing = false;
     this.primer = new ShaderPrimer(this);
@@ -353,6 +354,38 @@ class Game {
     };
   }
 
+  bindUIFoley() {
+    const roots = ['title', 'deploy', 'settings', 'paused', 'customize', 'storybook', 'guide', 'multiplayer', 'win', 'dead'];
+    const onOver = (e) => {
+      const btn = e.target.closest?.('button:not(:disabled)');
+      if (!btn || (e.relatedTarget && btn.contains(e.relatedTarget))) return;
+      this.audio.uiHover();
+    };
+    const onClick = (e) => {
+      const btn = e.target.closest?.('button:not(:disabled)');
+      if (!btn) return;
+      this.audio.init();
+      const id = btn.id;
+      if (btn.classList.contains('primary-btn') || id === 'start' || id === 'openplay' || id === 'story-deploy') {
+        this.audio.uiConfirm();
+      } else if (id.startsWith('close') || id.endsWith('menu') || id === 'resume') {
+        this.audio.uiBack();
+      } else if (btn.hasAttribute('aria-pressed') && btn.closest('#deploy-opts')) {
+        this.audio.uiToggle(btn.getAttribute('aria-pressed') === 'true');
+      } else if (btn.classList.contains('locked')) {
+        this.audio.click();
+      } else {
+        this.audio.uiClick();
+      }
+    };
+    for (const r of roots) {
+      const el = document.getElementById(r);
+      if (!el) continue;
+      el.addEventListener('pointerenter', onOver, true);
+      el.addEventListener('click', onClick, false);
+    }
+  }
+
   bindCustomizeUI() {
     const panel = document.getElementById('customize');
     const titleEl = document.getElementById('title');
@@ -372,13 +405,13 @@ class Game {
         fullBtn.classList.remove('toggle-on');
         faceBtn.classList.add('toggle-on');
       } else {
-        this.cam.wardrobeZoom = 2.95;
+        this.cam.wardrobeZoom = 3.35;
         fullBtn.classList.add('toggle-on');
         faceBtn.classList.remove('toggle-on');
       }
     };
     ctabs.forEach((b) => { b.onclick = () => switchCTab(b.dataset.ctab); });
-    fullBtn.onclick = () => { this.cam.wardrobeZoom = 2.95; fullBtn.classList.add('toggle-on'); faceBtn.classList.remove('toggle-on'); };
+    fullBtn.onclick = () => { this.cam.wardrobeZoom = 3.35; fullBtn.classList.add('toggle-on'); faceBtn.classList.remove('toggle-on'); };
     faceBtn.onclick = () => { this.cam.wardrobeZoom = 1.08; faceBtn.classList.add('toggle-on'); fullBtn.classList.remove('toggle-on'); };
 
     let dragging = false, lastX = 0;
@@ -396,7 +429,7 @@ class Game {
     addEventListener('pointerup', () => { dragging = false; });
     canvas.addEventListener('wheel', (e) => {
       if (!this.cam.customizing) return;
-      this.cam.wardrobeZoom = clamp(this.cam.wardrobeZoom + e.deltaY * 0.0018, 1.08, 3.25);
+      this.cam.wardrobeZoom = clamp(this.cam.wardrobeZoom + e.deltaY * 0.0018, 1.08, 3.65);
     }, { passive: true });
 
     const buildChips = (containerId, list, prop) => {
@@ -404,14 +437,22 @@ class Game {
       el.innerHTML = '';
       for (const item of list) {
         const unlocked = !item.unlockKey || isCosmeticUnlocked(this.prefs.progress, item.unlockKey);
+        const hint = !unlocked
+          ? (this.prefs.language === 'id' ? ui(this, unlockHint(item.unlockKey)) : `Unlock: ${unlockHint(item.unlockKey)}`)
+          : '';
         const b = document.createElement('button');
         b.type = 'button';
         b.textContent = ui(this,item.label)+(unlocked?'':' 🔒');
+        if (hint) {
+          b.title = hint;
+          b.setAttribute('aria-label', `${ui(this, item.label)} — ${hint}`);
+          b.onmouseenter = () => { unlockHintEl.textContent = hint; };
+        }
         b.classList.toggle('selected', A[prop] === item.id);
         b.classList.toggle('locked', !unlocked);
         b.onclick = () => {
           if (!unlocked) {
-            unlockHintEl.textContent = this.prefs.language==='id' ? ui(this,unlockHint(item.unlockKey)) : `Unlock: ${unlockHint(item.unlockKey)}`;
+            unlockHintEl.textContent = hint;
             this.audio.click();
             return;
           }
@@ -433,14 +474,16 @@ class Game {
         const b = document.createElement('button');
         b.type = 'button';
         const name=ui(this,item.label);
-        b.title = unlocked ? name : this.prefs.language==='id' ? name+' · '+ui(this,unlockHint(item.unlockKey)) : `${name} — Unlock: ${unlockHint(item.unlockKey)}`;
+        const hint = !unlocked ? (this.prefs.language==='id' ? name+' · '+ui(this,unlockHint(item.unlockKey)) : `${name} — Unlock: ${unlockHint(item.unlockKey)}`) : '';
+        b.title = unlocked ? name : hint;
         b.setAttribute('aria-label',b.title);
+        if (hint) b.onmouseenter = () => { unlockHintEl.textContent = hint; };
         b.style.background = item.id;
         b.classList.toggle('selected', A[prop] === item.id);
         b.classList.toggle('locked', !unlocked);
         b.onclick = () => {
           if (!unlocked) {
-            unlockHintEl.textContent = this.prefs.language==='id' ? b.title : `Unlock ${item.label}: ${unlockHint(item.unlockKey)}`;
+            unlockHintEl.textContent = hint;
             this.audio.click();
             return;
           }
@@ -477,7 +520,7 @@ class Game {
       titleEl.classList.add('hidden');
       panel.classList.remove('hidden');
       this.wardrobe ??= new Wardrobe(this);
-      this.cam.wardrobeZoom = 2.95;
+      this.cam.wardrobeZoom = 3.35;
       this.cam.wardrobeAngle = +rotSlider.value;
       this.wardrobe.enter();
       fullBtn.classList.add('toggle-on');
@@ -884,6 +927,7 @@ class Game {
         this.audio.steelClash(b.pos);
         this.triggerImpact(.082,.035,.19,.42,.55);
         this.cam.hitJolt(.44,.1);
+        this.cam.impactFov = Math.max(this.cam.impactFov, 3.2);
         this.hud.hitmarker('armor');
         this.hud.toast('PERFECT PARRY',.85);
       } else if (!hit && !b.returned && !p.dead && p.invuln <= 0 && pDist < b.r + 1.4) {
@@ -1166,9 +1210,10 @@ class Game {
     const label = this.story.waveLabel();
     const local = this.prefs.language==='id';
     document.getElementById('wave').textContent = label;
-    const bossTxt = plan.boss ? ` · ${ui(this,TITAN_NAMES[plan.boss]).toUpperCase()} ${local?'TERDETEKSI!':'DETECTED!'}` : '';
+    const bossTxt = plan.boss ? `<br><span style="font-size:15px;color:#ffb99a">${ui(this,TITAN_NAMES[plan.boss]).toUpperCase()} ${local?'TERDETEKSI':'DETECTED'}</span>` : '';
     const onCourse=this.engineers.winches?.race?.marked;
-    if (!onCourse) this.hud.toast(`${label}<br><span style="font-size:17px">${this.spawnQueue.length} ${local?'raksasa mendekat':'Titans inbound'}${bossTxt}</span>`, 2.2);
+    const countTxt = `${this.spawnQueue.length} ${local?'RAKSASA MENDEKAT':'TITANS INBOUND'}`;
+    if (!onCourse) this.hud.toast(`${countTxt}${bossTxt}`, 2.1);
     this.audio.horn();
     if (!onCourse) this.cam.shake(0.4);
   }
@@ -1311,13 +1356,15 @@ class Game {
       if (melee) {
         this.triggerImpact(0.11, 0.008, 0.36, 0.18, 0.85);
         this.flash = 0.2;
-        if (this.cam.isFP()) this.bloodMist = 0.58;
+        if (this.cam.isFP()) this.bloodMist = 0.52;
         this.cam.shake(0.55);
         this.cam.hitJolt(0.95, 0.12);
+        this.cam.impactFov = Math.max(this.cam.impactFov, 4.4);
         this.cam.triggerExecution(point);
       } else {
         this.triggerImpact(.046,.13,.16,.58,.45);
         this.cam.hitJolt(.31,.08);
+        this.cam.impactFov = Math.max(this.cam.impactFov, 2.2);
       }
       this.engineers.onNearKill(point);
       t.root.updateMatrixWorld();
@@ -1333,6 +1380,7 @@ class Game {
       this.triggerImpact(0.105, 0.01, 0.32, 0.22, 0.82);
       this.flash = 0.18;
       this.cam.hitJolt(0.88, 0.12);
+      this.cam.impactFov = Math.max(this.cam.impactFov, 3.6);
     } else if (result === 'armor') {
       this.vfx.sparks(point, 20, VFX_COLORS.ARMOR_C);
       this.vfx.flash(point, 1.8, VFX_COLORS.ARMOR_C);
@@ -1546,8 +1594,8 @@ class Game {
     this.vfx.impactRing(pos, _v, perfect ? 3.9 : 2.8, perfect ? 0xffd67b : VFX_COLORS.SLASH, 0.2);
     this.vfx.burst(pos, _v.negate(), perfect ? 12 : 6);
     this.audio.dash();
-    this.cam.impactFov = Math.max(this.cam.impactFov, 2.6);
-    this.cam.shake(0.07);
+    this.cam.impactFov = Math.max(this.cam.impactFov, perfect ? 4.2 : 2.8);
+    this.cam.shake(perfect ? 0.11 : 0.07);
   }
   activeAttackers() {
     let n = 0;

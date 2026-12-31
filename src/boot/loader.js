@@ -3,6 +3,7 @@ import { jobs, paintJob } from '../materials/jobs.js';
 import { installSurface } from '../textures.js';
 import Loom from '@halvard/loom';
 import { loadSkylight } from '../materials/skylight.js';
+import { preloadFolios } from '../ops/paint.js';
 
 const steps = [
   ['Preparing Halvard', 'Menyiapkan Halvard'],
@@ -41,6 +42,7 @@ export class Loader {
     this.local = Number(language === 'id');
     this.stage = 0;
     this.sky = loadSkylight();
+    preloadFolios();
     const lanes = typeof OffscreenCanvas === 'undefined' ? 0 : navigator.hardwareConcurrency >= 6 ? 2 : 1;
     this.surface = prepareSurfaces(
       [...jobs.keys()],

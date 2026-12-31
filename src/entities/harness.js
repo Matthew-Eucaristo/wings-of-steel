@@ -78,12 +78,26 @@ export function launchRig(m, mk, M, pelvis, group) {
 }
 
 export function guard(m, mk, M, parent, s) {
-  mk(block(0.03, 0.152, 0.046, 0.005), M.strap, parent);
-  mk(new T.BoxGeometry(0.016, 0.11, 0.036), m.metalMat, parent, 0, -0.01, 0.044);
-  mk(new T.BoxGeometry(0.01, 0.055, 0.022), m.trimMat, parent, s * 0.014, 0.018, 0.035);
-  mk(block(0.042, 0.031, 0.116, 0.008), m.sheathMat, parent, 0, 0.076, 0.016);
-  mk(sleeve(0.022, 0.053), m.trimMat, parent, 0, 0.079, 0.011).rotation.z = Math.PI / 2;
-  mk(sleeve(0.014, 0.055), M.darkMetal, parent, 0, 0.079, 0.011).rotation.z = Math.PI / 2;
-  mk(sleeve(0.007, 0.057), m.metalMat, parent, 0, 0.079, 0.011).rotation.z = Math.PI / 2;
-  mk(sleeve(0.021, 0.018), m.trimMat, parent, 0, -0.078, 0);
+  // Keep every piece indexed so mergeStaticMeshes combines cleanly with
+  // the rest of the character rig (ZERO mergeGeometries attribute mismatch).
+  mk(sleeve(0.017, 0.155, 0.016), M.strap, parent, 0, -0.002, 0);
+  for (let i = 0; i < 4; i++) mk(sleeve(0.019, 0.006, 0.019), m.trimMat, parent, 0, -0.055 + i * 0.036, 0);
+  // Faceted pommel finial.
+  mk(sleeve(0.022, 0.018, 0.018), m.trimMat, parent, 0, -0.086, 0);
+  mk(sleeve(0.013, 0.012, 0.005), M.darkMetal, parent, 0, -0.098, 0);
+  // Subtle underside ODM finger-lever bow.
+  mk(new T.BoxGeometry(0.009, 0.082, 0.008), M.darkMetal, parent, 0, 0.012, 0.028);
+  // Sculpted swept winged crossguard matching the 1st-person sword.
+  mk(new T.BoxGeometry(0.072, 0.022, 0.028), m.metalMat, parent, 0, 0.074, 0);
+  mk(new T.BoxGeometry(0.044, 0.027, 0.032), m.trimMat, parent, 0, 0.076, 0);
+  for (const side of [-1, 1]) {
+    const q = mk(new T.BoxGeometry(0.055, 0.014, 0.018), m.trimMat, parent, side * 0.06, 0.082, 0);
+    q.rotation.z = side * 0.24;
+    const tip = mk(new T.BoxGeometry(0.032, 0.009, 0.013), m.metalMat, parent, side * 0.095, 0.093, 0);
+    tip.rotation.z = side * 0.42;
+  }
+  // Tapered brass ricasso collar cradling the blade base.
+  mk(new T.BoxGeometry(0.052, 0.026, 0.022), m.trimMat, parent, 0, 0.094, 0);
+  const crest = mk(new T.BoxGeometry(0.018, 0.018, 0.036), m.trimMat, parent, 0, 0.076, 0);
+  crest.rotation.z = Math.PI / 4;
 }

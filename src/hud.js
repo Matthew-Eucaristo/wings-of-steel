@@ -999,7 +999,7 @@ export class HUD {
     }
     e.cross.classList.toggle('ok', !!aim);
     e.cross.classList.toggle('flesh', !!(aim && aim.collider && aim.collider.owner));
-    this.setText(e.range, 'range', !p.run.target && aim ? Math.round(aim.t) + 'm' : '');
+    this.setText(e.range, 'range', !p.run.target && !p.lock && aim ? Math.round(aim.t) + 'm' : '');
 
     if (this.hitmarkT > 0) {
       this.hitmarkT -= dt;

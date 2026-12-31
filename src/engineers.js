@@ -69,7 +69,7 @@ export class Engineers {
     wagon.add(ring);
     this.convoyRing = ring;
 
-    const offsets = [[-2.7, 1.8], [2.7, 1.8], [-2.5, -2.0], [2.5, -2.0]];
+    const offsets = [[-3.0, 1.8], [3.0, 1.8], [-2.88, -2.0], [2.88, -2.0]];
     for (let i = 0; i < 4; i++) {
       const fig = engineer(i);
       fig.ox = offsets[i][0];

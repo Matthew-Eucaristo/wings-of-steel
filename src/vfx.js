@@ -200,13 +200,14 @@ export class VFX {
     this.waves.spawn(pos, n, { s0: radius * 0.18, s1: radius, dur, color: col, arc: false });
   }
   armorShatter(p, dir, t) {
-    this.sparks(p, 32, ARMOR_C);
-    this.impactRing(p, dir, 6.5, ARMOR_C, 0.24);
+    this.flash(p, 3.6, ARMOR_C);
+    this.sparks(p, 42, ARMOR_C);
+    this.impactRing(p, dir, 7.8, ARMOR_C, 0.26);
     if(t?.neck)this.fragments.breakGuard(t.neck);
-    this.illuminate(p,3.45,ARMOR_C);
-    for (let i = 0; i < 16; i++) {
-      _d.set(rand(-1, 1), rand(-0.2, 1.2), rand(-1, 1)).normalize().multiplyScalar(rand(6, 18));
-      this.smoke.spawn(p, _d, { life: rand(0.5, 1.1), size0: 0.35, size1: 1.4, color: ARMOR_C, colorEnd: ARMOR_E, alpha: 0.55, drag: 2.2, buoy: -1.5, fadeIn: 0.02 });
+    this.illuminate(p,4.1,ARMOR_C);
+    for (let i = 0; i < 18; i++) {
+      _d.set(rand(-1, 1), rand(-0.2, 1.2), rand(-1, 1)).normalize().multiplyScalar(rand(6, 20));
+      this.smoke.spawn(p, _d, { life: rand(0.5, 1.15), size0: 0.38, size1: 1.55, color: ARMOR_C, colorEnd: ARMOR_E, alpha: 0.58, drag: 2.1, buoy: -1.4, fadeIn: 0.02 });
     }
   }
   wreck(h,x,y,z,dx,dz) {
@@ -274,14 +275,15 @@ export class VFX {
     }
   }
   napeKill(p, dir, quat = null) {
-    this.flash(p, 3.0, HOT);
-    this.impactRing(p, dir, 6.8, KILL_FLASH, 0.24);
-    if (quat) this.doubleCrossSlash(p, quat, 3.4);
-    this.bloodSpray(p, dir, 58, 1.25);
+    this.flash(p, 3.8, HOT);
+    this.impactRing(p, dir, 8.2, KILL_FLASH, 0.28);
+    if (quat) this.doubleCrossSlash(p, quat, 3.75);
+    this.bloodSpray(p, dir, 64, 1.28);
     this.bloodPool(p, 3.0);
-    this.sparks(p, 22, this.bladeAura);
-    for (let i = 0; i < 10; i++) this.steam(_v.copy(p).add(_v2.set(rand(-0.9, 0.9), rand(0, 2.0), rand(-0.9, 0.9))), 1.8, 2.8);
-    for (let i = 0; i < 4; i++) this.wisp(_v.copy(p).add(_v2.set(rand(-0.5, 0.5), rand(0, 1), rand(-0.5, 0.5))), 2.0);
+    this.sparks(p, 30, this.bladeAura);
+    this.sparks(p, 16, KILL_FLASH);
+    for (let i = 0; i < 12; i++) this.steam(_v.copy(p).add(_v2.set(rand(-0.9, 0.9), rand(0, 2.0), rand(-0.9, 0.9))), 1.85, 2.9);
+    for (let i = 0; i < 5; i++) this.wisp(_v.copy(p).add(_v2.set(rand(-0.5, 0.5), rand(0, 1), rand(-0.5, 0.5))), 2.0);
   }
   signalFlare(pos, kind = 'red') {
     const col = kind === 'green' ? FLARE_GREEN : kind === 'gold' ? FLARE_GOLD : FLARE_RED;
@@ -488,13 +490,24 @@ export class VFX {
       }
     }
     const sp = p.speed;
-    if (sp > 20 && dt > 0) {
-      this.streakT += rdt * (sp - 18) * 2.8;
+    if (sp > 20 && dt > 0 && g.prefs.foliage && !g.prefs.comfort) {
+      this.streakT += rdt * (sp - 18) * 3.1;
       while (this.streakT > 1) {
         this.streakT -= 1;
         _v.copy(cam.position).add(_v2.set(rand(-6, 6), rand(-4, 4), rand(-6, 6))).addScaledVector(p.vel, 0.25);
         _d.copy(p.vel).multiplyScalar(-0.15);
-        this.add.spawn(_v, _d, { life: 0.22, size0: 0.04, size1: 0.02, color: GAS, alpha: clamp((sp - 20) / 28, 0, 0.38), drag: 0, stretch: 0.12, fadeIn: 0.05 });
+        this.add.spawn(_v, _d, { life: 0.24, size0: 0.045, size1: 0.018, color: GAS, alpha: clamp((sp - 20) / 26, 0, 0.42), drag: 0, stretch: 0.14, fadeIn: 0.05 });
+      }
+      if (sp > 34 && g.prefs.quality > 0) {
+        this.slipT = (this.slipT || 0) + rdt * (sp - 32) * 1.6;
+        while (this.slipT > 1) {
+          this.slipT -= 1;
+          for (const s of [-1, 1]) {
+            _v.copy(p.pos).add(_v2.set(s * rand(0.55, 0.85), rand(0.1, 0.55), rand(-0.2, 0.2)));
+            _d.copy(p.vel).multiplyScalar(-0.18);
+            this.add.spawn(_v, _d, { life: 0.16, size0: 0.032, size1: 0.01, color: SLASH, alpha: 0.34, drag: 1.5, stretch: 0.18, fadeIn: 0.02 });
+          }
+        }
       }
     }
   }

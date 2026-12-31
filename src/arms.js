@@ -4,16 +4,22 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { damp, clamp } from './util.js';
 
-const brass = 0xd39744,
-  gold = 0xecc488,
-  steel = 0x59646f,
-  iron = 0x252936;
-const leather = 0x412b23,
-  dark = 0x241b19,
-  wrap = 0x743330;
-const metal = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.76, roughness: 0.32 });
+const brass = 0xc9933f,
+  gold = 0xf0ca84,
+  steel = 0x3a434e,
+  iron = 0x1e222b;
+const leather = 0x3c2720,
+  dark = 0x1f1715,
+  wrap = 0x6f312e;
+const metal = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.82, roughness: 0.28 });
 const cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78 });
-const edge = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.67, roughness: 0.2 });
+const edge = new THREE.MeshStandardMaterial({
+  vertexColors: true,
+  metalness: 0.84,
+  roughness: 0.16,
+  emissive: new THREE.Color(0xffbe55),
+  emissiveIntensity: 0,
+});
 const flash = new THREE.MeshBasicMaterial({ color: 0xffd897 });
 const geometry = new Map();
 
@@ -84,67 +90,127 @@ function gunmetal() {
 
 function guard() {
   return parts('guard', (box, tube) => {
-    tube(0, 0, 0, 0.035, 0.249, iron, 0.033, 0);
-    for (let i = 0; i < 8; i++) tube(0, -0.08 + i * 0.021, 0, 0.036, 0.004, i % 3 ? steel : brass, 0.036, 0);
-    tube(0, -0.119, 0, 0.049, 0.035, brass, 0.045, 0);
-    box(0, 0.091, -0.011, 0.107, 0.054, 0.142, iron, 0.012);
-    box(0, 0.124, -0.024, 0.083, 0.022, 0.121, steel, 0.007);
-    box(0, 0.083, -0.011, 0.116, 0.012, 0.147, brass, 0.003);
-    box(0, 0.089, -0.089, 0.169, 0.038, 0.033, brass, 0.005);
-    for (const s of [-1, 1]) {
-      box(0.081 * s, 0.098, -0.105, 0.037, 0.033, 0.089, steel, 0.004, 0.21, s * 0.19);
-      tube(0.079 * s, 0.094, -0.048, 0.013, 0.022, gold);
-      tube(0.036 * s, 0.098, 0.061, 0.009, 0.014, brass);
+    // Inline sword grip along -Z axis (never an L-shaped pistol receiver).
+    tube(0, 0, 0.025, 0.021, 0.165, leather, 0.02);
+    for (let i = 0; i < 6; i++) {
+      const z = -0.042 + i * 0.026;
+      tube(0, 0, z, 0.0225, 0.0045, i % 2 ? brass : steel, 0.0225);
     }
-    tube(0, 0.097, 0.061, 0.031, 0.017, brass);
-    tube(0, 0.097, 0.071, 0.023, 0.006, iron);
-    box(0, 0.097, 0.078, 0.021, 0.021, 0.004, gold, 0, 0, 0, 0.785);
-    box(0, 0.105, -0.121, 0.073, 0.034, 0.059, steel, 0.006);
+    // Faceted antique-brass pommel & gold diamond finial.
+    tube(0, 0, 0.112, 0.027, 0.02, iron, 0.024);
+    tube(0, 0, 0.132, 0.031, 0.022, brass, 0.022);
+    tube(0, 0, 0.148, 0.017, 0.014, gold, 0.006);
+    // Subtle underside ODM trigger-lever bow (slim mechanical accent, zero gun silhouette).
+    box(0, -0.03, 0.015, 0.01, 0.008, 0.105, iron, 0.002);
+    box(0, -0.022, -0.038, 0.011, 0.026, 0.012, brass, 0.002, 0.35);
+    box(0, -0.022, 0.072, 0.011, 0.022, 0.012, brass, 0.002, -0.35);
+    // Sculpted swept winged crossguard.
+    box(0, 0, -0.078, 0.112, 0.026, 0.032, steel, 0.006);
+    box(0, 0, -0.086, 0.068, 0.032, 0.03, brass, 0.005);
+    for (const s of [-1, 1]) {
+      // Primary swept wing quillons angled gently outward and forward toward -Z.
+      box(s * 0.074, 0, -0.082, 0.062, 0.019, 0.022, brass, 0.004, 0, -s * 0.22);
+      box(s * 0.108, 0.002, -0.095, 0.042, 0.012, 0.016, gold, 0.003, 0, -s * 0.42);
+      // Secondary layered steel pinion feather behind the brass wing.
+      box(s * 0.066, 0, -0.068, 0.048, 0.013, 0.014, iron, 0.002, 0, -s * 0.14);
+      tube(s * 0.048, 0, -0.082, 0.009, 0.028, gold, 0.009, 0);
+      // Raised gold diamond medallion on left/right faces of the guard.
+      box(0, s * 0.016, -0.082, 0.024, 0.005, 0.024, gold, 0, 0, Math.PI / 4);
+    }
+    // Tapered brass blade collar (habaki / ricasso clamp) cradling the inline steel.
+    box(0, 0, -0.106, 0.056, 0.022, 0.032, brass, 0.004);
+    box(0, 0, -0.118, 0.046, 0.017, 0.014, steel, 0.003);
   });
 }
 
-// A sharpened cross section catches a moving highlight. Each scored segment
-// retracts into the receiver as durability falls.
+// Sleek double-beveled tapered longsword blade along -Z with a true needle tip.
+// Ultra-fine pale score lines preserve a subtle nod to replaceable ODM steel.
 function temperedSteel() {
   return parts('blade', (box, tube, put) => {
-    const bands = [
-      [-0.036, 0.001, 0xffffff],
-      [-0.023, 0.009, 0x9cafbc],
-      [0.015, 0.013, 0x70879b],
-      [0.029, 0.007, 0xd3e8ff],
-      [0.034, 0.002, 0xf6fbff],
+    const stations = [
+      // [z, halfWidth, ridgeHalfThick, fullerHalfWidth]
+      [0.0, 0.025, 0.0085, 0.006],
+      [-0.58, 0.0215, 0.0072, 0.0048],
+      [-0.82, 0.0155, 0.0052, 0.0032],
+      [-0.94, 0.008, 0.0028, 0.0014],
+      [-1.0, 0.0, 0.0, 0.0],
     ];
-    for (let i = 1; i < bands.length; i++) {
-      const [x0, y0] = bands[i - 1],
-        [x1, y1, col] = bands[i];
-      const positions = [];
-      const start = i === 1 ? 1 : 1 - (x0 + 0.036) * 1.25;
-      const end = 1 - (x1 + 0.036) * 1.25;
-      for (const s of [1, -1]) {
-        const a = [x0, s * y0, 0],
-          b = [x1, s * y1, 0],
-          c = [x1, s * y1, -end],
-          d = [x0, s * y0, -start];
-        if (s === 1) positions.push(...a, ...b, ...c, ...a, ...c, ...d);
-        else positions.push(...a, ...d, ...c, ...a, ...c, ...b);
-      }
+    const quad = (pos, a, b, c, d) => pos.push(...a, ...b, ...c, ...a, ...c, ...d);
+    const tri = (pos, a, b, c) => pos.push(...a, ...b, ...c);
+    const addFacet = (positions, color) => {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
       g.computeVertexNormals();
-      put(g, col, 0, 0, 0);
+      put(g, color, 0, 0, 0);
+    };
+    const outerEdge = [], innerBevel = [], fuller = [];
+    for (let i = 0; i < stations.length - 1; i++) {
+      const [z0, w0, t0, f0] = stations[i];
+      const [z1, w1, t1, f1] = stations[i + 1];
+      const tip = w1 === 0;
+      for (const side of [-1, 1]) {
+        for (const face of [-1, 1]) {
+          const e0 = [side * w0, 0, z0];
+          const b0 = [side * f0, face * t0, z0];
+          const c0 = [0, face * (t0 * 0.78), z0];
+          if (tip) {
+            const pTip = [0, 0, z1];
+            if (side * face > 0) {
+              tri(outerEdge, e0, b0, pTip);
+              tri(fuller, b0, c0, pTip);
+            } else {
+              tri(outerEdge, b0, e0, pTip);
+              tri(fuller, c0, b0, pTip);
+            }
+          } else {
+            const e1 = [side * w1, 0, z1];
+            const b1 = [side * f1, face * t1, z1];
+            const c1 = [0, face * (t1 * 0.78), z1];
+            if (side * face > 0) {
+              quad(outerEdge, e0, b0, b1, e1);
+              quad(fuller, b0, c0, c1, b1);
+            } else {
+              quad(outerEdge, b0, e0, e1, b1);
+              quad(fuller, c0, b0, b1, c1);
+            }
+          }
+        }
+      }
+      // Bright razor highlight ribbon hugging the cutting edges.
+      for (const side of [-1, 1]) {
+        const ew0 = side * w0, mw0 = side * (w0 * 0.72), mt0 = t0 * 0.42;
+        if (tip) {
+          const pTip = [0, 0, z1];
+          for (const face of [-1, 1]) {
+            if (side * face > 0) tri(innerBevel, [ew0, 0, z0], [mw0, face * mt0, z0], pTip);
+            else tri(innerBevel, [mw0, face * mt0, z0], [ew0, 0, z0], pTip);
+          }
+        } else {
+          const ew1 = side * w1, mw1 = side * (w1 * 0.72), mt1 = t1 * 0.42;
+          for (const face of [-1, 1]) {
+            if (side * face > 0) quad(innerBevel, [ew0, 0, z0], [mw0, face * mt0, z0], [mw1, face * mt1, z1], [ew1, 0, z1]);
+            else quad(innerBevel, [mw0, face * mt0, z0], [ew0, 0, z0], [ew1, 0, z1], [mw1, face * mt1, z1]);
+          }
+        }
+      }
     }
-    for (let i = 1; i <= 6; i++) {
-      const z = -i * 0.134;
-      for (const s of [-1, 1]) box(0, s * 0.011, z, 0.062, 0.003, 0.003, 0x404c53, 0, 0, 0.22);
+    addFacet(outerEdge, 0xc8d9e8);
+    addFacet(innerBevel, 0xf8fcff);
+    addFacet(fuller, 0x506072);
+    // Subtle forged score grooves along the flat.
+    for (let i = 1; i <= 5; i++) {
+      const z = -i * 0.148;
+      const w = 0.036 - i * 0.0018;
+      for (const face of [-1, 1]) box(0, face * 0.0074, z, w, 0.0011, 0.0014, 0x8c9aa6, 0, 0, 0.22);
     }
-    box(0.009, 0.014, -0.37, 0.003, 0.002, 0.725, 0x384352);
-    box(0.019, 0.012, -0.433, 0.003, 0.002, 0.861, 0xdbdde3);
-    box(-0.009, 0.013, -0.055, 0.02, 0.001, 0.024, brass, 0, 0, 0.785);
+    // Sculpted brass ricasso base collar & inlaid fuller diamond.
+    box(0, 0, -0.02, 0.052, 0.0185, 0.04, brass, 0.003);
+    box(0, 0, -0.048, 0.014, 0.0175, 0.014, gold, 0, 0, Math.PI / 4);
   });
 }
 
 export function thirdPersonBlade(){
-  return temperedSteel().clone().rotateX(Math.PI/2).rotateY(Math.PI/2).scale(.74,.94,.81).translate(0,-.47,0);
+  return temperedSteel().clone().rotateX(Math.PI/2).scale(1.16,0.96,1.0).translate(0,-0.47,0);
 }
 
 function glove() {
@@ -211,7 +277,7 @@ export class Arms {
       add(gloveGroup, cuff(), metal);
       const grip = add(root, guard(), metal);
       const sword = add(root, temperedSteel(), edge);
-      sword.position.set(0, 0.105, -0.13);
+      sword.position.set(0, 0, -0.11);
       const gun = makePistol(root);
       const fire = add(
         root,
@@ -219,7 +285,7 @@ export class Arms {
         flash,
       );
       fire.position.set(0, 0.13, -0.51);
-      this.hands.push({ root, grip, sword, gun, fire, side });
+      this.hands.push({ root, gloveGroup, grip, sword, gun, fire, side });
       scene.add(root);
     }
   }
@@ -253,7 +319,12 @@ export class Arms {
     const lift = Math.sin(reload * Math.PI);
     const reach = p.model.spearAnim / 0.32;
     const sway = steady ? 0 : cam.swayYaw;
-    const gap = Math.min(0.44, 0.263 * this.camera.aspect);
+    const gap = clamp(0.31 * this.camera.aspect, 0.34, 0.48);
+    const orbitTarget = !gun && p.run.target && swing < 0 ? 1 : 0;
+    this.orbitOpen = damp(this.orbitOpen || 0, orbitTarget, 11, dt);
+    const glintTarget = !gun && blade > 0 && (p.canExecute || (p.run.target && p.run.perfect)) ? 0.46 : 0;
+    edge.emissiveIntensity = damp(edge.emissiveIntensity, glintTarget, 14, dt);
+    const fast = !steady && p.speed > 26 ? clamp((p.speed - 26) / 30, 0, 1) : 0;
     for (const h of this.hands) {
       const { side, root } = h;
       const kick = gun && st.side === side ? Math.min(st.fireCd / 0.16, 1) ** 3 : 0;
@@ -270,33 +341,46 @@ export class Arms {
       const wind = slash ? Math.sin(swing * Math.PI * 2) : 0;
       const spin = p.spin > 0 ? Math.sin(t * 22 + side * 1.57) : 0;
       const ache = steady ? 0 : p.injuries[side < 0 ? 'left' : 'right'];
+      const flutter = fast * Math.sin(t * 42 + side * 2.1) * 0.0045;
       const swingY = steady
         ? 0
-        : Math.sin(t * 2.2 + side * 0.7) * 0.004 + oscillation * 0.015 + cam.swayPitch * 0.15;
+        : Math.sin(t * 2.2 + side * 0.7) * 0.004 + oscillation * 0.015 + cam.swayPitch * 0.15 + flutter;
       const toss = side < 0 ? Math.sin(reach * Math.PI) : 0;
-      const x = (gap - 0.05 * Number(gun) - 0.058 * h.pull + 0.05 * lift - 0.51 * cut + 0.14 * wind) * side;
+      const open = this.orbitOpen;
+      const x =
+        (gap - 0.05 * Number(gun) - 0.052 * h.pull + 0.05 * lift + 0.095 * open - 0.51 * cut + 0.14 * wind) * side;
       const y =
-        -0.324 -
-        ache * 0.066 +
+        (gun ? -0.34 : -0.345) -
+        ache * 0.066 -
+        open * 0.048 -
+        fast * 0.018 +
         (cross ? .069*side*cut : 0) + swingY +
         kick * 0.042 +
-        h.pull * 0.029 -
+        h.pull * 0.025 -
         lift * 0.154 +
         wind * 0.23 +
         spin * 0.099 +
         toss * 0.061;
-      const z = -0.64 + 0.02 * oscillation + kick * 0.068 - h.pull * 0.093 - lift * 0.05 - cut * 0.13;
+      const z =
+        (gun ? -0.66 : -0.58) + 0.02 * oscillation + kick * 0.068 - h.pull * 0.088 - lift * 0.05 - cut * 0.13 + fast * 0.032;
       root.position.set(x + sway * 0.22 + side*follow*.057, y + h.bank*.024 - follow*.021, z - h.bank*.036);
       root.rotation.set(
-        (gun ? 0.13 : 0.36) + kick * 0.28 + wind * 0.54 - h.pull * 0.1 + lift * 0.32 + toss * 0.52,
-        ((gun ? 0.2 : 0.125) + cut * 0.8 - wind * 0.78 + lift * 0.54 + spin * 0.5) * side + sway * 0.31,
-        (-0.18 - 0.22 * ache - 0.39 * lift - 0.18 * p.charge + cut * 0.9 + h.bank*.2 + follow*.19) * side,
+        (gun ? 0.13 : 0.36) - fast * 0.08 + kick * 0.28 + wind * 0.54 - h.pull * 0.08 + lift * 0.32 + toss * 0.52,
+        ((gun ? 0.2 : 0.09) - open * 0.08 + cut * 0.8 - wind * 0.78 + lift * 0.54 + spin * 0.5) * side + sway * 0.31,
+        (-0.14 - open * 0.16 - 0.22 * ache - 0.39 * lift - 0.18 * p.charge + cut * 0.9 + h.bank*.2 + follow*.19) * side,
         'YXZ',
       );
+      if (gun) {
+        h.gloveGroup.position.set(0, 0, 0);
+        h.gloveGroup.rotation.set(0, 0, 0);
+      } else {
+        h.gloveGroup.position.set(0, -0.022, 0.028);
+        h.gloveGroup.rotation.set(-0.78, 0, 0);
+      }
       h.gun.visible = gun;
       h.grip.visible = !gun;
       h.sword.visible = !gun && blade > 0;
-      h.sword.rotation.z = side * 0.87;
+      h.sword.rotation.z = side * 0.42;
       h.sword.scale.z = (0.58 + blade * 0.0042) * (1 - 0.95 * lift);
       if(stroke && (stroke.paired || side===stroke.side)) {
         // Keep the hand on its own side as the tips meet in the centre.

@@ -32,7 +32,7 @@ function skinMaterial(tone) {
   m.normalScale.set(1.6, 1.6);
   const u = { uHit: { value: 0 }, uDead: { value: 0 }, uWarn: { value: 0 } };
   m.userData.u = u;
-  m.customProgramCacheKey = () => 'titan-skin-v4';
+  m.customProgramCacheKey = () => 'titan-skin-v5';
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uHit = u.uHit;
     sh.uniforms.uDead = u.uDead;
@@ -51,18 +51,19 @@ function skinMaterial(tone) {
         float mott2 = sin(pHide.x*8.3-pHide.z*5.1)*sin(pHide.y*7.7+pHide.x*2.2)*.5+.5;
         float tendon = pHide.x*42.+pHide.z*24.+sin(pHide.y*6.1+pHide.z*4.2)*2.4;
         float stria = sin(tendon)*.5*(1.-smoothstep(.8,3.,fwidth(tendon)))+.5;
-        diffuseColor.rgb *= mix(vec3(.84,.79,.83),vec3(1.09,1.,.94),mott);
-        diffuseColor.rgb *= mix(vec3(.92,.86,.84),vec3(1.02,1.,.99),mott2);
-        diffuseColor.rgb *= mix(vec3(.92,.89,.88),vec3(1.),smoothstep(.2,.9,stria));
-        diffuseColor.rgb *= mix(vec3(.5,.42,.34),vec3(1.),smoothstep(.1,2.2,vHide.w));`)
+        diffuseColor.rgb *= mix(vec3(.81,.76,.80),vec3(1.1,1.,.93),mott);
+        diffuseColor.rgb *= mix(vec3(.89,.83,.81),vec3(1.03,1.,.99),mott2);
+        diffuseColor.rgb *= mix(vec3(.88,.85,.84),vec3(1.),smoothstep(.18,.88,stria));
+        diffuseColor.rgb *= mix(vec3(.46,.38,.31),vec3(1.),smoothstep(.1,2.3,vHide.w));`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         float ndv = max(0.0, 1.0 - saturate(dot(normalize(normal), normalize(vViewPosition))));
         float rim = ndv * ndv * sqrt(ndv);
-        totalEmissiveRadiance += vec3(0.5, 0.17, 0.12) * rim * 0.2;
-        totalEmissiveRadiance += vec3(1.0, 0.2, 0.1) * uHit * (0.4 + rim);
+        float sss = pow(ndv, 1.65) * (0.28 + 0.14 * mott);
+        totalEmissiveRadiance += vec3(0.55, 0.17, 0.11) * (rim * 0.24 + sss * 0.14);
+        totalEmissiveRadiance += vec3(1.0, 0.22, 0.08) * uHit * (0.48 + rim * 1.15);
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.45, 0.32, 0.3), uDead);
-        totalEmissiveRadiance += vec3(0.9, 0.3, 0.1) * uDead * rim * 0.6;
-        totalEmissiveRadiance += vec3(1.0, 0.42, 0.06) * uWarn * (0.18 + rim * 1.7);`);
+        totalEmissiveRadiance += vec3(0.95, 0.32, 0.1) * uDead * rim * 0.65;
+        totalEmissiveRadiance += vec3(1.0, 0.44, 0.07) * uWarn * (0.24 + rim * 1.85);`);
   };
   return m;
 }

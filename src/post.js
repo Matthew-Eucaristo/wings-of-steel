@@ -78,14 +78,19 @@ const GradeShader = {
       col = col * col * (3.0 - 2.0 * col) * contrast + col * (1.0 - contrast);
       if (uMotion > 0. && (uImpact > 0.01 || uSpeed > 0.38)) {
         float ang = atan(c.y, c.x);
-        float rays = abs(sin(ang * 44.0 + floor(uTime * 24.0) * 1.7));
-        float lineMask = smoothstep(0.91, 0.994, rays) * smoothstep(0.32, 0.78, r);
-        col += vec3(1.0, 0.96, 0.88) * lineMask * (uImpact * 0.25 + max(0.0, uSpeed - 0.38) * 0.11);
+        float layerA = smoothstep(0.89, 0.996, abs(sin(ang * 48.0 + uTime * 7.5)));
+        float layerB = smoothstep(0.92, 0.998, abs(sin(ang * 29.0 - uTime * 11.0 + 1.3)));
+        float lineMask = max(layerA, layerB * 0.75) * smoothstep(0.32, 0.8, r);
+        col += vec3(1.0, 0.96, 0.88) * lineMask * (uImpact * 0.24 + max(0.0, uSpeed - 0.38) * 0.12);
       }
       if (uBlood > 0.01) {
-        float sp = hash(floor(uv * 38.0)) * smoothstep(0.38, 0.82, r);
-        float drop = smoothstep(0.62, 0.94, sp) * uBlood;
-        col = mix(col, vec3(0.48, 0.04, 0.03), drop * 0.42);
+        float ang = atan(c.y, c.x);
+        float lobeA = sin(ang * 7.0 + 0.8) * 0.5 + 0.5;
+        float lobeB = sin(ang * 13.0 - 1.9) * 0.5 + 0.5;
+        float organic = mix(lobeA, lobeB, 0.42);
+        float mist = smoothstep(0.32, 0.84, r) * (0.45 + 0.55 * organic) * uBlood;
+        float streak = smoothstep(0.68, 0.97, organic) * smoothstep(0.38, 0.76, r) * uBlood;
+        col = mix(col, vec3(0.46, 0.035, 0.025), clamp(mist * 0.36 + streak * 0.26, 0.0, 0.58));
       }
       col *= 1.0 - smoothstep(0.56, 1.04, r) * 0.28;
       col += vec3(1.0, 0.93, 0.84) * (uFlash * 0.3);

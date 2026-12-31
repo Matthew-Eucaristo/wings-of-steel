@@ -242,13 +242,15 @@ export class Audio {
   }
   hitImpact(heavy) {
     if (!this.ok()) return;
-    const o = this.out(null, heavy ? 1.25 : 0.8, 0.2);
-    this.tone(o, { type: 'sine', f0: heavy ? 140 : 165, f1: 26, dur: heavy ? 0.34 : 0.18, vol: heavy ? 0.9 : 0.52, att: 0.001 });
+    const o = this.out(null, heavy ? 1.28 : 0.84, 0.22);
+    this.tone(o, { type: 'sine', f0: heavy ? 78 : 112, f1: 28, dur: heavy ? 0.36 : 0.2, vol: heavy ? 0.95 : 0.56, att: 0.001 });
+    this.tone(o, { type: 'sine', f0: heavy ? 152 : 178, f1: 42, dur: heavy ? 0.24 : 0.14, vol: heavy ? 0.5 : 0.32, att: 0.001 });
     this.burst(o, { buf: this.brown, type: 'lowpass', f0: 420, f1: 48, dur: heavy ? 0.3 : 0.14, vol: heavy ? 1.0 : 0.48, att: 0.001 });
-    this.burst(o, { f0: 4400, f1: 950, q: 2.2, dur: 0.11, vol: heavy ? 0.85 : 0.48, att: 0.001 });
+    this.burst(o, { f0: 4400, f1: 950, q: 2.2, dur: 0.11, vol: heavy ? 0.88 : 0.5, att: 0.001 });
     if (heavy) {
-      this.tone(o, { type: 'triangle', f0: 2500, f1: 1200, dur: 0.22, vol: 0.16, att: 0.002 });
-      this.burst(o, { type: 'highpass', f0: 2400, f1: 6000, dur: 0.24, vol: 0.48, att: 0.01, delay: 0.1 });
+      this.tone(o, { type: 'triangle', f0: 2560, f1: 1280, dur: 0.24, vol: 0.17, att: 0.002 });
+      this.tone(o, { type: 'sine', f0: 3840, f1: 3620, dur: 0.32, vol: 0.075, att: 0.004, delay: 0.015 });
+      this.burst(o, { type: 'highpass', f0: 2400, f1: 6200, dur: 0.26, vol: 0.48, att: 0.01, delay: 0.09 });
     }
   }
   flesh(pos, big) {
@@ -376,6 +378,39 @@ export class Audio {
   click() {
     if (!this.ok()) return;
     this.tone(this.out(null, 0.28, 0), { type: 'square', f0: 340, f1: 220, dur: 0.045, vol: 0.08 });
+  }
+  uiHover() {
+    if (!this.ok()) return;
+    const now = this.ctx.currentTime;
+    if (now - (this._hoverT || 0) < 0.045) return;
+    this._hoverT = now;
+    const o = this.out(null, 0.16, 0.04);
+    this.tone(o, { type: 'triangle', f0: 1180, f1: 960, dur: 0.032, vol: 0.09, att: 0.002 });
+    this.burst(o, { f0: 3200, f1: 4200, q: 4, dur: 0.022, vol: 0.08, att: 0.001 });
+  }
+  uiClick() {
+    if (!this.ok()) return;
+    const o = this.out(null, 0.24, 0.06);
+    this.tone(o, { type: 'triangle', f0: 660, f1: 420, dur: 0.055, vol: 0.14, att: 0.002 });
+    this.burst(o, { f0: 2200, f1: 3100, q: 3.5, dur: 0.035, vol: 0.1, att: 0.001 });
+  }
+  uiConfirm() {
+    if (!this.ok()) return;
+    const o = this.out(null, 0.34, 0.14);
+    this.tone(o, { type: 'triangle', f0: 523.25, f1: 783.99, dur: 0.13, vol: 0.15, att: 0.003 });
+    this.tone(o, { type: 'sine', f0: 1046.5, f1: 1174.66, dur: 0.18, vol: 0.08, att: 0.006, delay: 0.035 });
+    this.burst(o, { f0: 3400, f1: 5200, q: 4.5, dur: 0.075, vol: 0.11, att: 0.002 });
+  }
+  uiBack() {
+    if (!this.ok()) return;
+    const o = this.out(null, 0.24, 0.06);
+    this.tone(o, { type: 'triangle', f0: 440, f1: 293.66, dur: 0.075, vol: 0.13, att: 0.002 });
+    this.burst(o, { f0: 1800, f1: 900, q: 3, dur: 0.04, vol: 0.08, att: 0.001 });
+  }
+  uiToggle(on) {
+    if (!this.ok()) return;
+    const o = this.out(null, 0.22, 0.05);
+    this.tone(o, { type: 'triangle', f0: on ? 560 : 520, f1: on ? 880 : 340, dur: 0.06, vol: 0.13, att: 0.002 });
   }
   struggle() {
     if (!this.ok()) return;

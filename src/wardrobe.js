@@ -135,16 +135,18 @@ export class Wardrobe {
   update(dt) {
     const { cam, player } = this.game;
     this.zoom = damp(this.zoom, cam.wardrobeZoom, 14, dt);
-    const s = THREE.MathUtils.smoothstep(this.zoom, 1.08, 2.95);
+    const s = THREE.MathUtils.smoothstep(this.zoom, 1.08, 3.45);
     const c = cam.camera;
     const w = innerWidth,
       h = Math.max(1, innerHeight);
     c.near = 0.05;
-    c.fov = 33 + s * 9;
-    c.position.set(0, 0.87 - 0.61 * s, this.zoom + 0.46 * s);
+    c.fov = 33 + s * 10;
+    c.position.set(0, 0.87 - 0.62 * s, this.zoom + 0.56 * s);
     this.focus.set(0, 0.734 - 0.747 * s, 0);
     c.lookAt(this.focus);
-    const offset = Math.min(0.22, Math.max(0.14, 222 / w));
+    // Keep the full character and angled twin blades framed cleanly inside
+    // the left showcase stage on both 1280x800 and 1440x900 viewports.
+    const offset = Math.min(0.2, Math.max(0.13, 210 / w));
     c.setViewOffset(w, h, w * offset, 0, w, h);
     this.rotation.setFromAxisAngle(this.axis, -cam.wardrobeAngle);
     player.model.update(dt, this.zero, this.rotation, this.state);
